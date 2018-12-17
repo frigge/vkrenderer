@@ -152,3 +152,158 @@ struct UniformBuffer : GPUBuffer<T, HostVisible>
 	{
 	}
 };
+
+struct Image
+{
+	uint32_t            width;
+	uint32_t            height;
+	vk::Image           image;
+	vk::ImageView       view;
+	vk::ImageCreateInfo info;
+	vk::Device          device;
+	VmaAllocator        allocator;
+	VmaAllocation       allocation;
+
+	Image() = default;
+
+	Image(VmaAllocator         allocator,
+	      vk::Device           device,
+	      uint32_t             width,
+	      uint32_t             height,
+	      vk::Format           format,
+	      vk::ImageUsageFlags  usage,
+	      vk::ImageAspectFlags aspect) :
+		device(device),
+	    allocator(allocator)
+	{
+		info.setImageType(vk::ImageType::e2D)
+			.setMipLevels(1)
+			.setArrayLayers(1)
+			.setFormat(format)
+			.setInitialLayout(vk::ImageLayout::eUndefined)
+		    .setUsage(usage)
+		    .setSharingMode(vk::SharingMode::eExclusive);
+
+		info.extent.setWidth(width).setHeight(height).setDepth(1);
+
+		VmaAllocationCreateInfo createInfo = {};
+		createInfo.requiredFlags = GPUVisible::flags;
+
+		VmaAllocationInfo allocInfo = {};
+
+		vmaCreateImage(allocator,
+		               reinterpret_cast<VkImageCreateInfo *>(&info),
+		               &createInfo,
+		               reinterpret_cast<VkImage*>(&image),
+		               &allocation,
+		               &allocInfo);
+
+		vk::ImageViewCreateInfo viewInfo;
+		viewInfo.setImage(image)
+			.setViewType(vk::ImageViewType::e2D)
+			.setFormat(format)
+			.setSubresourceRange({aspect, 0, 1, 0, 1});
+
+		view = device.createImageView(viewInfo);
+	}
+
+	~Image()
+	{
+		if (image) destroy();
+	}
+
+	void destroy()
+	{
+		device.destroyImageView(view);
+		vmaDestroyImage(allocator, image, allocation);
+		image = nullptr;
+	}
+
+	Image(const Image &other) = delete;
+	Image(Image &&other) :
+	    width{other.width},
+	    height{other.height},
+	    image{other.image},
+	    view{std::move(other.view)},
+	    info{other.info},
+	    allocator{other.allocator},
+	    allocation{other.allocation}
+	{
+		other.image = nullptr;
+		other.view = nullptr;
+	}
+
+	Image& operator=(const Image &other) = delete;
+	Image& operator=(Image &&other)
+	{
+	    width = other.width;
+	    height = other.height;
+	    image = other.image;
+		other.image = nullptr;
+	    view = other.view;
+		other.view = nullptr;
+	    info = other.info;
+	    allocator = other.allocator;
+	    allocation = other.allocation;
+		return *this;
+	}
+};
+
+struct DepthImage : Image
+{
+	using Image::Image;
+
+	DepthImage(VmaAllocator allocator,
+	           vk::Device   device,
+	           uint32_t     width,
+	           uint32_t     height) :
+	    Image(allocator,
+	          device,
+	          width,
+	          height,
+	          vk::Format::eD32Sfloat,
+	          vk::ImageUsageFlagBits::eDepthStencilAttachment,
+	          vk::ImageAspectFlagBits::eDepth)
+	{
+	}
+};
+
+struct OneShotCommandBuffer
+{
+	vk::Device        device;
+	vk::CommandPool   pool;
+	vk::CommandBuffer cmd;
+	vk::Queue         queue;
+
+	OneShotCommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue) :
+		device(device),
+		pool(pool),
+		queue(queue)
+	{
+		vk::CommandBufferAllocateInfo allocInfo;
+		allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
+		.setCommandPool(pool)
+		.setCommandBufferCount(1);
+
+		{
+			std::vector<vk::CommandBuffer> commandBuffer =
+			    device.allocateCommandBuffers(allocInfo);
+			cmd = commandBuffer[0];
+		}
+
+		cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+	}
+
+	~OneShotCommandBuffer()
+	{
+		cmd.end();
+
+		vk::SubmitInfo submitInfo;
+		submitInfo.setCommandBufferCount(1)
+			.setPCommandBuffers(&cmd);
+		queue.submit(submitInfo, nullptr);
+		queue.waitIdle();
+
+		device.freeCommandBuffers(pool, 1, &cmd);
+	}
+};

@@ -30,6 +30,9 @@
 
 #include "buffer.h"
 #include "pipeline.h"
+#include "scene.h"
+#include "assimploader.h"
+
 
 struct UniformBufferObject
 {
@@ -41,6 +44,7 @@ struct UniformBufferObject
 struct Camera
 {
 	glm::mat4 model;
+	glm::vec3 vel{0};
 };
 
 struct VKContext
@@ -108,6 +112,10 @@ struct VKContext
 	std::vector<vk::UniqueFramebuffer>   swapchainFramebuffers;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 
+	MeshObject obj;
+
+	DepthImage                           depthImage;
+
 	VmaAllocator allocator;
 
 	uint32_t width;
@@ -120,7 +128,7 @@ struct VKContext
 
 	VertexBuffer<glm::vec3>                         posBuffer;
 	VertexBuffer<glm::vec3>                         colorBuffer;
-	IndexBuffer<uint16_t>                           indexBuffer;
+	IndexBuffer<uint32_t>                           indexBuffer;
 	std::vector<UniformBuffer<UniformBufferObject>> uniformBuffers;
 
 	struct SwapchainSupportDetails
@@ -143,6 +151,7 @@ struct VKContext
 
 #ifdef DEBUG
 		layers.push_back("VK_LAYER_LUNARG_standard_validation");
+		// layers.push_back("VK_LAYER_RENDERDOC_Capture");
 		extensions.push_back("VK_EXT_debug_utils");
 #endif
 
@@ -203,6 +212,7 @@ struct VKContext
 		setupDescriptorPool();
 		setupDescriptorSets();
 		setupCommandBuffers();
+		setDepthImageLayoutTransition();
 		createSyncObjects();
 	}
 
@@ -271,13 +281,15 @@ struct VKContext
 
 	vk::PresentModeKHR getPresentMode()
 	{
-		vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
+		// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
+		// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
+		vk::PresentModeKHR bestMode = vk::PresentModeKHR::eImmediate;
 
-		for (const auto &mode : swapchainDetails.presentModes) {
-			if (mode == vk::PresentModeKHR::eMailbox) {
-				bestMode = mode;
-			}
-		}
+		// for (const auto &mode : swapchainDetails.presentModes) {
+		// 	if (mode == vk::PresentModeKHR::eMailbox) {
+		// 		bestMode = mode;
+		// 	}
+		// }
 
 		return bestMode;
 	}
@@ -440,6 +452,8 @@ struct VKContext
 			swapchainImageViews.push_back(
 			    logicalDevice->createImageViewUnique(createInfo));
 		}
+
+		depthImage = DepthImage(allocator, *logicalDevice, width, height);
 	}
 
 	void createRenderPass()
@@ -450,16 +464,26 @@ struct VKContext
 			.setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 			.setFinalLayout(vk::ImageLayout::ePresentSrcKHR)
 			.setFormat(getSwapchainFormat().format);
+		
+		vk::AttachmentDescription depthAttachment = colorAttachment;
+		depthAttachment.setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+			.setFormat(vk::Format::eD32Sfloat)
+			.setStoreOp(vk::AttachmentStoreOp::eDontCare);
 
 		//subpasses
 		vk::AttachmentReference colorAttachmentRef;
 		colorAttachmentRef.setAttachment(0)
 			.setLayout(vk::ImageLayout::eColorAttachmentOptimal);
 
+		vk::AttachmentReference depthAttachmentRef;
+		depthAttachmentRef.setAttachment(1)
+			.setLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal);
+
 		vk::SubpassDescription subpass;
 		subpass.setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
 			.setColorAttachmentCount(1)
-			.setPColorAttachments(&colorAttachmentRef);
+			.setPColorAttachments(&colorAttachmentRef)
+			.setPDepthStencilAttachment(&depthAttachmentRef);
 
 		vk::SubpassDependency dependency;
 		dependency.setSrcSubpass(VK_SUBPASS_EXTERNAL)
@@ -469,9 +493,12 @@ struct VKContext
 		    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
 		                      vk::AccessFlagBits::eColorAttachmentWrite);
 
+		std::array<vk::AttachmentDescription, 2> attachments = {
+		    colorAttachment, depthAttachment};
+
 		vk::RenderPassCreateInfo renderPassInfo;
-		renderPassInfo.setAttachmentCount(1)
-			.setPAttachments(&colorAttachment)
+		renderPassInfo.setAttachmentCount(attachments.size())
+			.setPAttachments(attachments.data())
 			.setSubpassCount(1)
 			.setPSubpasses(&subpass)
 			.setDependencyCount(1)
@@ -482,51 +509,28 @@ struct VKContext
 
 	void initGeometry()
 	{
-		const std::vector<glm::vec3> positions = {{-0.5f, -0.5f, 0.f},
-		                                          {0.5f, -0.5f, 0.f},
-		                                          {0.5f, 0.5f, 0.f},
-		                                          {-0.5f, 0.5f, 0.f},
-
-		                                          {-0.5f, -0.5f, 1.f},
-		                                          {0.5f, -0.5f, 1.f},
-		                                          {0.5f, 0.5f, 1.f},
-		                                          {-0.5f, 0.5f, 1.f}};
-
-		const std::vector<glm::vec3> colors = {{1.0f, 0.0f, 0.0f},
-		                                       {0.0f, 1.0f, 0.0f},
-		                                       {0.0f, 0.0f, 1.0f},
-		                                       {1.0f, 1.0f, 1.0f},
-
-		                                       {1.0f, 0.0f, 0.0f},
-		                                       {0.0f, 1.0f, 0.0f},
-		                                       {0.0f, 0.0f, 1.0f},
-		                                       {1.0f, 1.0f, 1.0f}};
-
-		const std::vector<uint16_t> indices = {0, 1, 2, 2, 3, 0,
-	                                           4, 5, 6, 6, 7, 4};
-
-		posBuffer   = VertexBuffer<glm::vec3>(allocator, positions.size());
-		colorBuffer = VertexBuffer<glm::vec3>(allocator, colors.size());
-		indexBuffer = IndexBuffer<uint16_t>(allocator, indices.size());
+		posBuffer   = VertexBuffer<glm::vec3>(allocator, obj.vertices.size());
+		colorBuffer = VertexBuffer<glm::vec3>(allocator, obj.normals.size());
+		indexBuffer = IndexBuffer<uint32_t>(allocator, obj.indices.size());
 
 		StagingBuffer<glm::vec3> stagingPositionBuffer(allocator,
-		                                               positions.size());
-		StagingBuffer<glm::vec3> stagingColorBuffer(allocator, colors.size());
-		StagingBuffer<uint16_t>  stagingIndexBuffer(allocator, indices.size());
+		                                               obj.vertices.size());
+		StagingBuffer<glm::vec3> stagingColorBuffer(allocator, obj.normals.size());
+		StagingBuffer<uint32_t>  stagingIndexBuffer(allocator, obj.indices.size());
 
 		{
 			BufferMapper<glm::vec3> posMapper(*logicalDevice,
 			                                   stagingPositionBuffer);
 			BufferMapper<glm::vec3> colMapper(*logicalDevice,
 			                                   stagingColorBuffer);
-			BufferMapper<uint16_t>   indexMapper(*logicalDevice,
+			BufferMapper<uint32_t>   indexMapper(*logicalDevice,
                                                stagingIndexBuffer);
 			std::memcpy(
-			    posMapper.data, positions.data(), (size_t)posBuffer.info.size);
+			    posMapper.data, obj.vertices.data(), (size_t)posBuffer.info.size);
 			std::memcpy(
-			    colMapper.data, colors.data(), (size_t)colorBuffer.info.size);
+			    colMapper.data, obj.normals.data(), (size_t)colorBuffer.info.size);
 			std::memcpy(indexMapper.data,
-			            indices.data(),
+			            obj.indices.data(),
 			            (size_t)indexBuffer.info.size);
 		}
 
@@ -622,7 +626,7 @@ struct VKContext
 		uboLayoutBinding.setBinding(0)
 		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
 		    .setDescriptorCount(1)
-		    .setStageFlags(vk::ShaderStageFlagBits::eVertex);
+		    .setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
 
 		descriptorSetLayoutInfo.setBindingCount(1)
 			.setPBindings(&uboLayoutBinding);
@@ -652,13 +656,14 @@ struct VKContext
 	void setupFramebuffers()
 	{
 		for (auto &img : swapchainImageViews) {
-			vk::FramebufferCreateInfo framebufferInfo;
-			framebufferInfo.setAttachmentCount(1)
-				.setPAttachments(&(*img))
-				.setRenderPass(*renderPass)
-				.setWidth(width)
-				.setHeight(height)
-				.setLayers(1);
+			std::array<vk::ImageView, 2> attachments = {*img, depthImage.view};
+			vk::FramebufferCreateInfo    framebufferInfo;
+			framebufferInfo.setAttachmentCount(attachments.size())
+			    .setPAttachments(attachments.data())
+			    .setRenderPass(*renderPass)
+			    .setWidth(width)
+			    .setHeight(height)
+			    .setLayers(1);
 
 			swapchainFramebuffers.push_back(
 			    logicalDevice->createFramebufferUnique(framebufferInfo));
@@ -670,6 +675,29 @@ struct VKContext
 		vk::CommandPoolCreateInfo poolInfo;
 		poolInfo.setQueueFamilyIndex(queueFamily);
 		commandPool = logicalDevice->createCommandPoolUnique(poolInfo);
+	}
+
+	void setDepthImageLayoutTransition()
+	{
+		OneShotCommandBuffer   cmd{*logicalDevice, *commandPool, graphicsQueue};
+		vk::ImageMemoryBarrier barrier;
+		barrier.setOldLayout(vk::ImageLayout::eUndefined)
+		    .setNewLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+		    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+		    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+		    .setImage(depthImage.image)
+		    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
+		    .setDstAccessMask(vk::AccessFlagBits::eDepthStencilAttachmentRead |
+		                      vk::AccessFlagBits::eDepthStencilAttachmentWrite);
+		cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+		                        vk::PipelineStageFlagBits::eEarlyFragmentTests,
+		                        {},
+		                        0,
+		                        nullptr,
+		                        0,
+		                        nullptr,
+		                        1,
+		                        &barrier);
 	}
 
 	void setupCommandBuffers()
@@ -685,13 +713,14 @@ struct VKContext
 			    {vk::CommandBufferUsageFlagBits::eSimultaneousUse});
 
 			vk::RenderPassBeginInfo renderPassInfo;
-			std::array<float, 4>    clearColorValue = {0.1f, 0.1f, 0.1f, 1.f};
-			vk::ClearValue          clearColor{clearColorValue};
+			std::array<vk::ClearValue, 2> clearValues = {};
+			clearValues[0].color.setFloat32({0.1f, 0.1f, 0.1f, 1.f});
+			clearValues[1].setDepthStencil({1.0f, 0});
 			renderPassInfo.setRenderPass(*renderPass)
 			    .setFramebuffer(*swapchainFramebuffers[i])
 			    .setRenderArea(vk::Rect2D().setExtent({width, height}))
-			    .setClearValueCount(1)
-			    .setPClearValues(&clearColor);
+			    .setClearValueCount(clearValues.size())
+			    .setPClearValues(clearValues.data());
 
 			commandBuffers[i]->beginRenderPass(renderPassInfo,
 			                                   vk::SubpassContents::eInline);
@@ -701,21 +730,21 @@ struct VKContext
 
 			vk::Rect2D scissor;
 			scissor.setExtent({width, height});
-			vk::Viewport viewport{0, 0, float(width), float(height), 0.1f, 1.f};
+			vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};
 			commandBuffers[i]->setViewport(0, {viewport});
 			commandBuffers[i]->setScissor(0, {scissor});
 
 			commandBuffers[i]->bindVertexBuffers(
 			    0, {posBuffer.buffer, colorBuffer.buffer}, config.vertexAttributes.offsets);
 			commandBuffers[i]->bindIndexBuffer(
-			    indexBuffer.buffer, 0, vk::IndexType::eUint16);
+			    indexBuffer.buffer, 0, vk::IndexType::eUint32);
 			commandBuffers[i]->bindDescriptorSets(
 			    vk::PipelineBindPoint::eGraphics,
 			    *pipelineLayout,
 			    0,
 			    descriptorSets[i],
 			    {});
-			commandBuffers[i]->drawIndexed(12, 1, 0, 0, 0);
+			commandBuffers[i]->drawIndexed(obj.indices.size(), 1, 0, 0, 0);
 
 			commandBuffers[i]->endRenderPass();
 			commandBuffers[i]->end();
@@ -745,12 +774,14 @@ struct VKContext
 
 		UniformBufferObject ubo = {};
 
-		ubo.model = glm::rotate(
-		    glm::mat4(1.f), time * glm::radians(90.f), glm::vec3(0, 0, 1));
+		ubo.model = glm::mat4(1);
+		ubo.model[0].x *= -1;
+		// ubo.model = glm::rotate(
+		//     glm::mat4(1.f), time * glm::radians(90.f), glm::vec3(0, 0, 1));
 		ubo.view = glm::inverse(camera->model);
 		// ubo.view = glm::mat4(1);
 		ubo.proj = glm::perspective(
-		    glm::radians(45.f), width / float(height), 0.f, 10.f);
+		    glm::radians(45.f), width / float(height), 0.1f, 100.f);
 
 		ubo.proj[1][1] *= -1.f;
 
@@ -838,6 +869,7 @@ Camera cam;
 
 struct MouseState {
 	bool pressed{false};
+	bool captured{false};
 	glm::vec2 pos;
 } mouseState;
 
@@ -851,6 +883,15 @@ struct InputState {
 	KeyState keyboard;
 } state;
 
+void mouseClicked(GLFWwindow *window)
+{
+	state.mouse.pressed = false;
+	state.mouse.captured = !state.mouse.captured;
+
+	if (state.mouse.captured)
+		glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+}
+
 void mousePressCallback(GLFWwindow *window, int button, int action, int mods)
 {
 	if (action == GLFW_PRESS) {
@@ -858,7 +899,7 @@ void mousePressCallback(GLFWwindow *window, int button, int action, int mods)
 	}
 
 	if (action == GLFW_RELEASE) {
-		state.mouse.pressed = false;
+		mouseClicked(window);
 	}
 }
 
@@ -871,6 +912,11 @@ void keyboardCallback(
 
 	if (action == GLFW_RELEASE) {
 		state.keyboard.pressed = false;
+
+		if (key == GLFW_KEY_ESCAPE) {
+			state.mouse.captured = false;
+			glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+		}
 	}
 
 	state.keyboard.key = key;
@@ -896,7 +942,7 @@ glm::mat3 pitchCamera(float value)
 	return rotation;
 }
 
-void updateCamera(GLFWwindow *window)
+void updateCamera(GLFWwindow *window, float delta)
 {
 	glm::dvec2 pos;
 	glfwGetCursorPos(window, &pos.x, &pos.y);
@@ -905,11 +951,12 @@ void updateCamera(GLFWwindow *window)
 	glm::mat3 rotation(cam.model);
 	glm::vec4 translation = cam.model[3];
 
-	if (state.mouse.pressed) {
+	if (state.mouse.captured) {
 		glm::ivec2 size;
 		glfwGetWindowSize(window, &size.x, &size.y);
 		glm::vec2 dist = newpos - state.mouse.pos;
 		dist /= glm::vec2(size);
+		dist *= 0.5f;
 
 		auto      yaw         = yawCamera(dist.x);
 		auto      pitch       = pitchCamera(dist.y);
@@ -919,25 +966,36 @@ void updateCamera(GLFWwindow *window)
 	}
 
 	if (state.keyboard.pressed) {
-		glm::vec4 x = cam.model[0];
-		glm::vec4 z = cam.model[2];
+		glm::vec3 x = cam.model[0].xyz();
+		glm::vec3 z = cam.model[2].xyz();
+		float speed{100.f};
+		x *= speed * delta;
+		z *= speed * delta;
 		switch (state.keyboard.key) {
 		case GLFW_KEY_W:
-			translation -= z * 0.1f;
+			cam.vel -= z;
 			break;
 		case GLFW_KEY_A:
-			translation -= x * 0.1f;
+			cam.vel -= x;
 			break;
 		case GLFW_KEY_S:
-			translation += z * 0.1f;
+			cam.vel += z;
 			break;
 		case GLFW_KEY_D:
-			translation += x * 0.1f;
+			cam.vel += x;
 			break;
 		default:
 			break;
 		}
+		dbout(dbarg(cam.vel), delta);
 	}
+	cam.vel = glm::min(glm::vec3(10), cam.vel);
+	// dbout(dbarg(cam.vel));
+
+	translation += glm::vec4(cam.vel * delta, 0);
+	cam.vel *= 0.995f;
+
+	if (glm::length(cam.vel) < 0.000001f) cam.vel = glm::vec3(0);
 	cam.model[3] = translation;
 
 	state.mouse.pos = newpos;
@@ -946,12 +1004,20 @@ void updateCamera(GLFWwindow *window)
 void mainLoop(GLFWwindow *window, VKContext &ctx)
 {
 	using namespace std::chrono_literals;
+	using clock = std::chrono::high_resolution_clock;
+	float delta{0};
+	cam.vel = glm::vec3(0);
+	auto start = clock::now();
 	while (!glfwWindowShouldClose(window)) {
 		/* Poll for and process events */
 		glfwPollEvents();
-		updateCamera(window);
+		updateCamera(window, delta);
 		ctx.draw();
-		std::this_thread::sleep_for(10ms);
+		auto end = clock::now();
+		delta    = std::chrono::nanoseconds(end - start).count() /
+		        float(std::nano::den);
+		start = end;
+		// std::this_thread::sleep_for(2ms);
 	}
 
 }
@@ -967,10 +1033,37 @@ int main()
 	}
 
 	cam.model = glm::inverse(
-	    glm::lookAt(glm::vec3(0, 0.5, 5), glm::vec3(0), glm::vec3(0, 1, 0)));
+	    glm::lookAt(glm::vec3(1, 2.0, -7), glm::vec3(0), glm::vec3(0, 1, 0)));
 
 	{
 		VKContext ctx;
+		// auto scene = assimploader::load("living_room.obj");
+		// auto scene = assimploader::load("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Exterior.fbx");
+		// auto scene = assimploader::load("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Interior.fbx");
+		auto scene = assimploader::load("../../cuda_raytracer/scenes/resources/sun_temple/SunTemple.fbx");
+
+		ctx.obj = scene.meshData;
+		// ctx.obj.vertices = {{-0.5f, -0.5f, 0.f},
+		//                     {0.5f, -0.5f, 0.f},
+		//                     {0.5f, 0.5f, 0.f},
+		//                     {-0.5f, 0.5f, 0.f},
+
+		//                     {-0.5f, -0.5f, 1.f},
+		//                     {0.5f, -0.5f, 1.f},
+		//                     {0.5f, 0.5f, 1.f},
+		//                     {-0.5f, 0.5f, 1.f}};
+
+		// ctx.obj.indices = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
+		// ctx.obj.normals = {{1.0f, 0.0f, 0.0f},
+		//                    {0.0f, 1.0f, 0.0f},
+		//                    {0.0f, 0.0f, 1.0f},
+		//                    {1.0f, 1.0f, 1.0f},
+
+		//                    {1.0f, 0.0f, 0.0f},
+		//                    {0.0f, 1.0f, 0.0f},
+		//                    {0.0f, 0.0f, 1.0f},
+		//                    {1.0f, 1.0f, 1.0f}};
+
 		auto *window = createWindow(ctx);
 		glfwSetMouseButtonCallback(window, mousePressCallback);
 		glfwSetKeyCallback(window, keyboardCallback);

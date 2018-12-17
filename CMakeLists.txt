@@ -4,8 +4,9 @@ project(vulkan_helloworld)
 
 find_package(Vulkan REQUIRED)
 find_package(glfw3 REQUIRED)
+find_package(assimp REQUIRED)
 
-set(files src/main.cpp src/pipeline.cpp)
+set(files src/main.cpp src/pipeline.cpp src/assimploader.cpp)
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   message("Debug Build")
@@ -27,7 +28,10 @@ endforeach(shader)
 
 add_executable(vulkan_helloworld ${files} ${shaders})
 
+link_directories(${ASSIMP_LIBRARY_DIRS})
+
 target_link_libraries(vulkan_helloworld PUBLIC
+  ${ASSIMP_LIBRARIES}
   ${Vulkan_LIBRARY}
   glfw)
 

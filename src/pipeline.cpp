@@ -78,9 +78,9 @@ void GraphicsPipelineConfigurator::initViewport(uint32_t width, uint32_t height)
 
 void GraphicsPipelineConfigurator::initRasterizer()
 {
-	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
+	rasterizer.setCullMode(vk::CullModeFlagBits::eBack)
 	    .setLineWidth(1.f)
-	    .setFrontFace(vk::FrontFace::eCounterClockwise);
+	    .setFrontFace(vk::FrontFace::eClockwise);
 }
 
 void GraphicsPipelineConfigurator::initMultisampling()
@@ -88,7 +88,13 @@ void GraphicsPipelineConfigurator::initMultisampling()
 	multisampling.setMinSampleShading(1);
 }
 
-void GraphicsPipelineConfigurator::initDepthTest() {}
+void GraphicsPipelineConfigurator::initDepthTest()
+{
+	depthTest.setDepthTestEnable(VK_TRUE)
+		.setDepthWriteEnable(VK_TRUE)
+		.setDepthCompareOp(vk::CompareOp::eLess);
+
+}
 
 void GraphicsPipelineConfigurator::initColorBlendAttachment()
 {

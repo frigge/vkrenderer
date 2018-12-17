@@ -1,9 +1,9 @@
 #version 450
 
 layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 inColor;
+layout(location = 1) in vec3 inNormal;
 
-layout(location = 0) out vec3 vertColor;
+layout(location = 0) out vec3 normal;
 
 layout (binding = 0) uniform UniformBufferObject {
 	mat4 model;
@@ -14,8 +14,8 @@ layout (binding = 0) uniform UniformBufferObject {
 void main()
 {
 	gl_Position = ubo.proj * ubo.view * ubo.model * vec4(position, 1);
-	// mat4 view = ubo.view;
-	// mat4 model = ubo.model;
-	// gl_Position = view * model * vec4(position, 0, 1);
-	vertColor   = inColor;
+	mat4 ntrans = transpose(inverse(ubo.view * ubo.model));
+	// mat4 ntrans = ubo.view;
+	// mat4 ntrans = mat4(1);
+	normal   = (ntrans * vec4(inNormal, 0)).xyz;
 }
