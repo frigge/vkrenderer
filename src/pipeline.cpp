@@ -5,8 +5,7 @@
 
 #include <vulkan/vulkan.hpp>
 
-#define GLM_FORCE_RADIANS
-#include <glm/glm.hpp>
+#include "glm_include.h"
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <tinyformat/tinyformat.h>
@@ -14,47 +13,35 @@
 
 #include "pipeline.h"
 
-GraphicsPipelineConfigurator::GraphicsPipelineConfigurator()
+void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities)
 {
-	initInputAssembly();
 	initRasterizer();
 	initMultisampling();
 	initDepthTest();
 	initColorBlendAttachment();
 	initDynamicState();
-}
-
-GraphicsPipelineConfigurator::GraphicsPipelineConfigurator(vk::SurfaceCapabilitiesKHR capabilities) :
-    GraphicsPipelineConfigurator()
-{
 	initViewport(capabilities.currentExtent.width,
 	             capabilities.currentExtent.height);
 }
 
-void GraphicsPipelineConfigurator::initInputAssembly()
+void GraphicsPipeline::addVertexAttribute(size_t size, vk::Format format)
+{
+	uint32_t binding = vertexAttributes.offsets.size();
+
+	vertexAttributes.bindingDescriptions.emplace_back();
+	vertexAttributes.offsets.emplace_back();
+	vertexAttributes.attributeDescriptions.emplace_back();
+
+	auto &bindingDesc   = vertexAttributes.bindingDescriptions.back();
+	auto &attributeDesc = vertexAttributes.attributeDescriptions.back();
+
+	bindingDesc.setStride(size).setBinding(binding);
+	attributeDesc.setBinding(binding).setLocation(binding).setFormat(format);
+}
+
+void GraphicsPipeline::initInputAssembly()
 {
 	inputAssembly.setTopology(vk::PrimitiveTopology::eTriangleList);
-
-	vertexAttributes.bindingDescriptions.resize(2);
-	vertexAttributes.attributeDescriptions.resize(2);
-	vertexAttributes.offsets.resize(2);
-	vertexAttributes.bindingDescriptions[0]
-	    .setStride(sizeof(glm::vec3))
-	    .setBinding(0);
-	vertexAttributes.bindingDescriptions[1]
-	    .setStride(sizeof(glm::vec3))
-	    .setBinding(1);
-
-	vertexAttributes.attributeDescriptions[0]
-	    .setBinding(0)
-	    .setLocation(0)
-	    .setFormat(vk::Format::eR32G32B32Sfloat);
-
-	vertexAttributes.attributeDescriptions[1]
-	    .setBinding(1)
-	    .setLocation(1)
-	    .setFormat(vk::Format::eR32G32B32Sfloat);
-
 	vertexInputInfo
 	    .setVertexBindingDescriptionCount(
 	        vertexAttributes.bindingDescriptions.size())
@@ -66,7 +53,7 @@ void GraphicsPipelineConfigurator::initInputAssembly()
 	        vertexAttributes.attributeDescriptions.data());
 }
 
-void GraphicsPipelineConfigurator::initViewport(uint32_t width, uint32_t height)
+void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
 	scissor.setExtent({width, height});
 	viewport.setWidth(width).setHeight(height).setMaxDepth(1.f);
@@ -76,19 +63,19 @@ void GraphicsPipelineConfigurator::initViewport(uint32_t width, uint32_t height)
 	    .setPScissors(&scissor);
 }
 
-void GraphicsPipelineConfigurator::initRasterizer()
+void GraphicsPipeline::initRasterizer()
 {
 	rasterizer.setCullMode(vk::CullModeFlagBits::eBack)
 	    .setLineWidth(1.f)
 	    .setFrontFace(vk::FrontFace::eClockwise);
 }
 
-void GraphicsPipelineConfigurator::initMultisampling()
+void GraphicsPipeline::initMultisampling()
 {
 	multisampling.setMinSampleShading(1);
 }
 
-void GraphicsPipelineConfigurator::initDepthTest()
+void GraphicsPipeline::initDepthTest()
 {
 	depthTest.setDepthTestEnable(VK_TRUE)
 		.setDepthWriteEnable(VK_TRUE)
@@ -96,7 +83,7 @@ void GraphicsPipelineConfigurator::initDepthTest()
 
 }
 
-void GraphicsPipelineConfigurator::initColorBlendAttachment()
+void GraphicsPipeline::initColorBlendAttachment()
 {
 	colorBlendAttachment.setBlendEnable(1)
 	    .setColorWriteMask(
@@ -110,7 +97,7 @@ void GraphicsPipelineConfigurator::initColorBlendAttachment()
 	colorBlending.setAttachmentCount(1).setPAttachments(&colorBlendAttachment);
 }
 
-void GraphicsPipelineConfigurator::initDynamicState()
+void GraphicsPipeline::initDynamicState()
 {
 	dynamicState = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
 
@@ -118,14 +105,13 @@ void GraphicsPipelineConfigurator::initDynamicState()
 	    .setPDynamicStates(dynamicState.data());
 }
 
-vk::UniquePipelineLayout GraphicsPipelineConfigurator::createPipelineLayout(
+void GraphicsPipeline::createPipelineLayout(
     vk::Device device, vk::PipelineLayoutCreateInfo createInfo)
 {
-	return device.createPipelineLayoutUnique(createInfo);
+	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
 }
 
-std::vector<char> GraphicsPipelineConfigurator::readShader(
-    std::string filepath) const
+std::vector<char> GraphicsPipeline::readShader(std::string filepath) const
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
@@ -141,16 +127,16 @@ std::vector<char> GraphicsPipelineConfigurator::readShader(
 	return code;
 }
 
-void GraphicsPipelineConfigurator::addShader(vk::ShaderStageFlagBits stages,
-                                             std::string             filepath)
+void GraphicsPipeline::addShader(vk::ShaderStageFlagBits stages,
+                                 std::string             filepath)
 {
 	ShaderInfo shaderCode;
 	shaderCode.byteCode = readShader(filepath);
 	shaders[stages]     = std::move(shaderCode);
 }
 
-void GraphicsPipelineConfigurator::createShaderModule(vk::Device  device,
-                                                      ShaderInfo &shaderCode)
+void GraphicsPipeline::createShaderModule(vk::Device  device,
+                                          ShaderInfo &shaderCode)
 {
 	vk::ShaderModuleCreateInfo shaderInfo;
 	shaderInfo.setCodeSize(shaderCode.byteCode.size())
@@ -158,10 +144,9 @@ void GraphicsPipelineConfigurator::createShaderModule(vk::Device  device,
 	shaderCode.module = device.createShaderModuleUnique(shaderInfo);
 }
 
-vk::UniquePipeline GraphicsPipelineConfigurator::createGraphicsPipeline(
-    vk::Device         device,
-    vk::RenderPass     renderPass,
-    vk::PipelineLayout pipelineLayout)
+void GraphicsPipeline::createGraphicsPipeline(vk::Device         device,
+                                              vk::RenderPass     renderPass,
+                                              vk::PipelineLayout pipelineLayout)
 {
 	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
 	for (auto &shader : shaders) {
@@ -173,6 +158,8 @@ vk::UniquePipeline GraphicsPipelineConfigurator::createGraphicsPipeline(
 		    .setModule(*shader.second.module)
 		    .setPName("main");
 	}
+
+	initInputAssembly();
 
 	vk::GraphicsPipelineCreateInfo createInfo;
 	createInfo.setStageCount(shaderStages.size())
@@ -190,5 +177,6 @@ vk::UniquePipeline GraphicsPipelineConfigurator::createGraphicsPipeline(
 	    .setRenderPass(renderPass)
 	    .setSubpass(0);
 
-	return device.createGraphicsPipelineUnique(vk::PipelineCache(), createInfo);
+	pipeline =
+	    device.createGraphicsPipelineUnique(vk::PipelineCache(), createInfo);
 }

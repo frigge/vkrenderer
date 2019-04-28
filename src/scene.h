@@ -1,8 +1,6 @@
 #pragma once
 
-#define GLM_FORCE_SWIZZLE
-#define GLM_FORCE_RADIANS
-#include <glm/glm.hpp>
+#include "glm_include.h"
 #include <vector>
 
 #include <tinyformat/tinyformat.h>

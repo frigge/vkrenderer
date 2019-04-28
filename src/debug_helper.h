@@ -1,6 +1,9 @@
 #ifndef DEBUGLOG_H_D34UWMN6
 #define DEBUGLOG_H_D34UWMN6
 
+#include <vector>
+#include "glm_include.h"
+#include <tinyformat/tinyformat.h>
 #include "iostream"
 
 template<typename T>
@@ -64,11 +67,15 @@ void print_helper(const T &first, const Args&... tail)
 #define dbreached tfm::printf("reached %s:%s\n", __PRETTY_FUNCTION__, __LINE__)
 
 #define dbarg(x) tfm::format("%s: %s", #x, x)
+#ifdef DEBUG
 #define dbout(...)                                                     \
 	do {                                                               \
 		std::cout << __PRETTY_FUNCTION__ << ":" << __LINE__ << "\n\t"; \
 		print_helper(__VA_ARGS__);                                     \
 		std::cout << std::endl;                                        \
 	} while (0)
+#else
+#define dbout(...) /**/
+#endif
 
 #endif /* end of include guard: DEBUGLOG_H_D34UWMN6 */

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
+#include <unordered_map>
+
 struct VertexAttributes
 {
 	std::vector<vk::VertexInputBindingDescription>   bindingDescriptions;
@@ -7,8 +10,10 @@ struct VertexAttributes
 	std::vector<vk::DeviceSize>                      offsets;
 };
 
-struct GraphicsPipelineConfigurator
+struct GraphicsPipeline
 {
+	vk::UniquePipeline                       pipeline;
+	vk::UniquePipelineLayout                 pipelineLayout;
 	vk::PipelineVertexInputStateCreateInfo   vertexInputInfo;
 	VertexAttributes                         vertexAttributes;
 	vk::PipelineInputAssemblyStateCreateInfo inputAssembly;
@@ -29,11 +34,13 @@ struct GraphicsPipelineConfigurator
 		vk::UniqueShaderModule module;
 	};
 
+	void addVertexAttribute(size_t size, vk::Format format);
+
 	std::unordered_map<vk::ShaderStageFlagBits, ShaderInfo> shaders;
 
-	GraphicsPipelineConfigurator();
-	GraphicsPipelineConfigurator(vk::SurfaceCapabilitiesKHR capabilities);
+	GraphicsPipeline() = default;
 
+	void init(vk::SurfaceCapabilitiesKHR capabilities);
 	void initInputAssembly();
 	void initViewport(uint32_t width, uint32_t height);
 	void initRasterizer();
@@ -44,12 +51,12 @@ struct GraphicsPipelineConfigurator
 	void addShader(vk::ShaderStageFlagBits stages, std::string filepath);
 	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);
 
-	vk::UniquePipelineLayout createPipelineLayout(
-	    vk::Device device, vk::PipelineLayoutCreateInfo createInfo);
+	void createPipelineLayout(vk::Device                   device,
+	                          vk::PipelineLayoutCreateInfo createInfo);
+
 	std::vector<char> readShader(std::string filepath) const;
 
-	vk::UniquePipeline createGraphicsPipeline(
-	    vk::Device         device,
-	    vk::RenderPass     renderPass,
-	    vk::PipelineLayout pipelineLayout);
+	void createGraphicsPipeline(vk::Device         device,
+	                            vk::RenderPass     renderPass,
+	                            vk::PipelineLayout pipelineLayout);
 };

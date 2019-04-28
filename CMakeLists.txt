@@ -6,7 +6,15 @@ find_package(Vulkan REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(assimp REQUIRED)
 
-set(files src/main.cpp src/pipeline.cpp src/assimploader.cpp)
+set(files
+  src/assimploader.cpp
+  src/context.cpp
+  src/main.cpp
+  src/pipeline.cpp
+  src/renderer.cpp
+  src/renderpass.cpp
+  src/swapchain.cpp
+  )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   message("Debug Build")
@@ -32,7 +40,8 @@ link_directories(${ASSIMP_LIBRARY_DIRS})
 
 target_link_libraries(vulkan_helloworld PUBLIC
   ${ASSIMP_LIBRARIES}
-  ${Vulkan_LIBRARY}
+  # ${Vulkan_LIBRARY}
+  ${Vulkan_LIBRARIES}
   glfw)
 
 target_include_directories(vulkan_helloworld PUBLIC

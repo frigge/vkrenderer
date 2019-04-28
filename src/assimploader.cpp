@@ -54,7 +54,7 @@ private:
 		glm::mat4 ret(1);
 		do {
 			ret = convert(n->mTransformation) * ret;
-		} while (n = n->mParent);
+		} while ((n = n->mParent));
 		return ret;
 	}
 
@@ -74,12 +74,12 @@ private:
 
 	void parseMesh(aiMesh *aim, glm::mat4 trans)
 	{
-		auto &verts = impscene.meshData.vertices;
-		auto &normals = impscene.meshData.normals;
-		auto &uvs = impscene.meshData.uvs;
+		auto &verts = impscene.vertices;
+		auto &normals = impscene.normals;
+		auto &uvs = impscene.uvs;
 		auto offset = verts.size();
-		auto &polygons = impscene.meshData.indices;
-		impscene.meshData.objects.push_back(polygons.size() / 3);
+		auto &polygons = impscene.indices;
+		impscene.objects.push_back(polygons.size() / 3);
 
 
 		verts.resize(offset + aim->mNumVertices);
@@ -119,7 +119,7 @@ private:
 			polygons.push_back(offset + face.mIndices[0]);
 			polygons.push_back(offset + face.mIndices[1]);
 			polygons.push_back(offset + face.mIndices[2]);
-			impscene.meshData.materials.push_back(aim->mMaterialIndex);
+			impscene.materialIds.push_back(aim->mMaterialIndex);
 		}
 	}
 

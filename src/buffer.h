@@ -1,4 +1,6 @@
 #pragma once
+#include <vk_mem_alloc.h>
+#include "debug_helper.h"
 
 struct HostVisible
 {
@@ -11,22 +13,21 @@ struct GPUVisible
 	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 };
 
-template<class T, class Visibility>
+template<class Visibility>
 struct GPUBuffer
 {
 	vk::BufferCreateInfo   info;
 	vk::Buffer             buffer;
 	VmaAllocator           allocator;
 	VmaAllocation          allocation;
+	size_t                 size;
 
 	GPUBuffer() = default;
 
-	GPUBuffer(VmaAllocator         allocator,
-	          uint32_t             size,
-	          vk::BufferUsageFlags usage) :
-	    allocator(allocator)
+	GPUBuffer(VmaAllocator allocator, size_t size, vk::BufferUsageFlags usage) :
+	    allocator(allocator), size(size)
 	{
-		info.setSize(size * sizeof(T))
+		info.setSize(size)
 		    .setUsage(usage)
 		    .setSharingMode(vk::SharingMode::eExclusive);
 
@@ -47,7 +48,8 @@ struct GPUBuffer
 		info(other.info),
 		buffer(other.buffer),
 		allocator(other.allocator),
-		allocation(other.allocation)
+		allocation(other.allocation),
+		size(other.size)
 	{
 		other.buffer = nullptr;
 	}
@@ -66,37 +68,35 @@ struct GPUBuffer
 	GPUBuffer &operator=(const GPUBuffer &other) = delete;
 	GPUBuffer &operator=(GPUBuffer &&other)
 	{
-		buffer     = other.buffer;
+		buffer       = other.buffer;
 		other.buffer = nullptr;
-		info       = other.info;
-		allocator  = other.allocator;
-		allocation = other.allocation;
+		info         = other.info;
+		allocator    = other.allocator;
+		allocation   = other.allocation;
+		size         = other.size;
 
 		return *this;
 	}
 };
 
-template<typename T>
-struct StagingBuffer : GPUBuffer<T, HostVisible>
+struct StagingBuffer : GPUBuffer<HostVisible>
 {
-	StagingBuffer(VmaAllocator &allocator, uint32_t size) :
-	    GPUBuffer<T, HostVisible>(
-	        allocator, size, vk::BufferUsageFlagBits::eTransferSrc)
+	StagingBuffer(VmaAllocator &allocator, size_t size) :
+	    GPUBuffer(allocator, size, vk::BufferUsageFlagBits::eTransferSrc)
 	{
 	}
 };
 
-template<typename T>
-using Buffer = GPUBuffer<T, GPUVisible>;
+using Buffer = GPUBuffer<GPUVisible>;
 
 template<typename T>
 struct BufferMapper
 {
-	GPUBuffer<T, HostVisible> &buffer;
+	GPUBuffer<HostVisible> &   buffer;
 	vk::Device                 device;
 	T *                        data;
 
-	BufferMapper(vk::Device device, GPUBuffer<T, HostVisible> &buffer) :
+	BufferMapper(vk::Device device, GPUBuffer<HostVisible> &buffer) :
 	    buffer(buffer),
 	    device(device)
 	{
@@ -111,28 +111,25 @@ struct BufferMapper
 	}
 };
 
-template<typename T>
-struct VertexBuffer : Buffer<T>
+struct VertexBuffer : Buffer
 {
-	using GPUBuffer<T, GPUVisible>::GPUBuffer;
+	using Buffer::GPUBuffer;
 
 	VertexBuffer(VmaAllocator &allocator, uint32_t size) :
-	    GPUBuffer<T, GPUVisible>(
-	        allocator,
-	        size,
-	        vk::BufferUsageFlagBits::eTransferDst |
-	            vk::BufferUsageFlagBits::eVertexBuffer)
+	    Buffer(allocator,
+	           size,
+	           vk::BufferUsageFlagBits::eTransferDst |
+	               vk::BufferUsageFlagBits::eVertexBuffer)
 	{
 	}
 };
 
-template<typename T>
-struct IndexBuffer : Buffer<T>
+struct IndexBuffer : Buffer
 {
-	using GPUBuffer<T, GPUVisible>::GPUBuffer;
+	using Buffer::GPUBuffer;
 
-	IndexBuffer(VmaAllocator &allocator, uint32_t size) :
-	    GPUBuffer<T, GPUVisible>(
+	IndexBuffer(VmaAllocator &allocator, size_t size) :
+	    Buffer(
 	        allocator,
 	        size,
 	        vk::BufferUsageFlagBits::eTransferDst |
@@ -141,13 +138,12 @@ struct IndexBuffer : Buffer<T>
 	}
 };
 
-template<typename T>
-struct UniformBuffer : GPUBuffer<T, HostVisible>
+struct UniformBuffer : GPUBuffer<HostVisible>
 {
-	using GPUBuffer<T, HostVisible>::GPUBuffer;
+	using GPUBuffer<HostVisible>::GPUBuffer;
 
-	UniformBuffer(VmaAllocator &allocator, uint32_t size) :
-	    GPUBuffer<T, HostVisible>(
+	UniformBuffer(VmaAllocator &allocator, size_t size) :
+	    GPUBuffer<HostVisible>(
 	        allocator, size, vk::BufferUsageFlagBits::eUniformBuffer)
 	{
 	}
@@ -173,6 +169,8 @@ struct Image
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
 	      vk::ImageAspectFlags aspect) :
+		width(width),
+		height(height),
 		device(device),
 	    allocator(allocator)
 	{
@@ -191,12 +189,15 @@ struct Image
 
 		VmaAllocationInfo allocInfo = {};
 
-		vmaCreateImage(allocator,
-		               reinterpret_cast<VkImageCreateInfo *>(&info),
-		               &createInfo,
-		               reinterpret_cast<VkImage*>(&image),
-		               &allocation,
-		               &allocInfo);
+		auto res =
+		    vmaCreateImage(allocator,
+		                   reinterpret_cast<VkImageCreateInfo *>(&info),
+		                   &createInfo,
+		                   reinterpret_cast<VkImage *>(&image),
+		                   &allocation,
+		                   &allocInfo);
+
+		if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
 
 		vk::ImageViewCreateInfo viewInfo;
 		viewInfo.setImage(image)
@@ -226,6 +227,7 @@ struct Image
 	    image{other.image},
 	    view{std::move(other.view)},
 	    info{other.info},
+		device{other.device},
 	    allocator{other.allocator},
 	    allocation{other.allocation}
 	{
@@ -243,6 +245,7 @@ struct Image
 	    view = other.view;
 		other.view = nullptr;
 	    info = other.info;
+		device = other.device;
 	    allocator = other.allocator;
 	    allocation = other.allocation;
 		return *this;

@@ -1,0 +1,399 @@
+#include <unordered_map>
+#include <string>
+#include <fstream>
+
+#define VMA_IMPLEMENTATION
+#include <vk_mem_alloc.h>
+#include <GLFW/glfw3.h>
+
+#include "glm_include.h"
+
+#define DEFINE_DBNL
+#include "debug_helper.h"
+
+#define DEBUG_LEVEL VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT
+
+#include "context.h"
+
+VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
+    VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
+    VkDebugUtilsMessageTypeFlagsEXT             messageType,
+    const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
+    void *                                      pUserData)
+{
+	static std::unordered_map<VkDebugUtilsMessageSeverityFlagBitsEXT,
+	                          std::string>
+	    severityStrings = {
+	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT, "Verbose"},
+	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT, "Info"},
+	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT, "Warning"},
+	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT, "Error"},
+	    };
+
+	static std::unordered_map<VkDebugUtilsMessageTypeFlagsEXT, std::string>
+	    typeStrings = {
+	        {VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT, "General"},
+	        {VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT, "Validation"},
+	        {VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT, "Performance"},
+	    };
+
+	if (messageSeverity >= DEBUG_LEVEL)
+		tfm::printf("[%s %s (%s)]: %s\n",
+		            typeStrings[messageType],
+		            severityStrings[messageSeverity],
+		            pCallbackData->pMessageIdName,
+		            pCallbackData->pMessage);
+	return VK_FALSE;
+}
+
+Device::Device(uint32_t idx) : defaultDeviceIdx(0)
+{
+	uint32_t     count;
+	const char **glfwext = glfwGetRequiredInstanceExtensions(&count);
+
+	std::vector<const char *> extensions(glfwext, glfwext + count);
+
+#ifdef DEBUG
+	layers.push_back("VK_LAYER_LUNARG_standard_validation");
+	// layers.push_back("VK_LAYER_RENDERDOC_Capture");
+	extensions.push_back("VK_EXT_debug_utils");
+#endif
+
+	vk::InstanceCreateInfo instanceCreateInfo = {
+	    vk::InstanceCreateFlags(),
+	    nullptr,  // const vk::ApplicationInfo* pApplicationInfo;
+	    uint32_t(layers.size()),      // uint32_t enabledLayerNameCount;
+	    layers.data(),                // const char* const* ppEnabledLayerNames;
+	    uint32_t(extensions.size()),  // uint32_t enabledExtensionNameCount;
+	    extensions.data(),  // const char* const* ppEnabledExtensionNames;
+	};
+
+	instance = vk::createInstanceUnique(instanceCreateInfo);
+	dldi     = vk::DispatchLoaderDynamic(*instance, &vkGetInstanceProcAddr);
+
+#ifdef DEBUG
+	setupDebugCallback();
+#endif
+
+	setupDevice();
+	initAllocator();
+	setupCommandPool();
+}
+
+Device::~Device()
+{
+	dev->waitIdle();
+	reset();
+
+	vmaDestroyAllocator(allocator);
+}
+
+void Device::checkAvailableExtensions()
+{
+	auto extensions = vk::enumerateInstanceExtensionProperties();
+	dbout(dbarg(extensions.size()));
+
+	for (auto ext : extensions) { dbout(dbarg(ext.extensionName)); }
+}
+
+void Device::init()
+{
+	swapchain.setup(*this);
+	setupDescriptorSetLayout();
+	setupDescriptorPool();
+	createSyncObjects();
+}
+
+void Device::initAllocator()
+{
+	VmaAllocatorCreateInfo allocatorInfo = {};
+	allocatorInfo.physicalDevice         = physicalDevice;
+	allocatorInfo.device                 = *dev;
+	vmaCreateAllocator(&allocatorInfo, &allocator);
+}
+
+void Device::setupDebugCallback()
+{
+	vk::DebugUtilsMessengerCreateInfoEXT createInfo;
+	createInfo
+	    .setMessageSeverity(vk::DebugUtilsMessageSeverityFlagBitsEXT::eVerbose |
+	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eInfo |
+	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eError)
+	    .setMessageType(vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
+	                    vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
+	                    vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
+	    .setPfnUserCallback(debugCallback);
+
+	debugMessenger =
+	    instance->createDebugUtilsMessengerEXTUnique(createInfo, nullptr, dldi);
+}
+
+bool Device::isDeviceSuitable(vk::PhysicalDevice device)
+{
+	vk::PhysicalDeviceProperties deviceProperties = device.getProperties();
+	vk::PhysicalDeviceFeatures   deviceFeatures   = device.getFeatures();
+
+	return deviceProperties.deviceType ==
+	           vk::PhysicalDeviceType::eDiscreteGpu &&
+	       deviceFeatures.geometryShader;
+}
+
+uint32_t Device::findSuitableQueueFamily()
+{
+	std::vector<vk::QueueFamilyProperties> queueFamilies =
+	    physicalDevice.getQueueFamilyProperties();
+
+	tfm::printf("found %i QueueFamilies\n", queueFamilies.size());
+	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
+		auto fam = queueFamilies[i];
+		if (fam.queueFlags & vk::QueueFlagBits::eGraphics) { return i; }
+	}
+	throw std::runtime_error("could not find suitable queue family");
+}
+
+vk::SurfaceFormatKHR Device::getSwapchainFormat()
+{
+	for (auto format : swapchain.details.formats) {
+		if (format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear &&
+		    format.format == vk::Format::eB8G8R8A8Unorm) {
+			return format;
+		}
+	}
+
+	return swapchain.details.formats[0];
+}
+
+vk::PresentModeKHR Device::getPresentMode()
+{
+	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
+	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
+	vk::PresentModeKHR bestMode = vk::PresentModeKHR::eImmediate;
+
+	// for (const auto &mode : swapchainDetails.presentModes) {
+	// 	if (mode == vk::PresentModeKHR::eMailbox) {
+	// 		bestMode = mode;
+	// 	}
+	// }
+
+	return bestMode;
+}
+
+bool Device::checkSwapchainSupport()
+{
+	swapchain.details.capabilities =
+	    physicalDevice.getSurfaceCapabilitiesKHR(surface);
+
+	swapchain.details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
+
+	auto formatCnt = swapchain.details.formats.size();
+	tfm::printf("found %i surface formats\n", formatCnt);
+
+	swapchain.details.presentModes =
+	    physicalDevice.getSurfacePresentModesKHR(surface);
+
+	auto presentCnt = swapchain.details.presentModes.size();
+	tfm::printf("found %i presentModes\n", presentCnt);
+
+	return presentCnt > 0 && formatCnt > 0;
+}
+
+void Device::setupDevice()
+{
+	std::vector<vk::PhysicalDevice> devices =
+	    instance->enumeratePhysicalDevices();
+
+	if (devices.empty()) {
+		throw std::runtime_error("No GPU with Vulkan support available\n");
+	}
+
+	tfm::printf("found %i device(s)\n", devices.size());
+
+	// only try to find another device if default one is not suitable
+	if (!isDeviceSuitable(devices[defaultDeviceIdx])) {
+		for (auto &device : devices) {
+			if (isDeviceSuitable(device)) {
+				physicalDevice = device;
+				break;
+			}
+		}
+	} else {
+		physicalDevice = devices[defaultDeviceIdx];
+	}
+	queueFamily = findSuitableQueueFamily();
+
+	vk::DeviceQueueCreateInfo queueCreateInfo = {};
+	float                     queuePriority   = 1.0f;
+	queueCreateInfo.setQueueFamilyIndex(queueFamily)
+	    .setQueueCount(1)
+	    .setPQueuePriorities(&queuePriority);
+
+	vk::PhysicalDeviceFeatures deviceFeatures = {};
+
+	std::vector<const char *> deviceExtensions;
+	deviceExtensions.push_back("VK_KHR_swapchain");
+
+	vk::DeviceCreateInfo createInfo = {};
+
+	createInfo.setPQueueCreateInfos(&queueCreateInfo);
+	createInfo.setQueueCreateInfoCount(1);
+
+	createInfo.setPEnabledFeatures(&deviceFeatures);
+
+	createInfo.enabledExtensionCount   = uint32_t(deviceExtensions.size());
+	createInfo.ppEnabledExtensionNames = deviceExtensions.data();
+
+	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
+	createInfo.ppEnabledLayerNames = layers.data();
+
+	dev = physicalDevice.createDeviceUnique(createInfo);
+	graphicsQueue = dev->getQueue(defaultDeviceIdx, 0);
+	presentQueue  = graphicsQueue;
+}
+
+void Device::reset()
+{
+	dev->waitIdle();
+	swapchain.reset();
+
+	commandPool.reset();
+	imageAvailableSemaphore.clear();
+	renderFinishedSemaphore.clear();
+	inFlightFences.clear();
+}
+
+void Device::resize()
+{
+	dev->waitIdle();
+	swapchain.reset();
+
+	swapchain.setup(*this);
+}
+
+void Device::setupDescriptorPool()
+{
+	vk::DescriptorPoolSize poolSize;
+	poolSize.setType(vk::DescriptorType::eUniformBuffer)
+	    .setDescriptorCount(uint32_t(swapchain.images.size()));
+
+	vk::DescriptorPoolCreateInfo poolInfo;
+	poolInfo.setPoolSizeCount(1).setPPoolSizes(&poolSize);
+	poolInfo.setMaxSets(swapchain.images.size());
+
+	descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
+}
+
+void Device::setupDescriptorSets(std::vector<UniformBuffer> &uniformBuffers)
+{
+	std::vector<vk::DescriptorSetLayout> layouts(swapchain.images.size(),
+	                                             *descriptorSetLayout);
+
+	vk::DescriptorSetAllocateInfo allocInfo;
+	allocInfo.setDescriptorPool(*descriptorPool)
+	    .setDescriptorSetCount(uint32_t(swapchain.images.size()))
+	    .setPSetLayouts(layouts.data());
+
+	descriptorSets = dev->allocateDescriptorSets(allocInfo);
+
+	for (size_t i = 0; i < uniformBuffers.size(); ++i) {
+		vk::DescriptorBufferInfo bufferInfo;
+		bufferInfo.setBuffer(uniformBuffers[i].buffer)
+		    .setRange(uniformBuffers[i].size);
+
+		vk::WriteDescriptorSet descriptorWrite;
+		descriptorWrite.setDstSet(descriptorSets[i])
+		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+		    .setDescriptorCount(1)
+		    .setPBufferInfo(&bufferInfo);
+
+		dev->updateDescriptorSets(1, &descriptorWrite, 0, nullptr);
+	}
+}
+
+void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSize size)
+{
+	vk::CommandBufferAllocateInfo allocInfo;
+	allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
+	    .setCommandPool(*commandPool)
+	    .setCommandBufferCount(1);
+
+	std::vector<vk::UniqueCommandBuffer> commandBuffer =
+	    dev->allocateCommandBuffersUnique(allocInfo);
+
+	commandBuffer[0]->begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+	vk::BufferCopy copyRegion;
+	copyRegion.setSize(size);
+	commandBuffer[0]->copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
+	commandBuffer[0]->end();
+
+	vk::SubmitInfo submitInfo;
+	submitInfo.setCommandBufferCount(1).setPCommandBuffers(
+	    &(*commandBuffer[0]));
+	graphicsQueue.submit(submitInfo, nullptr);
+	graphicsQueue.waitIdle();
+}
+
+void Device::setupDescriptorSetLayout()
+{
+	uboLayoutBinding.setBinding(0)
+	    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+	    .setDescriptorCount(1)
+	    .setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+
+	descriptorSetLayoutInfo.setBindingCount(1).setPBindings(&uboLayoutBinding);
+
+	descriptorSetLayout =
+	    dev->createDescriptorSetLayoutUnique(descriptorSetLayoutInfo);
+}
+
+void Device::setupCommandPool()
+{
+	vk::CommandPoolCreateInfo poolInfo;
+	poolInfo.setQueueFamilyIndex(queueFamily);
+	commandPool = dev->createCommandPoolUnique(poolInfo);
+}
+
+void Device::createSyncObjects()
+{
+	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+		imageAvailableSemaphore.push_back(
+		    dev->createSemaphoreUnique({}));
+		renderFinishedSemaphore.push_back(
+		    dev->createSemaphoreUnique({}));
+		inFlightFences.push_back(dev->createFenceUnique(
+		    {vk::FenceCreateFlagBits::eSignaled}));
+	}
+}
+
+uint32_t Device::prepareDraw()
+{
+	auto device = *dev;
+	device.waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
+	device.resetFences({*inFlightFences[currentFrame]});
+	auto imageIndex = device.acquireNextImageKHR(
+	    *swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
+
+	return imageIndex.value;
+}
+
+void Device::submitDraw(vk::SubmitInfo submitInfo, uint32_t imageIndex)
+{
+	graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
+
+	vk::PresentInfoKHR presentInfo;
+	presentInfo.setWaitSemaphoreCount(1)
+	    .setPWaitSemaphores(&(*renderFinishedSemaphore[currentFrame]))
+	    .setSwapchainCount(1)
+	    .setPSwapchains(&(*swapchain.swapchain))
+	    .setPImageIndices(&imageIndex);
+
+	try {
+		presentQueue.presentKHR(presentInfo);
+		presentQueue.waitIdle();
+	} catch (vk::OutOfDateKHRError &e) {
+		resize();
+		throw e;
+	}
+
+	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
