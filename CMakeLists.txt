@@ -14,6 +14,7 @@ set(files
   src/renderer.cpp
   src/renderpass.cpp
   src/swapchain.cpp
+  src/vkmesh.cpp
   )
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")

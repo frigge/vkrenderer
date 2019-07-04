@@ -19,6 +19,8 @@
 
 #include "scene.h"
 #include "assimploader.h"
+#include "vkmesh.h"
+#include "buffer.h"
 #include "renderer.h"
 
 
@@ -54,7 +56,18 @@ GLFWwindow* createWindow(Device &ctx)
 	return window;
 }
 
-Camera cam;
+struct Camera
+{
+	glm::mat4 model;
+	glm::vec3 vel{0};
+} cam;
+
+struct UniformBufferObject
+{
+	glm::mat4 model;
+	glm::mat4 view;
+	glm::mat4 proj;
+};
 
 struct MouseState {
 	bool pressed{false};
@@ -199,6 +212,32 @@ void initKeyState()
 	}
 }
 
+void updateUniformBuffers(Renderer &renderer, uint32_t idx)
+{
+	const auto &device = renderer.ctx;
+	UniformBufferObject ubo = {};
+
+	// convert LH to RH system
+	ubo.model = glm::mat4(1);
+	ubo.model[0].x *= -1;
+	ubo.view = glm::inverse(cam.model);
+	ubo.proj =
+	    glm::perspective(glm::radians(45.f),
+	                     device.swapchain.width / float(device.swapchain.height),
+	                     0.1f,
+	                     100.f);
+
+	ubo.proj[1][1] *= -1.f;
+
+	{
+		auto device = *renderer.ctx.dev;
+
+		BufferMapper<UniformBufferObject> mapper(
+		    device, renderer.outputPass.uniformBuffers[idx]);
+		std::memcpy(mapper.data, &ubo, sizeof(ubo));
+	}
+}
+
 void mainLoop(GLFWwindow *window, Renderer &renderer)
 {
 	using namespace std::chrono_literals;
@@ -211,7 +250,9 @@ void mainLoop(GLFWwindow *window, Renderer &renderer)
 		/* Poll for and process events */
 		glfwPollEvents();
 		updateCamera(window, delta);
-		renderer.draw();
+		auto idx = renderer.ctx.prepareDraw();
+		updateUniformBuffers(renderer, idx);
+		renderer.draw(idx);
 		auto end = clock::now();
 		delta    = std::chrono::nanoseconds(end - start).count() /
 		        float(std::nano::den);
@@ -219,6 +260,92 @@ void mainLoop(GLFWwindow *window, Renderer &renderer)
 		// std::this_thread::sleep_for(2ms);
 	}
 
+}
+
+void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
+{
+	auto device =  *renderer.ctx.dev;
+	auto allocator = renderer.ctx.allocator;
+
+	auto obj = assimploader::load(scene);
+
+	mesh.posBuffer    = VertexBuffer(renderer.ctx.allocator, obj.vertices.size() * sizeof(glm::vec3));
+	mesh.normalBuffer = VertexBuffer(renderer.ctx.allocator, obj.normals.size() * sizeof(glm::vec3));
+	mesh.indexBuffer  = IndexBuffer(renderer.ctx.allocator, obj.indices.size() * sizeof(uint32_t));
+
+	StagingBuffer stagingPositionBuffer(
+	    allocator, obj.vertices.size() * sizeof(glm::vec3));
+	StagingBuffer stagingNormalBuffer(allocator,
+	                                  obj.normals.size() * sizeof(glm::vec3));
+	StagingBuffer  stagingIndexBuffer(allocator, obj.indices.size() * sizeof(uint32_t));
+
+	{
+		BufferMapper<glm::vec3> posMapper(device,
+		                                  stagingPositionBuffer);
+		BufferMapper<glm::vec3> normalMapper(device,
+		                                     stagingNormalBuffer);
+		BufferMapper<uint32_t>  indexMapper(device, stagingIndexBuffer);
+		std::memcpy(
+		    posMapper.data, obj.vertices.data(), (size_t)mesh.posBuffer.info.size);
+		std::memcpy(normalMapper.data,
+		            obj.normals.data(),
+		            (size_t)mesh.normalBuffer.info.size);
+		std::memcpy(indexMapper.data,
+		            obj.indices.data(),
+		            (size_t)mesh.indexBuffer.info.size);
+	}
+
+	renderer.ctx.copyBuffer(
+	    stagingPositionBuffer.buffer, mesh.posBuffer.buffer, mesh.posBuffer.info.size);
+	renderer.ctx.copyBuffer(stagingNormalBuffer.buffer,
+	               mesh.normalBuffer.buffer,
+	               mesh.normalBuffer.info.size);
+	renderer.ctx.copyBuffer(
+	    stagingIndexBuffer.buffer, mesh.indexBuffer.buffer, mesh.indexBuffer.info.size);
+
+	renderer.outputPass.pipeline.addVertexAttribute(sizeof(glm::vec3),
+	                                       vk::Format::eR32G32B32Sfloat);
+	renderer.outputPass.pipeline.addVertexAttribute(sizeof(glm::vec3),
+	                                       vk::Format::eR32G32B32Sfloat);
+}
+
+void fillCommandBuffers(Renderer &renderer, VkMesh &mesh)
+{
+	renderer.outputPass.setupCommandBuffers(renderer.ctx);
+	for (int i = 0; i < renderer.outputPass.framebuffers.size(); ++i){
+		auto cmd = renderer.outputPass.beginRecordCommandBuffer(i);
+		cmd.bindVertexBuffers(0,
+		                      {mesh.posBuffer.buffer, mesh.normalBuffer.buffer},
+		                      renderer.outputPass.pipeline.vertexAttributes.offsets);
+		cmd.bindIndexBuffer(mesh.indexBuffer.buffer, 0, vk::IndexType::eUint32);
+		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+		                       *renderer.outputPass.pipeline.pipelineLayout,
+		                       0,
+		                       renderer.outputPass.descriptorSets[i],
+		                       {});
+
+		cmd.drawIndexed(mesh.indexBuffer.size / sizeof(uint32_t), 1, 0, 0, 0);
+
+		renderer.outputPass.endRecordCommandBuffer(cmd);
+	}
+}
+
+void setupRenderer(Renderer &renderer, VkMesh &mesh)
+{
+	// renderer.loadScene("living_room.obj");
+	// renderer.loadScene("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Interior.fbx");
+
+
+	// renderer.loadScene("../../cuda_raytracer/scenes/resources/sun_temple/SunTemple.fbx");
+	auto scene = "../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Exterior.fbx";
+	initGeometry(renderer, mesh, scene);
+	renderer.init();
+	renderer.createRenderPass(sizeof(UniformBufferObject));
+	fillCommandBuffers(renderer, mesh);
+}
+
+void resizeRenderer(GLFWwindow* window, int width, int height)
+{
 }
 
 int main()
@@ -236,17 +363,13 @@ int main()
 
 	{
 		Renderer renderer;
+		VkMesh mesh;
 
 		auto *window = createWindow(renderer.ctx);
 		glfwSetMouseButtonCallback(window, mousePressCallback);
 		glfwSetKeyCallback(window, keyboardCallback);
-		renderer.camera = &cam;
-
-		// renderer.loadScene("living_room.obj");
-		// renderer.loadScene("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Interior.fbx");
-		// renderer.loadScene("../../cuda_raytracer/scenes/resources/sun_temple/SunTemple.fbx");
-		renderer.loadScene("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Exterior.fbx");
-		renderer.init();
+		glfwSetFramebufferSizeCallback(window, resizeRenderer);
+		setupRenderer(renderer, mesh);
 		mainLoop(window, renderer);
 	}
 	glfwTerminate();

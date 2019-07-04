@@ -33,45 +33,6 @@ struct Device
 	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
 	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
 	                                         void *                                      pUserData);
-
-	vk::UniqueInstance instance;
-
-	vk::DispatchLoaderDynamic dldi;
-	vk::UniqueHandle<vk::DebugUtilsMessengerEXT, vk::DispatchLoaderDynamic>
-	    debugMessenger;
-	/* vk::UniqueDebugUtilsMessengerEXT debugMessenger; */
-
-	vk::SurfaceKHR surface;
-
-	const int                MAX_FRAMES_IN_FLIGHT{2};
-	vk::UniqueDevice         dev;
-	vk::PhysicalDevice       physicalDevice;
-
-	vk::UniqueDescriptorPool             descriptorPool;
-	std::vector<vk::DescriptorSet>       descriptorSets;
-	vk::UniqueDescriptorSetLayout        descriptorSetLayout;
-
-	vk::UniqueCommandPool            commandPool;
-	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
-	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;
-	std::vector<vk::UniqueFence>     inFlightFences;
-
-	Swapchain swapchain;
-
-	vk::Queue                            graphicsQueue;
-	vk::Queue                            presentQueue;
-
-	VmaAllocator allocator;
-
-	uint32_t queueFamily;
-	uint32_t defaultDeviceIdx;
-	uint32_t currentFrame{0};
-
-	std::vector<const char *> layers;
-
-	vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
-	vk::DescriptorSetLayoutBinding    uboLayoutBinding;
-
 	Device(uint32_t idx = 0);
 	~Device();
 
@@ -89,16 +50,51 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void initUniformBuffers();
 	void setupDescriptorPool();
-	void setupDescriptorSets(std::vector<UniformBuffer> &uniformBuffers);
 	void copyBuffer(vk::Buffer     srcBuffer,
 	                vk::Buffer     dstBuffer,
 	                vk::DeviceSize size);
-	void setupDescriptorSetLayout();
 	void setupCommandPool();
 	void createSyncObjects();
 
 	uint32_t prepareDraw();
 	void     submitDraw(vk::SubmitInfo submitInfo, uint32_t imageIndex);
+	void     waitForLastFrame();
+
+	//member data
+
+	vk::UniqueInstance instance;
+
+	vk::DispatchLoaderDynamic dldi;
+	vk::UniqueHandle<vk::DebugUtilsMessengerEXT, vk::DispatchLoaderDynamic>
+	    debugMessenger;
+	/* vk::UniqueDebugUtilsMessengerEXT debugMessenger; */
+
+	vk::SurfaceKHR surface;
+
+	const int                MAX_FRAMES_IN_FLIGHT{2};
+	vk::UniqueDevice         dev;
+	vk::PhysicalDevice       physicalDevice;
+
+	vk::UniqueDescriptorPool             descriptorPool;
+
+	vk::UniqueCommandPool            commandPool;
+	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
+	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;
+	std::vector<vk::UniqueFence>     inFlightFences;
+
+	Swapchain swapchain;
+
+	vk::Queue                            graphicsQueue;
+	vk::Queue                            presentQueue;
+
+	VmaAllocator allocator;
+
+	uint32_t queueFamily;
+	uint32_t defaultDeviceIdx;
+	uint32_t currentFrame{0};
+	uint32_t nextImage{0};
+
+	std::vector<const char *>
+	    layers;
 };

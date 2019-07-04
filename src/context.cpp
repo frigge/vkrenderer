@@ -99,7 +99,6 @@ void Device::checkAvailableExtensions()
 void Device::init()
 {
 	swapchain.setup(*this);
-	setupDescriptorSetLayout();
 	setupDescriptorPool();
 	createSyncObjects();
 }
@@ -283,33 +282,6 @@ void Device::setupDescriptorPool()
 	descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
 }
 
-void Device::setupDescriptorSets(std::vector<UniformBuffer> &uniformBuffers)
-{
-	std::vector<vk::DescriptorSetLayout> layouts(swapchain.images.size(),
-	                                             *descriptorSetLayout);
-
-	vk::DescriptorSetAllocateInfo allocInfo;
-	allocInfo.setDescriptorPool(*descriptorPool)
-	    .setDescriptorSetCount(uint32_t(swapchain.images.size()))
-	    .setPSetLayouts(layouts.data());
-
-	descriptorSets = dev->allocateDescriptorSets(allocInfo);
-
-	for (size_t i = 0; i < uniformBuffers.size(); ++i) {
-		vk::DescriptorBufferInfo bufferInfo;
-		bufferInfo.setBuffer(uniformBuffers[i].buffer)
-		    .setRange(uniformBuffers[i].size);
-
-		vk::WriteDescriptorSet descriptorWrite;
-		descriptorWrite.setDstSet(descriptorSets[i])
-		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-		    .setDescriptorCount(1)
-		    .setPBufferInfo(&bufferInfo);
-
-		dev->updateDescriptorSets(1, &descriptorWrite, 0, nullptr);
-	}
-}
-
 void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSize size)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
@@ -333,19 +305,6 @@ void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSi
 	graphicsQueue.waitIdle();
 }
 
-void Device::setupDescriptorSetLayout()
-{
-	uboLayoutBinding.setBinding(0)
-	    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-	    .setDescriptorCount(1)
-	    .setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-
-	descriptorSetLayoutInfo.setBindingCount(1).setPBindings(&uboLayoutBinding);
-
-	descriptorSetLayout =
-	    dev->createDescriptorSetLayoutUnique(descriptorSetLayoutInfo);
-}
-
 void Device::setupCommandPool()
 {
 	vk::CommandPoolCreateInfo poolInfo;
@@ -365,13 +324,18 @@ void Device::createSyncObjects()
 	}
 }
 
+void Device::waitForLastFrame()
+{
+	dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
+	dev->resetFences({*inFlightFences[currentFrame]});
+}
+
 uint32_t Device::prepareDraw()
 {
-	auto device = *dev;
-	device.waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
-	device.resetFences({*inFlightFences[currentFrame]});
-	auto imageIndex = device.acquireNextImageKHR(
+	auto imageIndex = dev->acquireNextImageKHR(
 	    *swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
+
+	nextImage = imageIndex.value;
 
 	return imageIndex.value;
 }
