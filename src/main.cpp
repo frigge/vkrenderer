@@ -233,7 +233,7 @@ void updateUniformBuffers(Renderer &renderer, uint32_t idx)
 		auto device = *renderer.ctx.dev;
 
 		BufferMapper<UniformBufferObject> mapper(
-		    device, renderer.outputPass.uniformBuffers[idx]);
+		    device, renderer.passes[0].uniformBuffers[idx]);
 		std::memcpy(mapper.data, &ubo, sizeof(ubo));
 	}
 }
@@ -303,44 +303,113 @@ void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
 	renderer.ctx.copyBuffer(
 	    stagingIndexBuffer.buffer, mesh.indexBuffer.buffer, mesh.indexBuffer.info.size);
 
-	renderer.outputPass.pipeline.addVertexAttribute(sizeof(glm::vec3),
+	renderer.passes[0].pipeline.addVertexAttribute(sizeof(glm::vec3),
 	                                       vk::Format::eR32G32B32Sfloat);
-	renderer.outputPass.pipeline.addVertexAttribute(sizeof(glm::vec3),
+	renderer.passes[0].pipeline.addVertexAttribute(sizeof(glm::vec3),
 	                                       vk::Format::eR32G32B32Sfloat);
 }
 
 void fillCommandBuffers(Renderer &renderer, VkMesh &mesh)
 {
-	renderer.outputPass.setupCommandBuffers(renderer.ctx);
-	for (int i = 0; i < renderer.outputPass.framebuffers.size(); ++i){
-		auto cmd = renderer.outputPass.beginRecordCommandBuffer(i);
+	renderer.passes[0].setupCommandBuffers(renderer.ctx);
+	for (int i = 0; i < renderer.passes[0].framebuffers.size(); ++i){
+		auto cmd = renderer.passes[0].beginRecordCommandBuffer(i);
 		cmd.bindVertexBuffers(0,
 		                      {mesh.posBuffer.buffer, mesh.normalBuffer.buffer},
-		                      renderer.outputPass.pipeline.vertexAttributes.offsets);
+		                      renderer.passes[0].pipeline.vertexAttributes.offsets);
 		cmd.bindIndexBuffer(mesh.indexBuffer.buffer, 0, vk::IndexType::eUint32);
 		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
-		                       *renderer.outputPass.pipeline.pipelineLayout,
+		                       *renderer.passes[0].pipeline.pipelineLayout,
 		                       0,
-		                       renderer.outputPass.descriptorSets[i],
+		                       renderer.passes[0].descriptorSets[i],
 		                       {});
 
 		cmd.drawIndexed(mesh.indexBuffer.size / sizeof(uint32_t), 1, 0, 0, 0);
 
-		renderer.outputPass.endRecordCommandBuffer(cmd);
+		renderer.passes[0].endRecordCommandBuffer(cmd);
 	}
 }
 
-void setupRenderer(Renderer &renderer, VkMesh &mesh)
+std::vector<vk::ImageView> setupGBufferRenderPass(Renderer &renderer, VkMesh &mesh, std::string scene)
 {
-	// renderer.loadScene("living_room.obj");
-	// renderer.loadScene("../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Interior.fbx");
+	static std::vector<Image> position;
+	static std::vector<Image> normal;
+	std::vector<vk::ImageView> gbufferViews;
 
+	auto width  = renderer.ctx.swapchain.width;
+	auto height = renderer.ctx.swapchain.height;
 
-	// renderer.loadScene("../../cuda_raytracer/scenes/resources/sun_temple/SunTemple.fbx");
-	auto scene = "../../cuda_raytracer/scenes/resources/bistro/Bistro_Research_Exterior.fbx";
+	vk::Format posNormalFormat = vk::Format::eR32G32B32Sfloat;
+	if (normal.empty()) {
+		for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
+			position.emplace_back(renderer.ctx.allocator,
+			                      *renderer.ctx.dev,
+			                      width,
+			                      height,
+			                      posNormalFormat,
+			                      vk::ImageUsageFlagBits::eColorAttachment |
+			                          vk::ImageUsageFlagBits::eSampled,
+			                      vk::ImageAspectFlagBits::eColor);
+
+			normal.emplace_back(renderer.ctx.allocator,
+			                    *renderer.ctx.dev,
+			                    width,
+			                    height,
+			                    posNormalFormat,
+			                    vk::ImageUsageFlagBits::eColorAttachment
+								| vk::ImageUsageFlagBits::eSampled,
+			                    vk::ImageAspectFlagBits::eColor);
+
+			gbufferViews.push_back(position.back().view);
+			gbufferViews.push_back(normal.back().view);
+		}
+	}
+
 	initGeometry(renderer, mesh, scene);
+	renderer.passes[0].addOutput(posNormalFormat);
+
+	renderer.passes[0].addShaderBinding(renderer.ctx,
+	                                    ShaderBindingType::UNIFORMBUFFER,
+	                                    sizeof(UniformBufferObject));
+	return gbufferViews;
+}
+
+void setupOutputPass(Renderer &renderer, VkMesh &mesh)
+{
+	renderer.passes[1].addOutput(renderer.ctx.getSwapchainFormat().format);
+
+	auto width  = renderer.ctx.swapchain.width;
+	auto height = renderer.ctx.swapchain.height;
+
+	renderer.passes[1].addShaderBinding(renderer.ctx,
+	                                    ShaderBindingType::COMBINED_IMAGE_SAMPLER,
+	                                    0);
+}
+
+void setupRenderer(Renderer &renderer, VkMesh &mesh, std::string scene)
+{
+	renderer.passes.emplace_back(&renderer.ctx, "gbuffer");
+	renderer.passes.emplace_back(&renderer.ctx, "output");
+
 	renderer.init();
-	renderer.createRenderPass(sizeof(UniformBufferObject));
+	auto w = renderer.ctx.swapchain.width;
+	auto h = renderer.ctx.swapchain.height;
+
+	std::vector<vk::ImageView> swapchainImageViews;
+	for (auto &view : renderer.ctx.swapchain.views) {
+		dbout("create image view of swapchain image");
+		swapchainImageViews.push_back(*view);
+	}
+
+	auto gbufferViews = setupGBufferRenderPass(renderer, mesh, scene);
+	setupOutputPass(renderer, mesh);
+	for (auto &view : gbufferViews) {
+		renderer.passes[1].addInput(view);
+	}
+
+	renderer.ctx.setupDescriptorPool();
+	renderer.passes[0].init(renderer.ctx, w, h, gbufferViews, true);
+	renderer.passes[1].init(renderer.ctx, w, h, swapchainImageViews, false);
 	fillCommandBuffers(renderer, mesh);
 }
 
@@ -348,7 +417,7 @@ void resizeRenderer(GLFWwindow* window, int width, int height)
 {
 }
 
-int main()
+int main(int argc, char **argv)
 {
 	if (!glfwInit()) {
 		throw std::runtime_error("ERROR: Could not initialize GLFW");
@@ -361,6 +430,11 @@ int main()
 	cam.model = glm::inverse(
 	    glm::lookAt(glm::vec3(1, 2.0, -7), glm::vec3(0), glm::vec3(0, 1, 0)));
 
+	if (argc < 2)
+		throw std::runtime_error("please specify a scene");
+
+	std::string scene = argv[1];
+
 	{
 		Renderer renderer;
 		VkMesh mesh;
@@ -369,7 +443,7 @@ int main()
 		glfwSetMouseButtonCallback(window, mousePressCallback);
 		glfwSetKeyCallback(window, keyboardCallback);
 		glfwSetFramebufferSizeCallback(window, resizeRenderer);
-		setupRenderer(renderer, mesh);
+		setupRenderer(renderer, mesh, scene);
 		mainLoop(window, renderer);
 	}
 	glfwTerminate();

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.12)
 
-project(vulkan_helloworld)
+project(vkrenderer)
 
 find_package(Vulkan REQUIRED)
 find_package(glfw3 REQUIRED)
@@ -35,17 +35,17 @@ foreach(shader ${shader_src})
   list(APPEND shaders ${shader})
 endforeach(shader)
 
-add_executable(vulkan_helloworld ${files} ${shaders})
+add_executable(vkrenderer ${files} ${shaders})
 
 link_directories(${ASSIMP_LIBRARY_DIRS})
 
-target_link_libraries(vulkan_helloworld PUBLIC
+target_link_libraries(vkrenderer PUBLIC
   ${ASSIMP_LIBRARIES}
   # ${Vulkan_LIBRARY}
   ${Vulkan_LIBRARIES}
   glfw)
 
-target_include_directories(vulkan_helloworld PUBLIC
+target_include_directories(vkrenderer PUBLIC
   libs/include
   Vulkan::Vulkan
   libs/Vookoo/include

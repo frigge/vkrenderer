@@ -99,7 +99,6 @@ void Device::checkAvailableExtensions()
 void Device::init()
 {
 	swapchain.setup(*this);
-	setupDescriptorPool();
 	createSyncObjects();
 }
 
@@ -271,16 +270,81 @@ void Device::resize()
 
 void Device::setupDescriptorPool()
 {
-	vk::DescriptorPoolSize poolSize;
-	poolSize.setType(vk::DescriptorType::eUniformBuffer)
-	    .setDescriptorCount(uint32_t(swapchain.images.size()));
+	std::vector<vk::DescriptorPoolSize> poolSize;
+	if (uboDescriptorCnt > 0) {
+		poolSize.emplace_back();
+	    poolSize.back()
+	        .setType(vk::DescriptorType::eUniformBuffer)
+	        .setDescriptorCount(
+	            uint32_t(uboDescriptorCnt * swapchain.images.size()));
+    }
+
+	if (combinedImageSamplerDescriptorCnt > 0) {
+		poolSize.emplace_back();
+		poolSize.back()
+		    .setType(vk::DescriptorType::eCombinedImageSampler)
+		    .setDescriptorCount(uint32_t(combinedImageSamplerDescriptorCnt *
+		                                 swapchain.images.size()));
+	}
 
 	vk::DescriptorPoolCreateInfo poolInfo;
-	poolInfo.setPoolSizeCount(1).setPPoolSizes(&poolSize);
-	poolInfo.setMaxSets(swapchain.images.size());
-
-	descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
+	if (!poolSize.empty()) {
+		poolInfo.setPoolSizeCount(poolSize.size()).setPPoolSizes(poolSize.data());
+		poolInfo.setMaxSets(
+		    swapchain.images.size() *
+		    (uboDescriptorCnt + combinedImageSamplerDescriptorCnt));
+		descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
+	}
 }
+
+void Device::setDepthImageLayoutTransition(vk::Image image)
+{
+	OneShotCommandBuffer cmd{
+	    *dev, *commandPool, graphicsQueue};
+	vk::ImageMemoryBarrier barrier;
+	barrier.setOldLayout(vk::ImageLayout::eUndefined)
+	    .setNewLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setImage(image)
+	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
+	    .setDstAccessMask(vk::AccessFlagBits::eDepthStencilAttachmentRead |
+	                      vk::AccessFlagBits::eDepthStencilAttachmentWrite);
+	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+	                        vk::PipelineStageFlagBits::eEarlyFragmentTests,
+	                        {},
+	                        0,
+	                        nullptr,
+	                        0,
+	                        nullptr,
+	                        1,
+	                        &barrier);
+}
+
+void Device::setColorImageLayoutTransition(vk::Image image)
+{
+	OneShotCommandBuffer cmd{
+	    *dev, *commandPool, graphicsQueue};
+	vk::ImageMemoryBarrier barrier;
+	barrier.setOldLayout(vk::ImageLayout::eUndefined)
+	    .setNewLayout(vk::ImageLayout::eColorAttachmentOptimal)
+	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setImage(image)
+	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
+	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
+	                      vk::AccessFlagBits::eColorAttachmentWrite);
+	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+	                        vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                        {},
+	                        0,
+	                        nullptr,
+	                        0,
+	                        nullptr,
+	                        1,
+	                        &barrier);
+}
+
 
 void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSize size)
 {

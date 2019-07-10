@@ -12,10 +12,7 @@ struct Renderer
 
 	void updateUniformBuffers(uint32_t idx);
 	void draw(uint32_t idx);
-	void createRenderPass(size_t ubosize);
 
 	Device ctx;
-
-	std::vector<RenderPass>              passes;
-	RenderPass                           outputPass;
+	std::vector<RenderPass> passes;
 };

@@ -18,8 +18,19 @@ struct ClearValues
 	uint32_t  stencil{0};
 };
 
+enum class ShaderBindingType
+{
+	UNIFORMBUFFER,
+	INPUTATTACHMENT,
+	STORAGEIMAGE,
+	COMBINED_IMAGE_SAMPLER
+};
+
 struct RenderPass
 {
+	RenderPass() = default;
+	RenderPass(Device *device, std::string name);
+
 	//methods
 	void init(Device &                   device,
 	          uint32_t                   w,
@@ -27,7 +38,8 @@ struct RenderPass
 	          std::vector<vk::ImageView> views,
 	          bool                       depth);
 
-	void addColorAttachment(vk::Format format);
+	void addInput(vk::ImageView img);
+	void addOutput(vk::Format format);
 	void setDepthAttachment();
 	void setupGraphicsPipeline(Device &device);
 	void setupFramebuffers(Device &device);
@@ -39,8 +51,11 @@ struct RenderPass
 	void setupCommandBuffers(Device &ctx);
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
+	void draw(Device &ctx, uint32_t imageIndex);
+	void addShaderBinding(Device &dev, ShaderBindingType type, size_t size);
 
 	//members
+	Device *             device;
 	vk::UniqueRenderPass renderPass;
 	GraphicsPipeline     pipeline;
 
@@ -52,13 +67,19 @@ struct RenderPass
 	std::vector<vk::UniqueFramebuffer>     framebuffers;
 	vk::AttachmentReference                depthAttachmentRef;
 
-	vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
-	vk::DescriptorSetLayoutBinding    uboLayoutBinding;
 	std::vector<vk::DescriptorSet>    descriptorSets;
 	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
 
-	std::vector<UniformBuffer> uniformBuffers;
+	std::vector<UniformBuffer>           uniformBuffers;
+	std::vector<vk::UniqueSampler>       inputSamplers;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
+
+	std::vector<vk::ImageView> inputImages;
+
+	std::string name;
+
+	uint32_t uboBindings{0};
+	uint32_t inputImageBindings{0};
 
 	ClearValues clearSettings;
 

@@ -50,7 +50,6 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void setupDescriptorPool();
 	void copyBuffer(vk::Buffer     srcBuffer,
 	                vk::Buffer     dstBuffer,
 	                vk::DeviceSize size);
@@ -60,6 +59,9 @@ struct Device
 	uint32_t prepareDraw();
 	void     submitDraw(vk::SubmitInfo submitInfo, uint32_t imageIndex);
 	void     waitForLastFrame();
+
+	//private methods
+	void setupDescriptorPool();
 
 	//member data
 
@@ -76,7 +78,10 @@ struct Device
 	vk::UniqueDevice         dev;
 	vk::PhysicalDevice       physicalDevice;
 
-	vk::UniqueDescriptorPool             descriptorPool;
+	uint32_t uboDescriptorCnt{0};
+	uint32_t combinedImageSamplerDescriptorCnt{0};
+
+	vk::UniqueDescriptorPool descriptorPool;
 
 	vk::UniqueCommandPool            commandPool;
 	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
@@ -95,6 +100,5 @@ struct Device
 	uint32_t currentFrame{0};
 	uint32_t nextImage{0};
 
-	std::vector<const char *>
-	    layers;
+	std::vector<const char *> layers;
 };

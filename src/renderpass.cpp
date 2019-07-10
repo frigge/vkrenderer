@@ -1,6 +1,11 @@
 #include "debug_helper.h"
 #include "renderpass.h"
 
+RenderPass::RenderPass(Device *device, std::string name)
+	: device(device), name(name)
+{
+}
+
 void RenderPass::init(Device &                   device,
                       uint32_t                   w,
                       uint32_t                   h,
@@ -19,8 +24,10 @@ void RenderPass::init(Device &                   device,
 	vk::SubpassDescription subpass;
 	subpass.setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
 	    .setColorAttachmentCount(attachmentRefs.size())
-	    .setPColorAttachments(attachmentRefs.data())
-	    .setPDepthStencilAttachment(&depthAttachmentRef);
+	    .setPColorAttachments(attachmentRefs.data());
+
+	if (depth)
+	    subpass.setPDepthStencilAttachment(&depthAttachmentRef);
 
 	vk::SubpassDependency dependency;
 	dependency.setSrcSubpass(VK_SUBPASS_EXTERNAL)
@@ -44,7 +51,7 @@ void RenderPass::init(Device &                   device,
 	setupFramebuffers(device);
 	setupGraphicsPipeline(device);
 
-	setDepthImageLayoutTransition(device);
+	setDepthImageLayoutTransition(device, depthImage.image);
 }
 
 void RenderPass::initUniformBuffers(Device &device, size_t size)
@@ -52,54 +59,6 @@ void RenderPass::initUniformBuffers(Device &device, size_t size)
 	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
 		uniformBuffers.emplace_back(device.allocator, size);
 	}
-}
-
-void RenderPass::setDepthImageLayoutTransition(Device &device)
-{
-	OneShotCommandBuffer cmd{
-	    *device.dev, *device.commandPool, device.graphicsQueue};
-	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(vk::ImageLayout::eUndefined)
-	    .setNewLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
-	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setImage(depthImage.image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
-	    .setDstAccessMask(vk::AccessFlagBits::eDepthStencilAttachmentRead |
-	                      vk::AccessFlagBits::eDepthStencilAttachmentWrite);
-	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                        vk::PipelineStageFlagBits::eEarlyFragmentTests,
-	                        {},
-	                        0,
-	                        nullptr,
-	                        0,
-	                        nullptr,
-	                        1,
-	                        &barrier);
-}
-
-void RenderPass::setColorImageLayoutTransition(Device &device)
-{
-	OneShotCommandBuffer cmd{
-	    *device.dev, *device.commandPool, device.graphicsQueue};
-	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(vk::ImageLayout::eUndefined)
-	    .setNewLayout(vk::ImageLayout::eColorAttachmentOptimal)
-	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setImage(depthImage.image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
-	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
-	                      vk::AccessFlagBits::eColorAttachmentWrite);
-	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                        vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                        {},
-	                        0,
-	                        nullptr,
-	                        0,
-	                        nullptr,
-	                        1,
-	                        &barrier);
 }
 
 void RenderPass::setupCommandBuffers(Device &ctx)
@@ -151,7 +110,7 @@ void RenderPass::endRecordCommandBuffer(vk::CommandBuffer cmd)
 	cmd.end();
 }
 
-void RenderPass::addColorAttachment(vk::Format format)
+void RenderPass::addOutput(vk::Format format)
 {
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
@@ -191,17 +150,56 @@ void RenderPass::setDepthAttachment()
 	depthAttachmentRef = attachmentRef;
 }
 
+void RenderPass::addInput(vk::ImageView img)
+{
+	inputImages.push_back(img);
+}
+
+void RenderPass::addShaderBinding(Device &device, ShaderBindingType type, size_t size)
+{
+	switch(type) {
+	case ShaderBindingType::UNIFORMBUFFER:
+		initUniformBuffers(device, size);
+		++device.uboDescriptorCnt;
+		++uboBindings;
+		break;
+	case ShaderBindingType::INPUTATTACHMENT:
+		break;
+	case ShaderBindingType::COMBINED_IMAGE_SAMPLER:
+		++device.combinedImageSamplerDescriptorCnt;
+		++inputImageBindings;
+		break;
+	}
+}
+
 void RenderPass::setupDescriptorSetLayout(Device &device)
 {
-	uboLayoutBinding.setBinding(0)
-	    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-	    .setDescriptorCount(1)
-	    .setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
-	descriptorSetLayoutInfo.setBindingCount(1).setPBindings(&uboLayoutBinding);
+	std::vector<vk::DescriptorSetLayoutBinding> bindings;
+	if (uboBindings > 0) {
+		bindings.emplace_back();
+		bindings.back().setBinding(bindings.size() - 1)
+			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+			.setDescriptorCount(uboBindings)
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
+	if (inputImageBindings > 0) {
+		bindings.emplace_back();
+		bindings.back().setBinding(bindings.size() - 1)
+			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+			.setDescriptorCount(inputImageBindings)
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
 
-	descriptorSetLayout =
-	    device.dev->createDescriptorSetLayoutUnique(descriptorSetLayoutInfo);
+	if (!bindings.empty()) {
+		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
+		descriptorSetLayoutInfo.setBindingCount(bindings.size())
+		    .setPBindings(bindings.data());
+
+		descriptorSetLayout = device.dev->createDescriptorSetLayoutUnique(
+		    descriptorSetLayoutInfo);
+	}
 }
 
 void RenderPass::setupDescriptorSets(Device &device)
@@ -214,20 +212,39 @@ void RenderPass::setupDescriptorSets(Device &device)
 	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
 	    .setPSetLayouts(layouts.data());
 
+	tfm::printf("Setup DescriptorSets on RenderPass: %s\n", name);
+	
 	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
+
+	for (size_t i = 0; i < inputImages.size(); ++i) {
+		vk::SamplerCreateInfo samplerInfo;
+		inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
+
+		vk::DescriptorImageInfo imageInfo;
+		imageInfo.setSampler(*inputSamplers.back())
+		    .setImageView(inputImages[i]);
+
+		vk::WriteDescriptorSet imageDescriptorWrite;
+		imageDescriptorWrite.setDstSet(descriptorSets[i])
+		    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+		    .setDescriptorCount(1)
+		    .setPImageInfo(&imageInfo);
+
+		device.dev->updateDescriptorSets(1, &imageDescriptorWrite, 0, nullptr);
+	}
 
 	for (size_t i = 0; i < uniformBuffers.size(); ++i) {
 		vk::DescriptorBufferInfo bufferInfo;
 		bufferInfo.setBuffer(uniformBuffers[i].buffer)
 		    .setRange(uniformBuffers[i].size);
 
-		vk::WriteDescriptorSet descriptorWrite;
-		descriptorWrite.setDstSet(descriptorSets[i])
+		vk::WriteDescriptorSet bufferDescriptorWrite;
+		bufferDescriptorWrite.setDstSet(descriptorSets[i])
 		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
 		    .setDescriptorCount(1)
 		    .setPBufferInfo(&bufferInfo);
 
-		device.dev->updateDescriptorSets(1, &descriptorWrite, 0, nullptr);
+		device.dev->updateDescriptorSets(1, &bufferDescriptorWrite, 0, nullptr);
 	}
 }
 
@@ -252,7 +269,10 @@ void RenderPass::setupGraphicsPipeline(Device &device)
 void RenderPass::setupFramebuffers(Device &device)
 {
 	for (auto &img : framebufferOutputs) {
-		std::array<vk::ImageView, 2> attachments = {img, depthImage.view};
+		std::vector<vk::ImageView> attachments;
+		attachments.push_back(img);
+		if (depthAttachmentIdx > -1)
+			attachments.push_back(depthImage.view);
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())
 		    .setPAttachments(attachments.data())
@@ -264,4 +284,22 @@ void RenderPass::setupFramebuffers(Device &device)
 		framebuffers.push_back(
 		    device.dev->createFramebufferUnique(framebufferInfo));
 	}
+}
+
+void RenderPass::draw(Device &ctx, uint32_t imageIndex)
+{
+	vk::SubmitInfo         submitInfo;
+	vk::PipelineStageFlags waitStages =
+	    vk::PipelineStageFlagBits::eColorAttachmentOutput;
+
+	submitInfo.setCommandBufferCount(1)
+	    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
+	    .setWaitSemaphoreCount(1)
+	    .setPWaitSemaphores(&(*ctx.imageAvailableSemaphore[ctx.currentFrame]))
+	    .setPWaitDstStageMask(&waitStages)
+	    .setSignalSemaphoreCount(1)
+	    .setPSignalSemaphores(
+	        &(*ctx.renderFinishedSemaphore[ctx.currentFrame]));
+
+	ctx.submitDraw(submitInfo, imageIndex);
 }
