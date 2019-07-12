@@ -28,6 +28,7 @@ void Renderer::draw(uint32_t imageIndex)
 	ctx.waitForLastFrame();
 	try {
 		for (auto &pass : passes) { pass.draw(ctx, imageIndex); }
+		ctx.present(imageIndex);
 	} catch (vk::OutOfDateKHRError &) {
 		resize();
 	}

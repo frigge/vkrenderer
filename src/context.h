@@ -57,8 +57,12 @@ struct Device
 	void createSyncObjects();
 
 	uint32_t prepareDraw();
-	void     submitDraw(vk::SubmitInfo submitInfo, uint32_t imageIndex);
+	void     submitDraw(vk::SubmitInfo submitInfo);
+	void     present(uint32_t imageIndex);
+
 	void     waitForLastFrame();
+	void setDepthImageLayoutTransition(vk::Image image);
+	void setColorImageLayoutTransition(vk::Image image);
 
 	//private methods
 	void setupDescriptorPool();

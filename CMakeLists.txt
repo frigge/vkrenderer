@@ -22,7 +22,12 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   add_definitions("-O0 -DDEBUG")
 endif()
 
-file(GLOB shader_src "src/shaders/*.vert" "src/shaders/*.frag")
+set(shader_src
+  shaders/gbuffer.vert
+  shaders/gbuffer.frag
+  shaders/deferred.vert
+  shaders/deferred.frag
+  )
 
 foreach(shader ${shader_src})
   get_filename_component(filename ${shader} NAME)

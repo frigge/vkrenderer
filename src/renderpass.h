@@ -26,6 +26,12 @@ enum class ShaderBindingType
 	COMBINED_IMAGE_SAMPLER
 };
 
+struct InputImage
+{
+	std::string name;
+	vk::ImageView view;
+};
+
 struct RenderPass
 {
 	RenderPass() = default;
@@ -38,8 +44,8 @@ struct RenderPass
 	          std::vector<vk::ImageView> views,
 	          bool                       depth);
 
-	void addInput(vk::ImageView img);
-	void addOutput(vk::Format format);
+	void addInput(InputImage image);
+	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
 	void setupGraphicsPipeline(Device &device);
 	void setupFramebuffers(Device &device);
@@ -53,11 +59,15 @@ struct RenderPass
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void draw(Device &ctx, uint32_t imageIndex);
 	void addShaderBinding(Device &dev, ShaderBindingType type, size_t size);
+	void addShader(vk::ShaderStageFlags stage, std::string filepath);
 
 	//members
 	Device *             device;
 	vk::UniqueRenderPass renderPass;
 	GraphicsPipeline     pipeline;
+
+	std::string vertexShader;
+	std::string fragmentShader;
 
 	std::vector<vk::ImageView> framebufferOutputs;
 	DepthImage                 depthImage;
@@ -71,10 +81,10 @@ struct RenderPass
 	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
 
 	std::vector<UniformBuffer>           uniformBuffers;
-	std::vector<vk::UniqueSampler>       inputSamplers;
+	std::vector<vk::Sampler>             inputSamplers;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 
-	std::vector<vk::ImageView> inputImages;
+	std::vector<InputImage> inputImages;
 
 	std::string name;
 

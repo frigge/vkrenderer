@@ -13,12 +13,12 @@
 
 #include "pipeline.h"
 
-void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities)
+void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt)
 {
 	initRasterizer();
 	initMultisampling();
 	initDepthTest();
-	initColorBlendAttachment();
+	initColorBlendAttachment(colorAttachmentCnt);
 	initDynamicState();
 	initViewport(capabilities.currentExtent.width,
 	             capabilities.currentExtent.height);
@@ -83,18 +83,24 @@ void GraphicsPipeline::initDepthTest()
 
 }
 
-void GraphicsPipeline::initColorBlendAttachment()
+void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
 {
-	colorBlendAttachment.setBlendEnable(1)
-	    .setColorWriteMask(
-	        vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
-	        vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA)
-	    .setSrcColorBlendFactor(vk::BlendFactor::eOne)
-	    .setDstColorBlendFactor(vk::BlendFactor::eZero)
-	    .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
-	    .setDstAlphaBlendFactor(vk::BlendFactor::eZero);
+	for (int i = 0; i < colorAttachmentCnt; ++i) {
+		colorBlendAttachments.emplace_back();
+		colorBlendAttachments.back()
+		    .setBlendEnable(1)
+		    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
+		                       vk::ColorComponentFlagBits::eG |
+		                       vk::ColorComponentFlagBits::eB |
+		                       vk::ColorComponentFlagBits::eA)
+		    .setSrcColorBlendFactor(vk::BlendFactor::eOne)
+		    .setDstColorBlendFactor(vk::BlendFactor::eZero)
+		    .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
+		    .setDstAlphaBlendFactor(vk::BlendFactor::eZero);
+	}
 
-	colorBlending.setAttachmentCount(1).setPAttachments(&colorBlendAttachment);
+	colorBlending.setAttachmentCount(colorAttachmentCnt)
+	    .setPAttachments(colorBlendAttachments.data());
 }
 
 void GraphicsPipeline::initDynamicState()

@@ -12,21 +12,21 @@ struct VertexAttributes
 
 struct GraphicsPipeline
 {
-	vk::UniquePipeline                       pipeline;
-	vk::UniquePipelineLayout                 pipelineLayout;
-	vk::PipelineVertexInputStateCreateInfo   vertexInputInfo;
-	VertexAttributes                         vertexAttributes;
-	vk::PipelineInputAssemblyStateCreateInfo inputAssembly;
-	vk::PipelineViewportStateCreateInfo      viewportState;
-	vk::PipelineRasterizationStateCreateInfo rasterizer;
-	vk::PipelineMultisampleStateCreateInfo   multisampling;
-	vk::PipelineDepthStencilStateCreateInfo  depthTest;
-	vk::PipelineColorBlendAttachmentState    colorBlendAttachment;
-	vk::PipelineColorBlendStateCreateInfo    colorBlending;
-	vk::PipelineDynamicStateCreateInfo       dynamicStateInfo;
-	vk::Viewport                             viewport;
-	vk::Rect2D                               scissor;
-	std::array<vk::DynamicState, 2>          dynamicState;
+	vk::UniquePipeline                                 pipeline;
+	vk::UniquePipelineLayout                           pipelineLayout;
+	vk::PipelineVertexInputStateCreateInfo             vertexInputInfo;
+	VertexAttributes                                   vertexAttributes;
+	vk::PipelineInputAssemblyStateCreateInfo           inputAssembly;
+	vk::PipelineViewportStateCreateInfo                viewportState;
+	vk::PipelineRasterizationStateCreateInfo           rasterizer;
+	vk::PipelineMultisampleStateCreateInfo             multisampling;
+	vk::PipelineDepthStencilStateCreateInfo            depthTest;
+	vk::PipelineColorBlendStateCreateInfo              colorBlending;
+	std::vector<vk::PipelineColorBlendAttachmentState> colorBlendAttachments;
+	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
+	vk::Viewport                                       viewport;
+	vk::Rect2D                                         scissor;
+	std::array<vk::DynamicState, 2>                    dynamicState;
 
 	struct ShaderInfo
 	{
@@ -40,13 +40,13 @@ struct GraphicsPipeline
 
 	GraphicsPipeline() = default;
 
-	void init(vk::SurfaceCapabilitiesKHR capabilities);
+	void init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt);
 	void initInputAssembly();
 	void initViewport(uint32_t width, uint32_t height);
 	void initRasterizer();
 	void initMultisampling();
 	void initDepthTest();
-	void initColorBlendAttachment();
+	void initColorBlendAttachment(int ColorAttachmentCnt);
 	void initDynamicState();
 	void addShader(vk::ShaderStageFlagBits stages, std::string filepath);
 	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);

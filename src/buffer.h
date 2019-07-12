@@ -233,7 +233,6 @@ struct Image
 	    allocation{other.allocation}
 	{
 		other.image = nullptr;
-		other.view = nullptr;
 	}
 
 	Image& operator=(const Image &other) = delete;
@@ -244,7 +243,6 @@ struct Image
 	    image = other.image;
 		other.image = nullptr;
 	    view = other.view;
-		other.view = nullptr;
 	    info = other.info;
 		device = other.device;
 	    allocator = other.allocator;

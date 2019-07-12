@@ -327,11 +327,11 @@ void Device::setColorImageLayoutTransition(vk::Image image)
 	    *dev, *commandPool, graphicsQueue};
 	vk::ImageMemoryBarrier barrier;
 	barrier.setOldLayout(vk::ImageLayout::eUndefined)
-	    .setNewLayout(vk::ImageLayout::eColorAttachmentOptimal)
+	    .setNewLayout(vk::ImageLayout::eGeneral)
 	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setImage(image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
+	    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1})
 	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
 	                      vk::AccessFlagBits::eColorAttachmentWrite);
 	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
@@ -404,10 +404,14 @@ uint32_t Device::prepareDraw()
 	return imageIndex.value;
 }
 
-void Device::submitDraw(vk::SubmitInfo submitInfo, uint32_t imageIndex)
+void Device::submitDraw(vk::SubmitInfo submitInfo)
 {
 	graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
 
+}
+
+void Device::present(uint32_t imageIndex)
+{
 	vk::PresentInfoKHR presentInfo;
 	presentInfo.setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&(*renderFinishedSemaphore[currentFrame]))

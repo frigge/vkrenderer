@@ -51,7 +51,8 @@ void RenderPass::init(Device &                   device,
 	setupFramebuffers(device);
 	setupGraphicsPipeline(device);
 
-	setDepthImageLayoutTransition(device, depthImage.image);
+	if (depth)
+		device.setDepthImageLayoutTransition(depthImage.image);
 }
 
 void RenderPass::initUniformBuffers(Device &device, size_t size)
@@ -75,10 +76,12 @@ vk::CommandBuffer RenderPass::beginRecordCommandBuffer(uint32_t i)
 	auto cmd = *commandBuffers[i];
 	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
 	vk::RenderPassBeginInfo       renderPassInfo;
-	std::array<vk::ClearValue, 2> clearValues = {};
+	std::vector<vk::ClearValue> clearValues(attachments.size());
 	auto col = clearSettings.color;
-	clearValues[0].color.setFloat32({col.r, col.g, col.b, col.a});
-	clearValues[1].setDepthStencil({clearSettings.depth, clearSettings.stencil});
+	for (auto &cv : clearValues) {
+		cv.color.setFloat32({col.r, col.g, col.b, col.a});
+		cv.setDepthStencil({clearSettings.depth, clearSettings.stencil});
+	}
 	renderPassInfo.setRenderPass(*renderPass)
 	    .setFramebuffer(*framebuffers[i])
 	    .setRenderArea(vk::Rect2D().setExtent({width, height}))
@@ -110,17 +113,21 @@ void RenderPass::endRecordCommandBuffer(vk::CommandBuffer cmd)
 	cmd.end();
 }
 
-void RenderPass::addOutput(vk::Format format)
+void RenderPass::addOutput(vk::Format format, bool present)
 {
+	vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
+	if (!present)
+		layout = vk::ImageLayout::eColorAttachmentOptimal;
+
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
 	    .setLoadOp(vk::AttachmentLoadOp::eClear)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-	    .setFinalLayout(vk::ImageLayout::ePresentSrcKHR)
+	    .setFinalLayout(layout)
 	    .setFormat(format);
 
 	vk::AttachmentReference attachmentRef;
-	attachmentRef.setAttachment(0).setLayout(
+	attachmentRef.setAttachment(attachments.size()).setLayout(
 	    vk::ImageLayout::eColorAttachmentOptimal);
 
 	attachments.push_back(attachment);
@@ -138,19 +145,15 @@ void RenderPass::setDepthAttachment()
 	    .setStoreOp(vk::AttachmentStoreOp::eDontCare);
 
 	vk::AttachmentReference attachmentRef;
-	attachmentRef.setAttachment(1).setLayout(
-	    vk::ImageLayout::eDepthStencilAttachmentOptimal);
-
-	if (depthAttachmentIdx != -1) {
-		attachments[depthAttachmentIdx] = attachment;
-	}
 	depthAttachmentIdx = attachments.size();
+	attachmentRef.setAttachment(depthAttachmentIdx).setLayout(
+	    vk::ImageLayout::eDepthStencilAttachmentOptimal);
 
 	attachments.push_back(attachment);
 	depthAttachmentRef = attachmentRef;
 }
 
-void RenderPass::addInput(vk::ImageView img)
+void RenderPass::addInput(InputImage img)
 {
 	inputImages.push_back(img);
 }
@@ -159,9 +162,9 @@ void RenderPass::addShaderBinding(Device &device, ShaderBindingType type, size_t
 {
 	switch(type) {
 	case ShaderBindingType::UNIFORMBUFFER:
-		initUniformBuffers(device, size);
 		++device.uboDescriptorCnt;
 		++uboBindings;
+		initUniformBuffers(device, size);
 		break;
 	case ShaderBindingType::INPUTATTACHMENT:
 		break;
@@ -177,21 +180,21 @@ void RenderPass::setupDescriptorSetLayout(Device &device)
 	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
-	if (uboBindings > 0) {
+	for (int i = 0; i < inputImageBindings; ++i) {
 		bindings.emplace_back();
-		bindings.back().setBinding(bindings.size() - 1)
-			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
-			.setDescriptorCount(uboBindings)
-			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-	}
-	if (inputImageBindings > 0) {
-		bindings.emplace_back();
-		bindings.back().setBinding(bindings.size() - 1)
+		bindings.back().setBinding(i)
 			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-			.setDescriptorCount(inputImageBindings)
+			.setDescriptorCount(1)
 			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
 	}
 
+	for (int i = 0; i < uboBindings; ++i) {
+		bindings.emplace_back();
+		bindings.back().setBinding(i + inputImageBindings)
+			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+			.setDescriptorCount(1)
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
 	if (!bindings.empty()) {
 		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
 		descriptorSetLayoutInfo.setBindingCount(bindings.size())
@@ -216,21 +219,34 @@ void RenderPass::setupDescriptorSets(Device &device)
 	
 	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
 
+	std::vector<vk::WriteDescriptorSet> descriptorWrites(inputImages.size() +
+	                                                     uniformBuffers.size());
+	vk::SamplerCreateInfo               samplerInfo;
+	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
+		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
+		.setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
+		.setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
+		.setMaxAnisotropy(1.0f)
+		.setMaxLod(1.0f)
+		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
+
+	auto sampler = device.dev->createSampler(samplerInfo);
+	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+	inputSamplers.push_back(sampler);
 	for (size_t i = 0; i < inputImages.size(); ++i) {
-		vk::SamplerCreateInfo samplerInfo;
-		inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
+		imageInfos[i].setSampler(sampler)
+		    .setImageView(inputImages[i].view)
+			.setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
-		vk::DescriptorImageInfo imageInfo;
-		imageInfo.setSampler(*inputSamplers.back())
-		    .setImageView(inputImages[i]);
+		assert(inputImages[i].view);
 
-		vk::WriteDescriptorSet imageDescriptorWrite;
-		imageDescriptorWrite.setDstSet(descriptorSets[i])
+		descriptorWrites[i]
+			.setDstBinding(i % inputImageBindings)
+		    .setDstSet(descriptorSets[i / inputImageBindings])
 		    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
 		    .setDescriptorCount(1)
-		    .setPImageInfo(&imageInfo);
-
-		device.dev->updateDescriptorSets(1, &imageDescriptorWrite, 0, nullptr);
+		    .setPImageInfo(&imageInfos.back());
 	}
 
 	for (size_t i = 0; i < uniformBuffers.size(); ++i) {
@@ -238,24 +254,32 @@ void RenderPass::setupDescriptorSets(Device &device)
 		bufferInfo.setBuffer(uniformBuffers[i].buffer)
 		    .setRange(uniformBuffers[i].size);
 
-		vk::WriteDescriptorSet bufferDescriptorWrite;
-		bufferDescriptorWrite.setDstSet(descriptorSets[i])
+		descriptorWrites[inputImages.size() + i].setDstSet(descriptorSets[i / uboBindings])
+			.setDstBinding(inputImageBindings + (i % uboBindings))
 		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
 		    .setDescriptorCount(1)
 		    .setPBufferInfo(&bufferInfo);
-
-		device.dev->updateDescriptorSets(1, &bufferDescriptorWrite, 0, nullptr);
 	}
+
+	device.dev->updateDescriptorSets(
+	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
+}
+
+void RenderPass::addShader(vk::ShaderStageFlags stage, std::string filepath)
+{
+	if (stage & vk::ShaderStageFlagBits::eVertex)
+		vertexShader = filepath;
+	if (stage & vk::ShaderStageFlagBits::eFragment)
+		fragmentShader = filepath;
 }
 
 void RenderPass::setupGraphicsPipeline(Device &device)
 {
 	setupDescriptorSetLayout(device);
 	setupDescriptorSets(device);
-	pipeline.init(device.swapchain.details.capabilities);
-	pipeline.addShader(vk::ShaderStageFlagBits::eVertex, "shaders/test.vert.spv");
-	pipeline.addShader(vk::ShaderStageFlagBits::eFragment,
-	                 "shaders/test.frag.spv");
+	pipeline.init(device.swapchain.details.capabilities, attachmentRefs.size());
+	pipeline.addShader(vk::ShaderStageFlagBits::eVertex, vertexShader);
+	pipeline.addShader(vk::ShaderStageFlagBits::eFragment, fragmentShader);
 
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
 	pipelineLayoutInfo.setSetLayoutCount(1).setPSetLayouts(
@@ -268,11 +292,16 @@ void RenderPass::setupGraphicsPipeline(Device &device)
 
 void RenderPass::setupFramebuffers(Device &device)
 {
-	for (auto &img : framebufferOutputs) {
+	int swapchainImageCnt = device.swapchain.images.size();
+
+	for (int i = 0; i < swapchainImageCnt; ++i) {
 		std::vector<vk::ImageView> attachments;
-		attachments.push_back(img);
+		for (int j = 0; j < framebufferOutputs.size() / swapchainImageCnt; ++j) {
+			attachments.push_back(framebufferOutputs[j]);
+		}
 		if (depthAttachmentIdx > -1)
 			attachments.push_back(depthImage.view);
+
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())
 		    .setPAttachments(attachments.data())
@@ -301,5 +330,5 @@ void RenderPass::draw(Device &ctx, uint32_t imageIndex)
 	    .setPSignalSemaphores(
 	        &(*ctx.renderFinishedSemaphore[ctx.currentFrame]));
 
-	ctx.submitDraw(submitInfo, imageIndex);
+	ctx.submitDraw(submitInfo);
 }
