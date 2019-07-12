@@ -62,19 +62,8 @@ void RenderPass::initUniformBuffers(Device &device, size_t size)
 	}
 }
 
-void RenderPass::setupCommandBuffers(Device &ctx)
+void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 {
-	vk::CommandBufferAllocateInfo allocInfo;
-	allocInfo.setCommandBufferCount(uint32_t(ctx.swapchain.images.size()))
-	    .setCommandPool(*ctx.commandPool)
-	    .setLevel(vk::CommandBufferLevel::ePrimary);
-	commandBuffers = ctx.dev->allocateCommandBuffersUnique(allocInfo);
-}
-
-vk::CommandBuffer RenderPass::beginRecordCommandBuffer(uint32_t i)
-{
-	auto cmd = *commandBuffers[i];
-	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
 	vk::RenderPassBeginInfo       renderPassInfo;
 	std::vector<vk::ClearValue> clearValues(attachments.size());
 	auto col = clearSettings.color;
@@ -103,14 +92,6 @@ vk::CommandBuffer RenderPass::beginRecordCommandBuffer(uint32_t i)
 	                      1.f};
 	cmd.setViewport(0, {viewport});
 	cmd.setScissor(0, {scissor});
-
-	return cmd;
-}
-
-void RenderPass::endRecordCommandBuffer(vk::CommandBuffer cmd)
-{
-	cmd.endRenderPass();
-	cmd.end();
 }
 
 void RenderPass::addOutput(vk::Format format, bool present)
@@ -317,18 +298,4 @@ void RenderPass::setupFramebuffers(Device &device)
 
 void RenderPass::draw(Device &ctx, uint32_t imageIndex)
 {
-	vk::SubmitInfo         submitInfo;
-	vk::PipelineStageFlags waitStages =
-	    vk::PipelineStageFlagBits::eColorAttachmentOutput;
-
-	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
-	    .setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&(*ctx.imageAvailableSemaphore[ctx.currentFrame]))
-	    .setPWaitDstStageMask(&waitStages)
-	    .setSignalSemaphoreCount(1)
-	    .setPSignalSemaphores(
-	        &(*ctx.renderFinishedSemaphore[ctx.currentFrame]));
-
-	ctx.submitDraw(submitInfo);
 }

@@ -343,9 +343,10 @@ void initImagePlane(Renderer &renderer, VkMesh &mesh)
 
 void fillCommandBuffers(Renderer &renderer, VkMesh &mesh, VkMesh &imagePlane)
 {
-	renderer.passes[0].setupCommandBuffers(renderer.ctx);
-	for (int i = 0; i < renderer.passes[0].framebuffers.size(); ++i){
-		auto cmd = renderer.passes[0].beginRecordCommandBuffer(i);
+	renderer.setupCommandBuffers();
+	for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i){
+		auto cmd = renderer.beginRecordCommandBuffer(i);
+		renderer.passes[0].beginRenderPass(cmd, i);
 		cmd.bindVertexBuffers(0,
 		                      {mesh.posBuffer.buffer, mesh.normalBuffer.buffer, mesh.coordBuffer.buffer},
 		                      renderer.passes[0].pipeline.vertexAttributes.offsets);
@@ -357,13 +358,9 @@ void fillCommandBuffers(Renderer &renderer, VkMesh &mesh, VkMesh &imagePlane)
 		                       {});
 
 		cmd.drawIndexed(mesh.indexBuffer.size / sizeof(uint32_t), 1, 0, 0, 0);
+		cmd.endRenderPass();
 
-		renderer.passes[0].endRecordCommandBuffer(cmd);
-	}
-
-	renderer.passes[1].setupCommandBuffers(renderer.ctx);
-	for (int i = 0; i < renderer.passes[1].framebuffers.size(); ++i){
-		auto cmd = renderer.passes[1].beginRecordCommandBuffer(i);
+		renderer.passes[1].beginRenderPass(cmd, i);
 		cmd.bindVertexBuffers(0,
 		                      {imagePlane.posBuffer.buffer, imagePlane.coordBuffer.buffer},
 		                      renderer.passes[1].pipeline.vertexAttributes.offsets);
@@ -375,8 +372,9 @@ void fillCommandBuffers(Renderer &renderer, VkMesh &mesh, VkMesh &imagePlane)
 		                       {});
 
 		cmd.drawIndexed(imagePlane.indexBuffer.size / sizeof(uint32_t), 1, 0, 0, 0);
+		cmd.endRenderPass();
 
-		renderer.passes[1].endRecordCommandBuffer(cmd);
+		renderer.endRecordCommandBuffer(cmd);
 	}
 }
 

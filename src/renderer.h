@@ -13,6 +13,11 @@ struct Renderer
 	void updateUniformBuffers(uint32_t idx);
 	void draw(uint32_t idx);
 
-	Device ctx;
-	std::vector<RenderPass> passes;
+	void setupCommandBuffers();
+	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
+	void endRecordCommandBuffer(vk::CommandBuffer cmd);
+
+	Device                               ctx;
+	std::vector<RenderPass>              passes;
+	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 };

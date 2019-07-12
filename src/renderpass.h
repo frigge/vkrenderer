@@ -54,8 +54,7 @@ struct RenderPass
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
 	void initUniformBuffers(Device &device, size_t size);
-	void setupCommandBuffers(Device &ctx);
-	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
+	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void draw(Device &ctx, uint32_t imageIndex);
 	void addShaderBinding(Device &dev, ShaderBindingType type, size_t size);
@@ -82,7 +81,6 @@ struct RenderPass
 
 	std::vector<UniformBuffer>           uniformBuffers;
 	std::vector<vk::Sampler>             inputSamplers;
-	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 
 	std::vector<InputImage> inputImages;
 

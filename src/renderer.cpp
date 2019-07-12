@@ -23,11 +23,47 @@ void Renderer::reset()
 	ctx.reset();
 }
 
+void Renderer::setupCommandBuffers()
+{
+	vk::CommandBufferAllocateInfo allocInfo;
+	allocInfo.setCommandBufferCount(uint32_t(ctx.swapchain.images.size()))
+	    .setCommandPool(*ctx.commandPool)
+	    .setLevel(vk::CommandBufferLevel::ePrimary);
+	commandBuffers = ctx.dev->allocateCommandBuffersUnique(allocInfo);
+}
+
+vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
+{
+	auto cmd = *commandBuffers[i];
+	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
+
+	return cmd;
+}
+
+void Renderer::endRecordCommandBuffer(vk::CommandBuffer cmd)
+{
+	cmd.end();
+}
+
 void Renderer::draw(uint32_t imageIndex)
 {
 	ctx.waitForLastFrame();
 	try {
-		for (auto &pass : passes) { pass.draw(ctx, imageIndex); }
+		vk::SubmitInfo         submitInfo;
+		vk::PipelineStageFlags waitStages =
+		    vk::PipelineStageFlagBits::eColorAttachmentOutput;
+
+		submitInfo.setCommandBufferCount(1)
+		    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
+		    .setWaitSemaphoreCount(1)
+		    .setPWaitSemaphores(
+		        &(*ctx.imageAvailableSemaphore[ctx.currentFrame]))
+		    .setPWaitDstStageMask(&waitStages)
+		    .setSignalSemaphoreCount(1)
+		    .setPSignalSemaphores(
+		        &(*ctx.renderFinishedSemaphore[ctx.currentFrame]));
+
+		ctx.submitDraw(submitInfo);
 		ctx.present(imageIndex);
 	} catch (vk::OutOfDateKHRError &) {
 		resize();
