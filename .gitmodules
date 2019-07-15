@@ -1,0 +1,3 @@
+[submodule "libs/include/gli"]
+	path = libs/include/gli
+	url = https://github.com/g-truc/gli
