@@ -17,6 +17,7 @@
 
 #include "debug_helper.h"
 
+#include "img_io.h"
 #include "assimploader.h"
 #include "vkmesh.h"
 #include "buffer.h"
@@ -287,29 +288,65 @@ void uploadData(Renderer &renderer, std::vector<T> &data, Buffer &buffer)
 	    stagingBuffer.buffer, buffer.buffer, buffer.info.size);
 }
 
+template<typename T>
+void uploadTexture(Renderer &renderer, std::vector<T> &hostdata, int width, int height, Image &img)
+{
+	auto device =  *renderer.ctx.dev;
+	auto allocator = renderer.ctx.allocator;
+
+	size_t sizeInBytes = hostdata.size() * sizeof(T);
+	StagingBuffer stagingBuffer(allocator, sizeInBytes);
+
+	{
+		BufferMapper<T> mapper(device, stagingBuffer);
+		std::memcpy(mapper.data, hostdata.data(), stagingBuffer.info.size);
+	}
+
+	renderer.ctx.setColorImageLayoutTransition(
+	    img.image,
+	    vk::ImageLayout::eUndefined,
+	    vk::ImageLayout::eTransferDstOptimal);
+	renderer.ctx.copyBufferToImage(
+	    stagingBuffer.buffer, img.image, width, height);
+	renderer.ctx.setColorImageLayoutTransition(
+	    img.image,
+	    vk::ImageLayout::eTransferDstOptimal,
+	    vk::ImageLayout::eColorAttachmentOptimal);
+
+	renderer.ctx.setColorImageLayoutTransition(img.image);
+}
+
 struct Texture
 {
 	std::vector<Image> albedo;
 } textures;
 
 void loadTexture(Renderer &          renderer,
-                 const TextureMap &  tx,
+                 const TextureMap &  txnames,
                  std::vector<Image> &texture_storage)
 {
 	auto format = vk::Format::eR8G8B8A8Sint;
-	auto width = 1024;
-	auto height = 1024;
+	int channels = 3;
+	int width = 0;
+	int height = 0;
+	ImageDataType type;
+
+	std::vector<uint8_t> host_data =
+	    loadImageData(txnames.albedo, &type, &width, &height, &channels, 4);
 	texture_storage.emplace_back(renderer.ctx.allocator,
 	                             *renderer.ctx.dev,
 	                             width,
 	                             height,
 	                             format,
 	                             vk::ImageUsageFlagBits::eColorAttachment |
-	                                 vk::ImageUsageFlagBits::eSampled,
+	                                 vk::ImageUsageFlagBits::eSampled |
+	                                 vk::ImageUsageFlagBits::eTransferDst,
 	                             vk::ImageAspectFlagBits::eColor);
+
+	uploadTexture(renderer, host_data, width, height, texture_storage.back());
 }
 
-void initTextures(Renderer &renderer, ImportedScene objects)
+void initTextures(Renderer &renderer, ImportedScene &objects)
 {
 	for (const auto &tx : objects.textures)
 	{
@@ -344,6 +381,7 @@ void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
 	auto objects = geometryloader::load(scene);
 
 	uploadGeometry(renderer, mesh, objects);
+	initTextures(renderer, objects);
 	renderer.passes[0].pipeline.addVertexAttribute(sizeof(glm::vec3),
 	                                       vk::Format::eR32G32B32Sfloat);
 	renderer.passes[0].pipeline.addVertexAttribute(sizeof(glm::vec3),

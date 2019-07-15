@@ -321,13 +321,15 @@ void Device::setDepthImageLayoutTransition(vk::Image image)
 	                        &barrier);
 }
 
-void Device::setColorImageLayoutTransition(vk::Image image)
+void Device::setColorImageLayoutTransition(vk::Image       image,
+                                           vk::ImageLayout oldLayout,
+                                           vk::ImageLayout newLayout)
 {
 	OneShotCommandBuffer cmd{
 	    *dev, *commandPool, graphicsQueue};
 	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(vk::ImageLayout::eUndefined)
-	    .setNewLayout(vk::ImageLayout::eGeneral)
+	barrier.setOldLayout(oldLayout)
+	    .setNewLayout(newLayout)
 	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setImage(image)
@@ -345,28 +347,26 @@ void Device::setColorImageLayoutTransition(vk::Image image)
 	                        &barrier);
 }
 
-
 void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSize size)
 {
-	vk::CommandBufferAllocateInfo allocInfo;
-	allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
-	    .setCommandPool(*commandPool)
-	    .setCommandBufferCount(1);
-
-	std::vector<vk::UniqueCommandBuffer> commandBuffer =
-	    dev->allocateCommandBuffersUnique(allocInfo);
-
-	commandBuffer[0]->begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
 	vk::BufferCopy copyRegion;
 	copyRegion.setSize(size);
-	commandBuffer[0]->copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
-	commandBuffer[0]->end();
+	cmd.cmd.copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
+}
 
-	vk::SubmitInfo submitInfo;
-	submitInfo.setCommandBufferCount(1).setPCommandBuffers(
-	    &(*commandBuffer[0]));
-	graphicsQueue.submit(submitInfo, nullptr);
-	graphicsQueue.waitIdle();
+void Device::copyBufferToImage(vk::Buffer buffer,
+                               vk::Image  image,
+                               int        width,
+                               int        height)
+{
+	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
+	vk::BufferImageCopy copyRegion;
+	copyRegion.setImageExtent({ width, height, 1 });
+	copyRegion.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+	    .setLayerCount(1);
+	cmd.cmd.copyBufferToImage(
+	    buffer, image, vk::ImageLayout::eTransferDstOptimal, 1, &copyRegion);
 }
 
 void Device::setupCommandPool()

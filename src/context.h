@@ -53,6 +53,11 @@ struct Device
 	void copyBuffer(vk::Buffer     srcBuffer,
 	                vk::Buffer     dstBuffer,
 	                vk::DeviceSize size);
+
+	void copyBufferToImage(vk::Buffer buffer,
+	                       vk::Image  image,
+	                       int        width,
+	                       int        height);
 	void setupCommandPool();
 	void createSyncObjects();
 
@@ -62,7 +67,10 @@ struct Device
 
 	void     waitForLastFrame();
 	void setDepthImageLayoutTransition(vk::Image image);
-	void setColorImageLayoutTransition(vk::Image image);
+	void     setColorImageLayoutTransition(
+	        vk::Image       image,
+	        vk::ImageLayout oldLayout = vk::ImageLayout::eUndefined,
+	        vk::ImageLayout newLayout = vk::ImageLayout::eGeneral);
 
 	//private methods
 	void setupDescriptorPool();

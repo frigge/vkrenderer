@@ -10,6 +10,7 @@ set(files
   src/assimploader.cpp
   src/context.cpp
   src/main.cpp
+  src/img_io.cpp
   src/pipeline.cpp
   src/renderer.cpp
   src/renderpass.cpp
@@ -52,6 +53,7 @@ target_link_libraries(vkrenderer PUBLIC
 
 target_include_directories(vkrenderer PUBLIC
   libs/include
+  libs/include/gli
   Vulkan::Vulkan
   libs/Vookoo/include
   libs/VulkanMemoryAllocator/src)
