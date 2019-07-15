@@ -40,12 +40,14 @@ struct GraphicsPipeline
 
 	GraphicsPipeline() = default;
 
-	void init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt);
+	void init(vk::SurfaceCapabilitiesKHR capabilities,
+	          int                        colorAttachmentCnt,
+	          bool                       depth);
 	void initInputAssembly();
 	void initViewport(uint32_t width, uint32_t height);
 	void initRasterizer();
 	void initMultisampling();
-	void initDepthTest();
+	void initDepthTest(bool depth);
 	void initColorBlendAttachment(int ColorAttachmentCnt);
 	void initDynamicState();
 	void addShader(vk::ShaderStageFlagBits stages, std::string filepath);

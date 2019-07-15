@@ -13,11 +13,11 @@
 
 #include "pipeline.h"
 
-void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt)
+void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt, bool depth)
 {
 	initRasterizer();
 	initMultisampling();
-	initDepthTest();
+	initDepthTest(depth);
 	initColorBlendAttachment(colorAttachmentCnt);
 	initDynamicState();
 	initViewport(capabilities.currentExtent.width,
@@ -28,7 +28,7 @@ void GraphicsPipeline::addVertexAttribute(size_t size, vk::Format format)
 {
 	uint32_t binding = vertexAttributes.offsets.size();
 
-	vertexAttributes.bindingDescriptions.emplace_back();
+	vertexAttributes.bindingDescriptions.emplace_back(0);
 	vertexAttributes.offsets.emplace_back();
 	vertexAttributes.attributeDescriptions.emplace_back();
 
@@ -67,7 +67,7 @@ void GraphicsPipeline::initRasterizer()
 {
 	rasterizer.setCullMode(vk::CullModeFlagBits::eBack)
 	    .setLineWidth(1.f)
-	    .setFrontFace(vk::FrontFace::eClockwise);
+	    .setFrontFace(vk::FrontFace::eCounterClockwise);
 }
 
 void GraphicsPipeline::initMultisampling()
@@ -75,11 +75,16 @@ void GraphicsPipeline::initMultisampling()
 	multisampling.setMinSampleShading(1);
 }
 
-void GraphicsPipeline::initDepthTest()
+void GraphicsPipeline::initDepthTest(bool depth)
 {
-	depthTest.setDepthTestEnable(VK_TRUE)
-		.setDepthWriteEnable(VK_TRUE)
-		.setDepthCompareOp(vk::CompareOp::eLess);
+	if (depth)
+		depthTest.setDepthTestEnable(VK_TRUE)
+			.setDepthWriteEnable(VK_TRUE)
+			.setDepthCompareOp(vk::CompareOp::eLess);
+	else
+		depthTest.setDepthTestEnable(VK_FALSE)
+			.setDepthWriteEnable(VK_FALSE)
+			.setDepthCompareOp(vk::CompareOp::eAlways);
 
 }
 

@@ -47,7 +47,7 @@ struct RenderPass
 	void addInput(InputImage image);
 	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
-	void setupGraphicsPipeline(Device &device);
+	void setupGraphicsPipeline(Device &device, bool depth);
 	void setupFramebuffers(Device &device);
 	void setDepthImageLayoutTransition(Device &device);
 	void setColorImageLayoutTransition(Device &device);
@@ -79,8 +79,8 @@ struct RenderPass
 	std::vector<vk::DescriptorSet>    descriptorSets;
 	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
 
-	std::vector<UniformBuffer>           uniformBuffers;
-	std::vector<vk::Sampler>             inputSamplers;
+	std::vector<UniformBuffer>     uniformBuffers;
+	std::vector<vk::UniqueSampler> inputSamplers;
 
 	std::vector<InputImage> inputImages;
 

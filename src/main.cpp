@@ -219,7 +219,7 @@ void updateUniformBuffers(Renderer &renderer, uint32_t idx)
 
 	// convert LH to RH system
 	ubo.model = glm::mat4(1);
-	ubo.model[0].x *= -1;
+	// ubo.model[0].x *= -1;
 	ubo.view = glm::inverse(cam.model);
 	ubo.proj =
 	    glm::perspective(glm::radians(45.f),
@@ -326,13 +326,15 @@ void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
 void initImagePlane(Renderer &renderer, VkMesh &mesh)
 {
 	ImportedScene scene;
-	scene.vertices.emplace_back(-1, 1, 0);
-	scene.vertices.emplace_back(1, 1, 0);
-	scene.vertices.emplace_back(1, -1, 0);
-	scene.vertices.emplace_back(-1, -1, 0);
+	scene.vertices = {
+	    {-1, 1, 0},
+	    {1, 1, 0},
+	    {1, -1, 0},
+	    {-1, -1, 0},
+	};
 
-	scene.indices = { 0, 1, 2, 2, 3, 0 };
-	scene.uvs = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+	scene.indices = {0, 1, 2, 2, 3, 0};
+	scene.uvs = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
 
 	uploadGeometry(renderer, mesh, scene);
 	renderer.passes[1].pipeline.addVertexAttribute(sizeof(glm::vec3),
@@ -390,7 +392,7 @@ std::vector<InputImage> setupGBufferRenderPass(Renderer &  renderer,
 	auto width  = renderer.ctx.swapchain.width;
 	auto height = renderer.ctx.swapchain.height;
 
-	vk::Format posNormalFormat = vk::Format::eR32G32B32A32Sfloat;
+	vk::Format posNormalFormat = vk::Format::eR16G16B16A16Sfloat;
 	for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
 		position.emplace_back(renderer.ctx.allocator,
 								*renderer.ctx.dev,
@@ -451,6 +453,8 @@ void setupOutputPass(Renderer &renderer, VkMesh &mesh)
 	renderer.passes[1].addShaderBinding(renderer.ctx,
 	                                    ShaderBindingType::COMBINED_IMAGE_SAMPLER,
 	                                    0);
+
+	renderer.passes[1].clearSettings.color = glm::vec4(1, 1, 1, 1);
 	initImagePlane(renderer, mesh);
 }
 
@@ -500,8 +504,7 @@ int main(int argc, char **argv)
 		throw std::runtime_error("ERROR: GLFW does not support Vulkan");
 	}
 
-	cam.model = glm::inverse(
-	    glm::lookAt(glm::vec3(1, 2.0, -7), glm::vec3(0), glm::vec3(0, 1, 0)));
+	cam.model = glm::inverse(glm::lookAt(glm::vec3(1, 2.0, -7), glm::vec3(0), glm::vec3(0, 1, 0)));
 
 	if (argc < 2)
 		throw std::runtime_error("please specify a scene");
@@ -518,6 +521,8 @@ int main(int argc, char **argv)
 		glfwSetFramebufferSizeCallback(window, resizeRenderer);
 		setupRenderer(renderer, sceneGeometry, imagePlane, scene);
 		mainLoop(window, renderer);
+		normal.clear();
+		position.clear();
 	}
 	glfwTerminate();
 	return 0;

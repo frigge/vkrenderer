@@ -17,12 +17,10 @@ public:
 	{
 		Assimp::Importer importer;
 
-		auto flags = aiProcess_JoinIdenticalVertices
-			| aiProcess_PreTransformVertices
-			| aiProcess_ConvertToLeftHanded
-			| aiProcess_GenSmoothNormals
-			| aiProcess_Triangulate;
-			
+		auto flags =
+		    aiProcess_PreTransformVertices | aiProcess_JoinIdenticalVertices |
+		    aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
+		    aiProcess_Triangulate | aiProcess_FixInfacingNormals;
 
 		scene = importer.ReadFile(filename_, flags);
 		if (!scene)

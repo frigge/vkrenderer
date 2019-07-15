@@ -49,7 +49,7 @@ void RenderPass::init(Device &                   device,
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);
-	setupGraphicsPipeline(device);
+	setupGraphicsPipeline(device, depth);
 
 	if (depth)
 		device.setDepthImageLayoutTransition(depthImage.image);
@@ -98,7 +98,7 @@ void RenderPass::addOutput(vk::Format format, bool present)
 {
 	vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
 	if (!present)
-		layout = vk::ImageLayout::eColorAttachmentOptimal;
+		layout = vk::ImageLayout::eShaderReadOnlyOptimal;
 
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
@@ -212,9 +212,9 @@ void RenderPass::setupDescriptorSets(Device &device)
 		.setMaxLod(1.0f)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
-	auto sampler = device.dev->createSampler(samplerInfo);
+	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
 	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
-	inputSamplers.push_back(sampler);
+	auto sampler = *inputSamplers.back();
 	for (size_t i = 0; i < inputImages.size(); ++i) {
 		imageInfos[i].setSampler(sampler)
 		    .setImageView(inputImages[i].view)
@@ -254,11 +254,11 @@ void RenderPass::addShader(vk::ShaderStageFlags stage, std::string filepath)
 		fragmentShader = filepath;
 }
 
-void RenderPass::setupGraphicsPipeline(Device &device)
+void RenderPass::setupGraphicsPipeline(Device &device, bool depth)
 {
 	setupDescriptorSetLayout(device);
 	setupDescriptorSets(device);
-	pipeline.init(device.swapchain.details.capabilities, attachmentRefs.size());
+	pipeline.init(device.swapchain.details.capabilities, attachmentRefs.size(), depth);
 	pipeline.addShader(vk::ShaderStageFlagBits::eVertex, vertexShader);
 	pipeline.addShader(vk::ShaderStageFlagBits::eFragment, fragmentShader);
 
@@ -274,11 +274,12 @@ void RenderPass::setupGraphicsPipeline(Device &device)
 void RenderPass::setupFramebuffers(Device &device)
 {
 	int swapchainImageCnt = device.swapchain.images.size();
+	int attachmentCnt = framebufferOutputs.size() / swapchainImageCnt;
 
 	for (int i = 0; i < swapchainImageCnt; ++i) {
 		std::vector<vk::ImageView> attachments;
-		for (int j = 0; j < framebufferOutputs.size() / swapchainImageCnt; ++j) {
-			attachments.push_back(framebufferOutputs[j]);
+		for (int j = 0; j < attachmentCnt; ++j) {
+			attachments.push_back(framebufferOutputs[j + i * attachmentCnt]);
 		}
 		if (depthAttachmentIdx > -1)
 			attachments.push_back(depthImage.view);
