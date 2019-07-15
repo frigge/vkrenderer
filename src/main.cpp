@@ -17,7 +17,6 @@
 
 #include "debug_helper.h"
 
-#include "scene.h"
 #include "assimploader.h"
 #include "vkmesh.h"
 #include "buffer.h"
@@ -36,7 +35,7 @@ GLFWwindow* createWindow(Device &ctx)
 {
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 	GLFWwindow *window =
-	    glfwCreateWindow(640, 480, "Vulkan Hello World", NULL, NULL);
+	    glfwCreateWindow(640, 480, "vkrenderer", NULL, NULL);
 
 	if (!window) {
 		throw std::runtime_error("ERROR: Could not create GLFW Window");
@@ -288,31 +287,61 @@ void uploadData(Renderer &renderer, std::vector<T> &data, Buffer &buffer)
 	    stagingBuffer.buffer, buffer.buffer, buffer.info.size);
 }
 
+struct Texture
+{
+	std::vector<Image> albedo;
+} textures;
+
+void loadTexture(Renderer &          renderer,
+                 const TextureMap &  tx,
+                 std::vector<Image> &texture_storage)
+{
+	auto format = vk::Format::eR8G8B8A8Sint;
+	auto width = 1024;
+	auto height = 1024;
+	texture_storage.emplace_back(renderer.ctx.allocator,
+	                             *renderer.ctx.dev,
+	                             width,
+	                             height,
+	                             format,
+	                             vk::ImageUsageFlagBits::eColorAttachment |
+	                                 vk::ImageUsageFlagBits::eSampled,
+	                             vk::ImageAspectFlagBits::eColor);
+}
+
+void initTextures(Renderer &renderer, ImportedScene objects)
+{
+	for (const auto &tx : objects.textures)
+	{
+		loadTexture(renderer, tx, textures.albedo);
+	}
+}
+
 void uploadGeometry(Renderer &renderer, VkMesh &mesh, ImportedScene objects)
 {
 	mesh.posBuffer = VertexBuffer(renderer.ctx.allocator,
-	                              objects.vertices.size() * sizeof(glm::vec3));
-	uploadData(renderer, objects.vertices, mesh.posBuffer);
+	                              objects.meshData.vertices.size() * sizeof(glm::vec3));
+	uploadData(renderer, objects.meshData.vertices, mesh.posBuffer);
 
 	mesh.indexBuffer = IndexBuffer(renderer.ctx.allocator,
-	                               objects.indices.size() * sizeof(uint32_t));
-	uploadData(renderer, objects.indices, mesh.indexBuffer);
+	                               objects.meshData.indices.size() * sizeof(uint32_t));
+	uploadData(renderer, objects.meshData.indices, mesh.indexBuffer);
 
-	if (!objects.normals.empty()) {
+	if (!objects.meshData.normals.empty()) {
 		mesh.normalBuffer = VertexBuffer(
-		    renderer.ctx.allocator, objects.normals.size() * sizeof(glm::vec3));
-		uploadData(renderer, objects.normals, mesh.normalBuffer);
+		    renderer.ctx.allocator, objects.meshData.normals.size() * sizeof(glm::vec3));
+		uploadData(renderer, objects.meshData.normals, mesh.normalBuffer);
 	}
-	if (!objects.uvs.empty()) {
+	if (!objects.meshData.uvs.empty()) {
 		mesh.coordBuffer = VertexBuffer(renderer.ctx.allocator,
-		                                objects.uvs.size() * sizeof(glm::vec2));
-		uploadData(renderer, objects.uvs, mesh.coordBuffer);
+		                                objects.meshData.uvs.size() * sizeof(glm::vec2));
+		uploadData(renderer, objects.meshData.uvs, mesh.coordBuffer);
 	}
 }
 
 void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
 {
-	auto objects = assimploader::load(scene);
+	auto objects = geometryloader::load(scene);
 
 	uploadGeometry(renderer, mesh, objects);
 	renderer.passes[0].pipeline.addVertexAttribute(sizeof(glm::vec3),
@@ -326,15 +355,15 @@ void initGeometry(Renderer &renderer, VkMesh &mesh, std::string scene)
 void initImagePlane(Renderer &renderer, VkMesh &mesh)
 {
 	ImportedScene scene;
-	scene.vertices = {
+	scene.meshData.vertices = {
 	    {-1, 1, 0},
 	    {1, 1, 0},
 	    {1, -1, 0},
 	    {-1, -1, 0},
 	};
 
-	scene.indices = {0, 1, 2, 2, 3, 0};
-	scene.uvs = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
+	scene.meshData.indices = {0, 1, 2, 2, 3, 0};
+	scene.meshData.uvs = { {0, 1}, {1, 1}, {1, 0}, {0, 0} };
 
 	uploadGeometry(renderer, mesh, scene);
 	renderer.passes[1].pipeline.addVertexAttribute(sizeof(glm::vec3),
@@ -380,8 +409,13 @@ void fillCommandBuffers(Renderer &renderer, VkMesh &mesh, VkMesh &imagePlane)
 	}
 }
 
-std::vector<Image> position;
-std::vector<Image> normal;
+struct GBuffer
+{
+	Image normal;
+	Image albedo;
+} gbuffer;
+
+std::vector<GBuffer> gbuffer_images;
 
 std::vector<InputImage> setupGBufferRenderPass(Renderer &  renderer,
                                                VkMesh &    mesh,
@@ -394,34 +428,34 @@ std::vector<InputImage> setupGBufferRenderPass(Renderer &  renderer,
 
 	vk::Format posNormalFormat = vk::Format::eR16G16B16A16Sfloat;
 	for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
-		position.emplace_back(renderer.ctx.allocator,
-								*renderer.ctx.dev,
-								width,
-								height,
-								posNormalFormat,
-								vk::ImageUsageFlagBits::eColorAttachment |
-									vk::ImageUsageFlagBits::eSampled,
-								vk::ImageAspectFlagBits::eColor);
+		gbuffer_images.emplace_back(
+		    GBuffer{Image{renderer.ctx.allocator,
+		                  *renderer.ctx.dev,
+		                  width,
+		                  height,
+		                  posNormalFormat,
+		                  vk::ImageUsageFlagBits::eColorAttachment |
+		                      vk::ImageUsageFlagBits::eSampled,
+		                  vk::ImageAspectFlagBits::eColor},
 
-		normal.emplace_back(renderer.ctx.allocator,
-							*renderer.ctx.dev,
-							width,
-							height,
-							posNormalFormat,
-							vk::ImageUsageFlagBits::eColorAttachment
-							| vk::ImageUsageFlagBits::eSampled,
-							vk::ImageAspectFlagBits::eColor);
+		            Image{renderer.ctx.allocator,
+		                  *renderer.ctx.dev,
+		                  width,
+		                  height,
+		                  posNormalFormat,
+		                  vk::ImageUsageFlagBits::eColorAttachment |
+		                      vk::ImageUsageFlagBits::eSampled,
+		                  vk::ImageAspectFlagBits::eColor}});
 
-		renderer.ctx.setColorImageLayoutTransition(position[i].image);
-		renderer.ctx.setColorImageLayoutTransition(normal[i].image);
+		renderer.ctx.setColorImageLayoutTransition(gbuffer_images[i].normal.image);
+		renderer.ctx.setColorImageLayoutTransition(gbuffer_images[i].albedo.image);
 	}
 
 	for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
-		gbufferViews.push_back({"position", position[i].view});
-		gbufferViews.push_back({"normal", normal[i].view});
+		gbufferViews.push_back({"normal", gbuffer_images[i].normal.view});
+		gbufferViews.push_back({"abedo", gbuffer_images[i].albedo.view});
 	}
 
-	
 	renderer.passes[0].addShader(vk::ShaderStageFlagBits::eVertex, "shaders/gbuffer.vert.spv");
 	renderer.passes[0].addShader(vk::ShaderStageFlagBits::eFragment, "shaders/gbuffer.frag.spv");
 	initGeometry(renderer, mesh, scene);
@@ -521,8 +555,7 @@ int main(int argc, char **argv)
 		glfwSetFramebufferSizeCallback(window, resizeRenderer);
 		setupRenderer(renderer, sceneGeometry, imagePlane, scene);
 		mainLoop(window, renderer);
-		normal.clear();
-		position.clear();
+		gbuffer_images.clear();
 	}
 	glfwTerminate();
 	return 0;

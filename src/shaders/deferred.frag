@@ -10,8 +10,8 @@ struct Light {
 	float intensity;
 };
 
-layout (binding = 0) uniform sampler2D positionTx;
-layout (binding = 1) uniform sampler2D normalTx;
+layout (binding = 0) uniform sampler2D normalTx;
+layout (binding = 1) uniform sampler2D albedoTx;
 
 layout (binding = 2) uniform UniformBufferObject {
 	mat4 model;
@@ -19,19 +19,10 @@ layout (binding = 2) uniform UniformBufferObject {
 	mat4 proj;
 } ubo;
 
-struct Material
-{
-	float specular;
-	float diffuse;
-	float roughness;
-};
-
 void main()
 {
-	Material mat;
-	mat.specular = 0.4f;
-	mat.diffuse = 0.5f;
-	mat.roughness = 0.02f;
+	float specular = 0.4f;
+	float roughness = 0.02f;
 
 	mat4 trans = ubo.view * ubo.model;
 
@@ -51,16 +42,19 @@ void main()
 	lights[2].dir = vec3(0, 0, -1);
 
 	vec3 normal = texture(normalTx, uv).xyz;
+	vec3 albedo = texture(albedoTx, uv).xyz;
 
 	vec3 n = normalize(normal);
 
 	vec3 shading = vec3(0);
 	for (int i = 0; i < 3; ++i) {
 		Light l = lights[i];
-		shading += mat.diffuse * max(0, dot(-l.dir, n)) * l.color * l.intensity;
+		shading += albedo * max(0, dot(-l.dir, n)) * l.color * l.intensity;
 		vec3 h = -normalize(vec3(0, 0, -1) + l.dir);
-		shading += pow(max(0, dot(h, n)), 1.f / mat.roughness) * mat.specular * l.color * l.intensity;
+		shading += pow(max(0, dot(h, n)), 1.f / roughness) * specular * l.color * l.intensity;
 	}
 	outColor = vec4(shading, 1);
-	// outColor = vec4(uv, 1, 1);
+	// outColor = vec4(position, 1);
+	// outColor = vec4(gbufferuv, 1);
+	// outColor = vec4((normal + 1.f) * 0.5f, 1);
 }

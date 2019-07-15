@@ -220,14 +220,12 @@ void RenderPass::setupDescriptorSets(Device &device)
 		    .setImageView(inputImages[i].view)
 			.setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 
-		assert(inputImages[i].view);
-
 		descriptorWrites[i]
 			.setDstBinding(i % inputImageBindings)
 		    .setDstSet(descriptorSets[i / inputImageBindings])
 		    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
 		    .setDescriptorCount(1)
-		    .setPImageInfo(&imageInfos.back());
+		    .setPImageInfo(&imageInfos[i]);
 	}
 
 	for (size_t i = 0; i < uniformBuffers.size(); ++i) {

@@ -6,6 +6,7 @@ layout(location = 2) in vec2 inUVs;
 
 layout(location = 0) out vec4 outPosition;
 layout(location = 1) out vec4 outNormal;
+layout(location = 2) out vec2 outUVs;
 
 layout (binding = 0) uniform UniformBufferObject {
 	mat4 model;
@@ -15,8 +16,9 @@ layout (binding = 0) uniform UniformBufferObject {
 
 void main()
 {
-	mat4 vp = ubo.proj * ubo.view;
+	mat4 vp     = ubo.proj * ubo.view;
 	outPosition = ubo.model * vec4(inPosition, 1);
-	outNormal = inverse(transpose(ubo.model)) * vec4(inNormal, 0);
+	outNormal   = inverse(transpose(ubo.model)) * vec4(inNormal, 0);
+	outUVs      = inUVs;
 	gl_Position = vp * outPosition;
 }
