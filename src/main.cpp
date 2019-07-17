@@ -288,18 +288,17 @@ void uploadData(Renderer &renderer, std::vector<T> &data, Buffer &buffer)
 	    stagingBuffer.buffer, buffer.buffer, buffer.info.size);
 }
 
-template<typename T>
-void uploadTexture(Renderer &renderer, std::vector<T> &hostdata, int width, int height, Image &img)
+void uploadTexture(Renderer &renderer, TextureData &host_data, Image &img)
 {
 	auto device =  *renderer.ctx.dev;
 	auto allocator = renderer.ctx.allocator;
 
-	size_t sizeInBytes = hostdata.size() * sizeof(T);
+	size_t sizeInBytes = host_data.data.size();
 	StagingBuffer stagingBuffer(allocator, sizeInBytes);
 
 	{
-		BufferMapper<T> mapper(device, stagingBuffer);
-		std::memcpy(mapper.data, hostdata.data(), stagingBuffer.info.size);
+		BufferMapper<uint8_t> mapper(device, stagingBuffer);
+		std::memcpy(mapper.data, host_data.data.data(), stagingBuffer.info.size);
 	}
 
 	renderer.ctx.setColorImageLayoutTransition(
@@ -307,7 +306,7 @@ void uploadTexture(Renderer &renderer, std::vector<T> &hostdata, int width, int 
 	    vk::ImageLayout::eUndefined,
 	    vk::ImageLayout::eTransferDstOptimal);
 	renderer.ctx.copyBufferToImage(
-	    stagingBuffer.buffer, img.image, width, height);
+	    stagingBuffer.buffer, img.image, host_data.width, host_data.height);
 	renderer.ctx.setColorImageLayoutTransition(
 	    img.image,
 	    vk::ImageLayout::eTransferDstOptimal,
@@ -326,24 +325,25 @@ void loadTexture(Renderer &          renderer,
                  std::vector<Image> &texture_storage)
 {
 	auto format = vk::Format::eR8G8B8A8Sint;
-	int channels = 3;
-	int width = 0;
-	int height = 0;
-	ImageDataType type;
 
-	std::vector<uint8_t> host_data =
-	    loadImageData(txnames.albedo, &type, &width, &height, &channels, 4);
+	TextureData host_data =
+	    loadImage(txnames.albedo);
+
+	if (host_data.type != ImageDataType::BYTE) {
+		format = vk::Format::eR16G16B16A16Sfloat;
+	}
+
 	texture_storage.emplace_back(renderer.ctx.allocator,
 	                             *renderer.ctx.dev,
-	                             width,
-	                             height,
+	                             host_data.width,
+	                             host_data.height,
 	                             format,
 	                             vk::ImageUsageFlagBits::eColorAttachment |
 	                                 vk::ImageUsageFlagBits::eSampled |
 	                                 vk::ImageUsageFlagBits::eTransferDst,
 	                             vk::ImageAspectFlagBits::eColor);
 
-	uploadTexture(renderer, host_data, width, height, texture_storage.back());
+	uploadTexture(renderer, host_data, texture_storage.back());
 }
 
 void initTextures(Renderer &renderer, ImportedScene &objects)

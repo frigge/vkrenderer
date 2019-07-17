@@ -100,7 +100,6 @@ std::vector<uint8_t> loadImageGLI(std::string    filename,
 	}
 	return ret;
 }
-}  // namespace
 
 std::vector<uint8_t> loadImageData(std::string    filename,
                                    ImageDataType *type,
@@ -119,4 +118,35 @@ std::vector<uint8_t> loadImageData(std::string    filename,
 		*type = ImageDataType::BYTE;
 		return loadByte(filename, w, h, channels, nchannels);
 	}
+}
+
+}  // namespace
+
+TextureData::TextureData(
+    uint32_t w, uint32_t h, ImageDataType type, int channels, int levels) :
+    width(w),
+    height(h),
+    channels(channels),
+    levels(levels),
+    type(type)
+{
+	uint32_t dsize{1};
+
+	if (type == ImageDataType::FLOAT)
+		dsize = 4;
+
+	data.resize(w * h * channels * levels * dsize);
+}
+
+TextureData loadImage(std::string filename)
+{
+	int w{0}, h{0}, channels{0};
+	int nchannels = 4;
+
+	ImageDataType type;
+	auto data = loadImageData(filename, &type, &w, &h, &channels, nchannels);
+
+	TextureData tx(w, h, type, channels, 1);
+	tx.data = data;
+	return tx;
 }
