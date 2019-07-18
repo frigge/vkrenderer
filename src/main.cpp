@@ -294,6 +294,7 @@ void uploadTexture(Renderer &renderer, TextureData &host_data, Image &img)
 	auto allocator = renderer.ctx.allocator;
 
 	size_t sizeInBytes = host_data.data.size();
+	dbout(sizeInBytes);
 	StagingBuffer stagingBuffer(allocator, sizeInBytes);
 
 	{
@@ -306,7 +307,7 @@ void uploadTexture(Renderer &renderer, TextureData &host_data, Image &img)
 	    vk::ImageLayout::eUndefined,
 	    vk::ImageLayout::eTransferDstOptimal);
 	renderer.ctx.copyBufferToImage(
-	    stagingBuffer.buffer, img.image, host_data.width, host_data.height);
+	    stagingBuffer.buffer, img.image, host_data.width, host_data.height, host_data.levels);
 	renderer.ctx.setColorImageLayoutTransition(
 	    img.image,
 	    vk::ImageLayout::eTransferDstOptimal,
@@ -329,15 +330,11 @@ void loadTexture(Renderer &          renderer,
 	TextureData host_data =
 	    loadImage(txnames.albedo);
 
-	if (host_data.type != ImageDataType::BYTE) {
-		format = vk::Format::eR16G16B16A16Sfloat;
-	}
-
 	texture_storage.emplace_back(renderer.ctx.allocator,
 	                             *renderer.ctx.dev,
 	                             host_data.width,
 	                             host_data.height,
-	                             format,
+	                             vk::Format(host_data.format),
 	                             vk::ImageUsageFlagBits::eColorAttachment |
 	                                 vk::ImageUsageFlagBits::eSampled |
 	                                 vk::ImageUsageFlagBits::eTransferDst,
@@ -594,6 +591,7 @@ int main(int argc, char **argv)
 		setupRenderer(renderer, sceneGeometry, imagePlane, scene);
 		mainLoop(window, renderer);
 		gbuffer_images.clear();
+		textures.albedo.clear();
 	}
 	glfwTerminate();
 	return 0;

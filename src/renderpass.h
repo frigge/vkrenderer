@@ -56,7 +56,6 @@ struct RenderPass
 	void initUniformBuffers(Device &device, size_t size);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void draw(Device &ctx, uint32_t imageIndex);
 	void addShaderBinding(Device &dev, ShaderBindingType type, size_t size);
 	void addShader(vk::ShaderStageFlags stage, std::string filepath);
 
