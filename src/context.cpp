@@ -356,15 +356,26 @@ void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSi
 }
 
 void Device::copyBufferToImage(
-    vk::Buffer buffer, vk::Image image, int width, int height, int layers)
+    vk::Buffer buffer, vk::Image image, int width, int height, int levels)
 {
 	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
-	vk::BufferImageCopy copyRegion;
-	copyRegion.setImageExtent({ width, height, 1 });
-	copyRegion.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
-	    .setLayerCount(layers);
-	cmd.cmd.copyBufferToImage(
-	    buffer, image, vk::ImageLayout::eTransferDstOptimal, 1, &copyRegion);
+	std::vector<vk::BufferImageCopy> copyRegions(levels);
+	vk::DeviceSize bufferOffset(0);
+	int texelSize = 4; //TODO confirm texelSize
+	int channels = 4; //TODO confirm number of chanels
+	for (int i = 0; i < levels; ++i) {
+		copyRegions[i]
+			.setBufferOffset(bufferOffset)
+		    .setImageExtent({width >> i, height >> i, 1})
+		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setLayerCount(1);
+		bufferOffset += (width >> i) * (height >> i) * channels * texelSize;
+	}
+	cmd.cmd.copyBufferToImage(buffer,
+	                          image,
+	                          vk::ImageLayout::eTransferDstOptimal,
+	                          levels,
+	                          copyRegions.data());
 }
 
 void Device::setupCommandPool()

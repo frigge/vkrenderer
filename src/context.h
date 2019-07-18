@@ -55,7 +55,7 @@ struct Device
 	                vk::DeviceSize size);
 
 	void copyBufferToImage(
-	    vk::Buffer buffer, vk::Image image, int width, int height, int layers);
+	    vk::Buffer buffer, vk::Image image, int width, int height, int levels);
 	void setupCommandPool();
 	void createSyncObjects();
 

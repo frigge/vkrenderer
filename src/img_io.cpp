@@ -55,7 +55,9 @@ std::vector<uint8_t> loadImageGLI(std::string    filename,
                                   int *          w,
                                   int *          h,
                                   int *          channels,
-                                  int            nchannels)
+                                  int            nchannels,
+                                  int *          levels,
+                                  int *          format)
 {
 	auto texture = gli::load(filename);
 
@@ -63,9 +65,13 @@ std::vector<uint8_t> loadImageGLI(std::string    filename,
 	*w          = extent.x;
 	*h          = extent.y;
 
+	*format = texture.format();
+
 	auto real_channels = gli::component_count(texture.format());
 	bool is_normal_map{false};
 	size_t size{texture.size(0)};
+
+
 	if (real_channels == 2) {
 		is_normal_map = true;
 		*channels = 3;
@@ -79,6 +85,7 @@ std::vector<uint8_t> loadImageGLI(std::string    filename,
 
 	std::vector<uint8_t> ret(size);
 	uint8_t *d = texture.data<uint8_t>(0, 0, 0);
+	*levels = texture.levels();
 	dbout(dbarg(texture.layers()),
 	      dbarg(texture.size(0)),
 	      dbarg(texture.levels()),
@@ -106,10 +113,13 @@ std::vector<uint8_t> loadImageData(std::string    filename,
                                    int *          w,
                                    int *          h,
                                    int *          channels,
-                                   int            nchannels)
+                                   int            nchannels,
+                                   int *          levels,
+                                   int *          format)
 {
+	*levels = 1;
 	if (filename.find(".dds") != std::string::npos) {
-		return loadImageGLI(filename, type, w, h, channels, nchannels);
+		return loadImageGLI(filename, type, w, h, channels, nchannels, levels, format);
 	}
 	if (isFloat(filename)) {
 		*type = ImageDataType::FLOAT;
@@ -140,13 +150,14 @@ TextureData::TextureData(
 
 TextureData loadImage(std::string filename)
 {
-	int w{0}, h{0}, channels{0};
+	int w{0}, h{0}, channels{0}, levels, format{gli::FORMAT_RGBA8_UINT_PACK8};
 	int nchannels = 4;
 
 	ImageDataType type;
-	auto data = loadImageData(filename, &type, &w, &h, &channels, nchannels);
+	auto data = loadImageData(filename, &type, &w, &h, &channels, nchannels, &levels, &format);
 
-	TextureData tx(w, h, type, channels, 1);
+	TextureData tx(w, h, type, channels, levels);
+	tx.format = format;
 	tx.data = data;
 	return tx;
 }

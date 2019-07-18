@@ -78,6 +78,7 @@ struct TextureData
 	uint32_t             height{0};
 	uint32_t             channels{0};
 	uint32_t             levels{0};
+	uint32_t             format{0};
 	ImageDataType        type{ImageDataType::NONE};
 
 	std::vector<uint8_t> data;
