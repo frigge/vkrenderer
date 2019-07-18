@@ -306,7 +306,7 @@ void uploadTexture(Renderer &renderer, TextureData &host_data, Image &img)
 	    vk::ImageLayout::eUndefined,
 	    vk::ImageLayout::eTransferDstOptimal);
 	renderer.ctx.copyBufferToImage(
-	    stagingBuffer.buffer, img.image, host_data.width, host_data.height);
+	    stagingBuffer.buffer, img.image, host_data.width, host_data.height, host_data.levels);
 	renderer.ctx.setColorImageLayoutTransition(
 	    img.image,
 	    vk::ImageLayout::eTransferDstOptimal,

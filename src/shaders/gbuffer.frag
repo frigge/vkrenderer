@@ -10,6 +10,6 @@ layout (location = 2) in vec2 inUVs;
 
 void main()
 {
-	outAlbedo = vec4(1, .5, .5, 1);
+	outAlbedo = vec4(vec3(0.5), 1);
 	outNormal   = vec4(inNormal.xyz, 1.0);
 }

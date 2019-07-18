@@ -294,7 +294,3 @@ void RenderPass::setupFramebuffers(Device &device)
 		    device.dev->createFramebufferUnique(framebufferInfo));
 	}
 }
-
-void RenderPass::draw(Device &ctx, uint32_t imageIndex)
-{
-}

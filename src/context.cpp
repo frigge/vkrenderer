@@ -355,16 +355,14 @@ void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSi
 	cmd.cmd.copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
 }
 
-void Device::copyBufferToImage(vk::Buffer buffer,
-                               vk::Image  image,
-                               int        width,
-                               int        height)
+void Device::copyBufferToImage(
+    vk::Buffer buffer, vk::Image image, int width, int height, int layers)
 {
 	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
 	vk::BufferImageCopy copyRegion;
 	copyRegion.setImageExtent({ width, height, 1 });
 	copyRegion.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
-	    .setLayerCount(1);
+	    .setLayerCount(layers);
 	cmd.cmd.copyBufferToImage(
 	    buffer, image, vk::ImageLayout::eTransferDstOptimal, 1, &copyRegion);
 }
