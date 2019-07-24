@@ -28,7 +28,7 @@ enum class ShaderBindingType
 
 struct InputImage
 {
-	std::string name;
+	std::string   name;
 	vk::ImageView view;
 };
 
@@ -44,7 +44,6 @@ struct RenderPass
 	          std::vector<vk::ImageView> views,
 	          bool                       depth);
 
-	void addInput(InputImage image);
 	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
 	void setupGraphicsPipeline(Device &device, bool depth);
@@ -56,7 +55,13 @@ struct RenderPass
 	void initUniformBuffers(Device &device, size_t size);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void addShaderBinding(Device &dev, ShaderBindingType type, size_t size);
+	void addUniformBufferBinding(Device &device,
+	                             size_t  size,
+	                             size_t  arraycnt=1,
+	                             bool    manage_buffe=true);
+
+	void addTextureBinding(Device &device, std::vector<InputImage> images);
+
 	void addShader(vk::ShaderStageFlags stage, std::string filepath);
 
 	//members
@@ -85,8 +90,8 @@ struct RenderPass
 
 	std::string name;
 
-	uint32_t uboBindings{0};
-	uint32_t inputImageBindings{0};
+	std::vector<size_t> uboBindings{0};
+	std::vector<size_t> inputImageBindings{0};
 
 	ClearValues clearSettings;
 

@@ -54,9 +54,14 @@ struct Device
 	                vk::Buffer     dstBuffer,
 	                vk::DeviceSize size);
 
-	void copyBufferToImage(
-	    vk::Buffer buffer, vk::Image image, int width, int height, int levels);
-	void setupCommandPool();
+	void copyBufferToImage(vk::Buffer                       buffer,
+	                       vk::Image                        image,
+	                       std::vector<vk::BufferImageCopy> copyRegions);
+
+	    vk::BufferImageCopy copyImageRegion(uint32_t        width,
+	                                        uint32_t       height,
+	                                        vk::DeviceSize offset);
+	void                setupCommandPool();
 	void createSyncObjects();
 
 	uint32_t prepareDraw();

@@ -236,6 +236,7 @@ void Device::setupDevice()
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
+	deviceFeatures.multiDrawIndirect = VK_TRUE;
 	createInfo.setPEnabledFeatures(&deviceFeatures);
 
 	createInfo.enabledExtensionCount   = uint32_t(deviceExtensions.size());
@@ -355,27 +356,29 @@ void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSi
 	cmd.cmd.copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
 }
 
-void Device::copyBufferToImage(
-    vk::Buffer buffer, vk::Image image, int width, int height, int levels)
+void Device::copyBufferToImage(vk::Buffer                       buffer,
+                               vk::Image                        image,
+                               std::vector<vk::BufferImageCopy> copyRegions)
 {
 	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
-	std::vector<vk::BufferImageCopy> copyRegions(levels);
-	vk::DeviceSize bufferOffset(0);
-	int texelSize = 4; //TODO confirm texelSize
-	int channels = 4; //TODO confirm number of chanels
-	for (int i = 0; i < levels; ++i) {
-		copyRegions[i]
-			.setBufferOffset(bufferOffset)
-		    .setImageExtent({width >> i, height >> i, 1})
-		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
-		    .setLayerCount(1);
-		bufferOffset += (width >> i) * (height >> i) * channels * texelSize;
-	}
 	cmd.cmd.copyBufferToImage(buffer,
 	                          image,
 	                          vk::ImageLayout::eTransferDstOptimal,
-	                          levels,
+	                          copyRegions.size(),
 	                          copyRegions.data());
+}
+
+vk::BufferImageCopy Device::copyImageRegion(uint32_t        width,
+                                            uint32_t       height,
+                                            vk::DeviceSize offset)
+{
+	vk::BufferImageCopy copyRegion;
+	copyRegion.setBufferOffset(offset)
+	    .setImageExtent({width, height, 1})
+	    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+	    .setLayerCount(1);
+
+	return copyRegion;
 }
 
 void Device::setupCommandPool()
