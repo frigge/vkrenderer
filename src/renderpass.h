@@ -90,8 +90,8 @@ struct RenderPass
 
 	std::string name;
 
-	std::vector<size_t> uboBindings{0};
-	std::vector<size_t> inputImageBindings{0};
+	std::vector<size_t> uboBindings;
+	std::vector<size_t> inputImageBindings;
 
 	ClearValues clearSettings;
 

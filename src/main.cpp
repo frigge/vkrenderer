@@ -274,7 +274,6 @@ void mainLoop(GLFWwindow *window, Renderer &renderer)
 		delta    = std::chrono::nanoseconds(end - start).count() /
 		        float(std::nano::den);
 		start = end;
-		// std::this_thread::sleep_for(2ms);
 	}
 
 }
