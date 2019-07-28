@@ -140,8 +140,9 @@ void RenderPass::addUniformBufferBinding(Device &          device,
                                          bool              manage_buffer)
 {
 	device.uboDescriptorCnt += arraycnt;
-	uboBindings.push_back(arraycnt);
-	assert(arraycnt > 0);
+	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
+		uboBindings.push_back(arraycnt);
+	}
 	if (manage_buffer) initUniformBuffers(device, size);
 }
 
@@ -149,8 +150,10 @@ void RenderPass::addTextureBinding(Device &device, std::vector<InputImage> image
 {
 	auto imagecnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += imagecnt;
-	assert(images.size() > 0);
-	inputImageBindings.push_back(imagecnt);
+	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
+		inputImageBindings.push_back(imagecnt);
+	}
+
 	for (auto &img : images)
 		inputImages.push_back(img);
 }
@@ -213,7 +216,8 @@ void RenderPass::setupDescriptorSets(Device &device)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
 	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
-	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+	std::vector<std::vector<vk::DescriptorImageInfo>> imageInfos(
+	    inputImageBindings.size());
 	auto sampler = *inputSamplers.back();
 
 	dbout(dbarg(descriptorWrites.size()),
@@ -222,11 +226,14 @@ void RenderPass::setupDescriptorSets(Device &device)
 	      dbarg(uboBindings.size()),
 	      dbarg(inputImageBindings.size()));
 
-	for (size_t i = 0; i < inputImages.size(); ++i) {
-		assert(inputImages[i].view);
-		imageInfos[i].setSampler(sampler)
-		    .setImageView(inputImages[i].view)
-			.setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
+		imageInfos[i].resize(inputImageBindings[i]);
+		for (size_t j = 0; j < inputImageBindings[i]; ++j) {
+			imageInfos[i][j]
+			    .setSampler(sampler)
+			    .setImageView(inputImages[i].view)
+			    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+		}
 
 		descriptorWrites[i]
 			.setDstBinding(i % inputImageBindings.size())
