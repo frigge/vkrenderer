@@ -154,6 +154,7 @@ struct Image
 {
 	uint32_t            width;
 	uint32_t            height;
+	uint32_t            levels;
 	vk::Image           image;
 	vk::ImageView       view;
 	vk::ImageCreateInfo info;
@@ -167,16 +168,18 @@ struct Image
 	      vk::Device           device,
 	      uint32_t             width,
 	      uint32_t             height,
+	      uint32_t             levels,
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
 	      vk::ImageAspectFlags aspect) :
-		width(width),
-		height(height),
-		device(device),
+	    width(width),
+	    height(height),
+		levels(levels),
+	    device(device),
 	    allocator(allocator)
 	{
 		info.setImageType(vk::ImageType::e2D)
-			.setMipLevels(1)
+			.setMipLevels(levels)
 			.setArrayLayers(1)
 			.setFormat(format)
 			.setInitialLayout(vk::ImageLayout::eUndefined)
@@ -225,10 +228,11 @@ struct Image
 	Image(Image &&other) :
 	    width{other.width},
 	    height{other.height},
-	    image{other.image},
+	    levels{other.levels},
+		image{other.image},
 	    view{std::move(other.view)},
 	    info{other.info},
-		device{other.device},
+	    device{other.device},
 	    allocator{other.allocator},
 	    allocation{other.allocation}
 	{
@@ -240,6 +244,7 @@ struct Image
 	{
 	    width = other.width;
 	    height = other.height;
+		levels = other.levels;
 	    image = other.image;
 		other.image = nullptr;
 	    view = other.view;
@@ -263,6 +268,7 @@ struct DepthImage : Image
 	          device,
 	          width,
 	          height,
+			  1,
 	          vk::Format::eD32Sfloat,
 	          vk::ImageUsageFlagBits::eDepthStencilAttachment,
 	          vk::ImageAspectFlagBits::eDepth)

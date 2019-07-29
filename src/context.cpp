@@ -227,16 +227,17 @@ void Device::setupDevice()
 	    .setPQueuePriorities(&queuePriority);
 
 	vk::PhysicalDeviceFeatures deviceFeatures = {};
+	deviceFeatures.multiDrawIndirect = VK_TRUE;
 
 	std::vector<const char *> deviceExtensions;
 	deviceExtensions.push_back("VK_KHR_swapchain");
+	deviceExtensions.push_back("VK_KHR_shader_draw_parameters");
 
 	vk::DeviceCreateInfo createInfo = {};
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	deviceFeatures.multiDrawIndirect = VK_TRUE;
 	createInfo.setPEnabledFeatures(&deviceFeatures);
 
 	createInfo.enabledExtensionCount   = uint32_t(deviceExtensions.size());
@@ -323,6 +324,7 @@ void Device::setDepthImageLayoutTransition(vk::Image image)
 }
 
 void Device::setColorImageLayoutTransition(vk::Image       image,
+                                           uint32_t        levels,
                                            vk::ImageLayout oldLayout,
                                            vk::ImageLayout newLayout)
 {
@@ -334,7 +336,7 @@ void Device::setColorImageLayoutTransition(vk::Image       image,
 	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setImage(image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1})
+	    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
 	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
 	                      vk::AccessFlagBits::eColorAttachmentWrite);
 	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,

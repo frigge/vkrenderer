@@ -72,6 +72,7 @@ struct Device
 	void setDepthImageLayoutTransition(vk::Image image);
 	void     setColorImageLayoutTransition(
 	        vk::Image       image,
+	        uint32_t        levels    = 1,
 	        vk::ImageLayout oldLayout = vk::ImageLayout::eUndefined,
 	        vk::ImageLayout newLayout = vk::ImageLayout::eGeneral);
 

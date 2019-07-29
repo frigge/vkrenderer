@@ -34,7 +34,7 @@ set(shader_src
 foreach(shader ${shader_src})
   get_filename_component(filename ${shader} NAME)
   add_custom_command(
-	COMMAND glslangValidator -V ${shader} -o ${CMAKE_BINARY_DIR}/shaders/${filename}.spv
+	COMMAND glslc ${shader} -o ${CMAKE_BINARY_DIR}/shaders/${filename}.spv
 	OUTPUT ${filename}.spv
 	MAIN_DEPENDENCY ${shader}
 	USES_TERMINAL)

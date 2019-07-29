@@ -140,9 +140,7 @@ void RenderPass::addUniformBufferBinding(Device &          device,
                                          bool              manage_buffer)
 {
 	device.uboDescriptorCnt += arraycnt;
-	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
-		uboBindings.push_back(arraycnt);
-	}
+	uboBindings.push_back(arraycnt);
 	if (manage_buffer) initUniformBuffers(device, size);
 }
 
@@ -150,9 +148,7 @@ void RenderPass::addTextureBinding(Device &device, std::vector<InputImage> image
 {
 	auto imagecnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += imagecnt;
-	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
-		inputImageBindings.push_back(imagecnt);
-	}
+	inputImageBindings.push_back(imagecnt);
 
 	for (auto &img : images)
 		inputImages.push_back(img);
@@ -163,12 +159,15 @@ void RenderPass::setupDescriptorSetLayout(Device &device)
 	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
+	int totalDescriptors = 0;
 	for (int i = 0; i < inputImageBindings.size(); ++i) {
 		bindings.emplace_back();
 		bindings.back().setBinding(i)
 			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
 			.setDescriptorCount(inputImageBindings[i])
 			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+
+		totalDescriptors += inputImageBindings[i];
 	}
 
 	for (int i = 0; i < uboBindings.size(); ++i) {
@@ -220,39 +219,37 @@ void RenderPass::setupDescriptorSets(Device &device)
 	    inputImageBindings.size());
 	auto sampler = *inputSamplers.back();
 
-	dbout(dbarg(descriptorWrites.size()),
-	      dbarg(inputImages.size()),
-	      dbarg(uniformBuffers.size()),
-	      dbarg(uboBindings.size()),
-	      dbarg(inputImageBindings.size()));
+	int totalDescriptors = inputImageBindings.size() + uboBindings.size();
+	for (size_t k = 0; k < descriptorSets.size(); ++k) {
+		for (size_t i = 0; i < inputImageBindings.size(); ++i) {
+			imageInfos[i].resize(inputImageBindings[i]);
+			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
+				imageInfos[i][j]
+				    .setSampler(sampler)
+				    .setImageView(inputImages[i + k * inputImageBindings[i]].view)
+				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+			}
 
-	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
-		imageInfos[i].resize(inputImageBindings[i]);
-		for (size_t j = 0; j < inputImageBindings[i]; ++j) {
-			imageInfos[i][j]
-			    .setSampler(sampler)
-			    .setImageView(inputImages[i].view)
-			    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+			descriptorWrites[i + k * totalDescriptors]
+			    .setDstBinding(i)
+			    .setDstSet(descriptorSets[k])
+			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+			    .setDescriptorCount(imageInfos[i].size())
+			    .setPImageInfo(imageInfos[i].data());
 		}
 
-		descriptorWrites[i]
-			.setDstBinding(i % inputImageBindings.size())
-		    .setDstSet(descriptorSets[i % descriptorSets.size()])
-		    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-		    .setDescriptorCount(1)
-		    .setPImageInfo(&imageInfos[i]);
-	}
+		for (size_t i = 0; i < uniformBuffers.size(); ++i) {
+			vk::DescriptorBufferInfo bufferInfo;
+			bufferInfo.setBuffer(uniformBuffers[i].buffer)
+			    .setRange(uniformBuffers[i].size);
 
-	for (size_t i = 0; i < uniformBuffers.size(); ++i) {
-		vk::DescriptorBufferInfo bufferInfo;
-		bufferInfo.setBuffer(uniformBuffers[i].buffer)
-		    .setRange(uniformBuffers[i].size);
-
-		descriptorWrites[inputImages.size() + i].setDstSet(descriptorSets[i / uboBindings.size()])
-			.setDstBinding(inputImageBindings.size() + (i % uboBindings.size()))
-		    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-		    .setDescriptorCount(1)
-		    .setPBufferInfo(&bufferInfo);
+			descriptorWrites[i + inputImageBindings.size() + k * totalDescriptors]
+			    .setDstSet(descriptorSets[k])
+			    .setDstBinding(inputImageBindings.size() + i)
+			    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+			    .setDescriptorCount(1)
+			    .setPBufferInfo(&bufferInfo);
+		}
 	}
 
 	device.dev->updateDescriptorSets(
