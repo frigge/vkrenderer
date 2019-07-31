@@ -7,15 +7,26 @@
 
 #include <vector>
 
-struct MeshObject
+struct VertexData
 {
-	std::vector<glm::vec3> vertices;
+	std::vector<glm::vec3> positions;
 	std::vector<glm::vec3> normals;
 	std::vector<glm::vec3> tangents;
 	std::vector<glm::vec2> uvs;
-	std::vector<uint32_t>  objects;
+};
+
+struct TriangleData
+{
 	std::vector<uint32_t>  indices;
 	std::vector<uint32_t>  materials;
+};
+
+struct ObjectData
+{
+	std::vector<uint32_t>  firstIndex;
+	std::vector<uint32_t>  firstVertex;
+	std::vector<uint32_t>  vertexCnt;
+	std::vector<uint32_t>  triangleCnt;
 };
 
 struct TextureMap
@@ -25,6 +36,13 @@ struct TextureMap
 	std::string roughness;
 	std::string emit;
 	std::string normal;
+};
+
+struct MeshObject
+{
+	VertexData   perVertex;
+	TriangleData perTriangle;
+	ObjectData   perObject;
 };
 
 template<typename T>
@@ -67,7 +85,9 @@ struct Material
 	}
 };
 
-struct ImportedScene
+namespace geometryloader
+{
+struct Scene
 {
 	std::vector<Material>   materials;
 	std::vector<TextureMap> textures;
@@ -77,7 +97,5 @@ struct ImportedScene
 	MeshObject               meshData;
 };
 
-namespace geometryloader
-{
-ImportedScene load(std::string filename);
+Scene load(std::string filename);
 }

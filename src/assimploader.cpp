@@ -6,6 +6,7 @@
 #include <string>
 
 #include <tinyformat/tinyformat.h>
+#include "debug_helper.h"
 
 #include "assimploader.h"
 
@@ -14,7 +15,7 @@ class AssimpImporter
 public:
 	AssimpImporter(std::string filename) : filename_(filename) {}
 
-	ImportedScene import()
+	geometryloader::Scene import()
 	{
 		Assimp::Importer importer;
 
@@ -84,8 +85,8 @@ private:
 
 	void parseMesh(aiMesh* aim, glm::mat4 trans, std::string name)
 	{
-		auto& uvs    = impscene.meshData.uvs;
-		auto& verts  = impscene.meshData.vertices;
+		auto& uvs    = impscene.meshData.perVertex.uvs;
+		auto& verts  = impscene.meshData.perVertex.positions;
 		auto  offset = verts.size();
 
 		int   coordsChannel = -1;
@@ -100,11 +101,15 @@ private:
 		    !aim->mNumFaces)
 			return;
 
-		auto& normals  = impscene.meshData.normals;
-		auto& tangents = impscene.meshData.tangents;
-		auto& polygons = impscene.meshData.indices;
+		auto& normals  = impscene.meshData.perVertex.normals;
+		auto& tangents = impscene.meshData.perVertex.tangents;
+		auto& polygons = impscene.meshData.perTriangle.indices;
 
-		impscene.meshData.objects.push_back(polygons.size() / 3);
+		impscene.meshData.perObject.firstIndex.push_back(polygons.size());
+		impscene.meshData.perObject.firstVertex.push_back(offset);
+		impscene.meshData.perObject.vertexCnt.push_back(aim->mNumVertices);
+		impscene.meshData.perObject.triangleCnt.push_back(aim->mNumFaces);
+
 		impscene.object_names.push_back(name);
 
 		verts.resize(offset + aim->mNumVertices);
@@ -137,7 +142,7 @@ private:
 			polygons.push_back(offset + face.mIndices[0]);
 			polygons.push_back(offset + face.mIndices[1]);
 			polygons.push_back(offset + face.mIndices[2]);
-			impscene.meshData.materials.push_back(aim->mMaterialIndex);
+			impscene.meshData.perTriangle.materials.push_back(aim->mMaterialIndex);
 		}
 	}
 
@@ -219,12 +224,12 @@ private:
 		impscene.textures[idx] = parseTextures(aim);
 	}
 
-	std::string    filename_;
-	ImportedScene  impscene;
-	const aiScene* scene{nullptr};
+	std::string           filename_;
+	geometryloader::Scene impscene;
+	const aiScene *       scene{nullptr};
 };
 
-ImportedScene geometryloader::load(std::string filename)
+geometryloader::Scene geometryloader::load(std::string filename)
 {
 	AssimpImporter importer(filename);
 	return importer.import();

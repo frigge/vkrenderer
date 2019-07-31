@@ -179,14 +179,15 @@ struct Image
 	    allocator(allocator)
 	{
 		info.setImageType(vk::ImageType::e2D)
-			.setMipLevels(levels)
-			.setArrayLayers(1)
-			.setFormat(format)
-			.setInitialLayout(vk::ImageLayout::eUndefined)
+		    .setMipLevels(levels)
+		    .setArrayLayers(1)
+		    .setFormat(format)
+		    .setInitialLayout(vk::ImageLayout::eUndefined)
 		    .setUsage(usage)
-		    .setSharingMode(vk::SharingMode::eExclusive);
-
-		info.extent.setWidth(width).setHeight(height).setDepth(1);
+		    .setSharingMode(vk::SharingMode::eExclusive)
+		    .extent.setWidth(width)
+		    .setHeight(height)
+		    .setDepth(1);
 
 		VmaAllocationCreateInfo createInfo = {};
 		createInfo.requiredFlags = GPUVisible::flags;

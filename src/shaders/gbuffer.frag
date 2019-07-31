@@ -18,12 +18,16 @@ layout (binding = 1) uniform UniformBufferObject {
 } ubo;
 
 layout (binding = 2) uniform TextureIndices {
-	int idx[256];
-} textureIndices;
+	int albedo[256];
+	int specular[256];
+	int roughness[256];
+	int metalness[256];
+}
+textureIndices;
 
 void main()
 {
-	uint albedoTxIdx = textureIndices.idx[drawId];
+	uint albedoTxIdx = textureIndices.albedo[drawId];
 	if (albedoTxIdx != ~0)
 		outAlbedo = texture(albedoTextures[albedoTxIdx], inUVs);
 	else 
