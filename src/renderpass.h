@@ -52,7 +52,7 @@ struct RenderPass
 	void setColorImageLayoutTransition(Device &device);
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
-	void initUniformBuffers(Device &device, size_t size);
+	void initUniformBuffers(Device &device, size_t size, size_t arraycnt);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void addUniformBufferBinding(Device &device,

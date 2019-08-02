@@ -55,9 +55,9 @@ void RenderPass::init(Device &                   device,
 		device.setDepthImageLayoutTransition(depthImage.image);
 }
 
-void RenderPass::initUniformBuffers(Device &device, size_t size)
+void RenderPass::initUniformBuffers(Device &device, size_t size, size_t arraycnt)
 {
-	for (size_t i = 0; i < device.swapchain.images.size(); ++i) {
+	for (size_t i = 0; i < device.swapchain.images.size() * arraycnt; ++i) {
 		uniformBuffers.emplace_back(device.allocator, size);
 	}
 }
@@ -141,7 +141,7 @@ void RenderPass::addUniformBufferBinding(Device &          device,
 {
 	device.uboDescriptorCnt += arraycnt;
 	uboBindings.push_back(arraycnt);
-	if (manage_buffer) initUniformBuffers(device, size);
+	if (manage_buffer) initUniformBuffers(device, size, arraycnt);
 }
 
 void RenderPass::addTextureBinding(Device &device, std::vector<InputImage> images)
@@ -201,9 +201,6 @@ void RenderPass::setupDescriptorSets(Device &device)
 	
 	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
 
-	std::vector<vk::WriteDescriptorSet> descriptorWrites(
-	    (uboBindings.size() + inputImageBindings.size()) *
-	    device.swapchain.images.size());
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
 		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
@@ -215,43 +212,54 @@ void RenderPass::setupDescriptorSets(Device &device)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
 	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
-	std::vector<std::vector<vk::DescriptorImageInfo>> imageInfos(
-	    inputImageBindings.size());
 	auto sampler = *inputSamplers.back();
 
-	int totalDescriptors = inputImageBindings.size() + uboBindings.size();
-	for (size_t k = 0; k < descriptorSets.size(); ++k) {
-		for (size_t i = 0; i < inputImageBindings.size(); ++i) {
-			imageInfos[i].resize(inputImageBindings[i]);
+	unsigned imageOffset           = 0;
+	unsigned descriptorWriteOffset = 0;
+
+	std::vector<vk::WriteDescriptorSet> descriptorWrites(
+		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
+	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+
+	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
+		for (size_t k = 0; k < descriptorSets.size(); ++k) {
+			auto *imageInfoPtr = &imageInfos[imageOffset];
 			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
-				imageInfos[i][j]
+				imageInfos[imageOffset]
 				    .setSampler(sampler)
-				    .setImageView(inputImages[i + k * inputImageBindings[i]].view)
+				    .setImageView(inputImages[imageOffset++].view)
 				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 			}
-
-			descriptorWrites[i + k * totalDescriptors]
+			descriptorWrites[descriptorWriteOffset++]
 			    .setDstBinding(i)
 			    .setDstSet(descriptorSets[k])
 			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-			    .setDescriptorCount(imageInfos[i].size())
-			    .setPImageInfo(imageInfos[i].data());
-		}
-
-		for (size_t i = 0; i < uniformBuffers.size(); ++i) {
-			vk::DescriptorBufferInfo bufferInfo;
-			bufferInfo.setBuffer(uniformBuffers[i].buffer)
-			    .setRange(uniformBuffers[i].size);
-
-			descriptorWrites[i + inputImageBindings.size() + k * totalDescriptors]
-			    .setDstSet(descriptorSets[k])
-			    .setDstBinding(inputImageBindings.size() + i)
-			    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-			    .setDescriptorCount(1)
-			    .setPBufferInfo(&bufferInfo);
+			    .setDescriptorCount(inputImageBindings[i])
+			    .setPImageInfo(imageInfoPtr);
 		}
 	}
 
+	std::vector<vk::DescriptorBufferInfo> bufferInfo(uniformBuffers.size());
+
+	unsigned uboOffset = 0;
+	for (size_t i = 0; i < uboBindings.size(); ++i) {
+		for (size_t k = 0; k < descriptorSets.size(); ++k) {
+			auto *bufferInfoPtr = &bufferInfo[uboOffset];
+			for (size_t j = 0; j < uboBindings[i]; ++j) {
+				auto &buffer = uniformBuffers[uboOffset];
+				bufferInfo[uboOffset++]
+				    .setBuffer(buffer.buffer)
+				    .setRange(buffer.size);
+			}
+
+			descriptorWrites[descriptorWriteOffset++]
+			    .setDstSet(descriptorSets[k])
+			    .setDstBinding(inputImageBindings.size() + i)
+			    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
+			    .setDescriptorCount(bufferInfo.size())
+			    .setPBufferInfo(bufferInfoPtr);
+		}
+	}
 	device.dev->updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
 }
