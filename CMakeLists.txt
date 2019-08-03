@@ -43,6 +43,7 @@ foreach(shader ${shader_src})
 endforeach(shader)
 
 add_executable(vkrenderer ${files} ${shaders})
+set_property(TARGET vkrenderer PROPERTY CXX_STANDARD 17)
 
 link_directories(${ASSIMP_LIBRARY_DIRS})
 

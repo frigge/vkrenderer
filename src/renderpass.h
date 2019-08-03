@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <optional>
 
 #include "pipeline.h"
 #include "context.h"
@@ -55,10 +56,9 @@ struct RenderPass
 	void initUniformBuffers(Device &device, size_t size, size_t arraycnt);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void addUniformBufferBinding(Device &device,
-	                             size_t  size,
-	                             size_t  arraycnt=1,
-	                             bool    manage_buffe=true);
+	void addUniformBufferBinding(Device &             device,
+	                             const UniformBuffer &buffer,
+	                             size_t               arraycnt = 1);
 
 	void addTextureBinding(Device &device, std::vector<InputImage> images);
 
@@ -83,8 +83,8 @@ struct RenderPass
 	std::vector<vk::DescriptorSet>    descriptorSets;
 	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
 
-	std::vector<UniformBuffer>     uniformBuffers;
-	std::vector<vk::UniqueSampler> inputSamplers;
+	std::vector<vk::UniqueSampler>        inputSamplers;
+	std::vector<vk::DescriptorBufferInfo> bufferInfo;
 
 	std::vector<InputImage> inputImages;
 

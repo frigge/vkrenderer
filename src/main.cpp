@@ -242,7 +242,7 @@ void updateUniformBuffers(Renderer &renderer, uint32_t idx)
 	{
 		auto device = *renderer.ctx.dev;
 
-		BufferMapper<UniformBufferObject> mapper(device, renderer.passes[0].uniformBuffers[idx]);
+		BufferMapper<UniformBufferObject> mapper(device, renderData.mvpBuffer[idx]);
 		std::memcpy(mapper.data, &ubo, sizeof(ubo));
 	}
 
@@ -407,10 +407,11 @@ void uploadGeometry(Renderer &renderer, VkMesh &mesh, geometryloader::Scene obje
 
 struct RenderData
 {
-	GPUBuffer<HostVisible> indirectBuffer;
-	UniformBuffer          txIndicesBuffer;
-	VkMesh                 mesh;
-	VkMesh                 imagePlane;
+	GPUBuffer<HostVisible>     indirectBuffer;
+	UniformBuffer              txIndicesBuffer;
+	std::vector<UniformBuffer> mvpBuffer;
+	VkMesh                     mesh;
+	VkMesh                     imagePlane;
 };
 
 void initGeometry(Renderer &renderer, RenderData &renderData, std::string scene)
@@ -593,14 +594,18 @@ setupGBufferRenderPass(Renderer &  renderer,
 	renderer.passes[0].addOutput(posNormalFormat, false);
 
 	//mvp matrices
+	for (size_t i = 0; i < renderer.ctx.swapchain.images.size; ++i) {
+		renderData.mvpBuffer.push_back(
+		    UniformBuffer(renderer.ctx.allocator, sizeof(UniformBufferObject)));
+	}
 	renderer.passes[0].addUniformBufferBinding(renderer.ctx,
-	                                           sizeof(UniformBufferObject));
+	                                           renderData.mvpBuffer);
 
 	//texture indices
-	renderer.passes[0].addUniformBufferBinding(
-	    renderer.ctx, sizeof(textureIndices), 1, false);
 	renderData.txIndicesBuffer =
 	    UniformBuffer(renderer.ctx.allocator, sizeof(textureIndices));
+	renderer.passes[0].addUniformBufferBinding(
+	    renderer.ctx, sizeof(textureIndices), 1, renderData.txIndicesBuffer.unmanaged());
 
 	//upload texture indices
 	//albedo

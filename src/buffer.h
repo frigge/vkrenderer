@@ -150,6 +150,11 @@ struct UniformBuffer : GPUBuffer<HostVisible>
 	}
 };
 
+//lean non-owning buffer info
+struct BufferInfo
+{
+};
+
 struct Image
 {
 	uint32_t            width;
@@ -174,7 +179,7 @@ struct Image
 	      vk::ImageAspectFlags aspect) :
 	    width(width),
 	    height(height),
-		levels(levels),
+	    levels(levels),
 	    device(device),
 	    allocator(allocator)
 	{
@@ -190,25 +195,24 @@ struct Image
 		    .setDepth(1);
 
 		VmaAllocationCreateInfo createInfo = {};
-		createInfo.requiredFlags = GPUVisible::flags;
+		createInfo.requiredFlags           = GPUVisible::flags;
 
 		VmaAllocationInfo allocInfo = {};
 
-		auto res =
-		    vmaCreateImage(allocator,
-		                   reinterpret_cast<VkImageCreateInfo *>(&info),
-		                   &createInfo,
-		                   reinterpret_cast<VkImage *>(&image),
-		                   &allocation,
-		                   &allocInfo);
+		auto res = vmaCreateImage(allocator,
+		                          reinterpret_cast<VkImageCreateInfo *>(&info),
+		                          &createInfo,
+		                          reinterpret_cast<VkImage *>(&image),
+		                          &allocation,
+		                          &allocInfo);
 
 		if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
 
 		vk::ImageViewCreateInfo viewInfo;
 		viewInfo.setImage(image)
-			.setViewType(vk::ImageViewType::e2D)
-			.setFormat(format)
-			.setSubresourceRange({aspect, 0, 1, 0, 1});
+		    .setViewType(vk::ImageViewType::e2D)
+		    .setFormat(format)
+		    .setSubresourceRange({aspect, 0, 1, 0, 1});
 
 		view = device.createImageView(viewInfo);
 	}
@@ -230,7 +234,7 @@ struct Image
 	    width{other.width},
 	    height{other.height},
 	    levels{other.levels},
-		image{other.image},
+	    image{other.image},
 	    view{std::move(other.view)},
 	    info{other.info},
 	    device{other.device},
@@ -240,19 +244,19 @@ struct Image
 		other.image = nullptr;
 	}
 
-	Image& operator=(const Image &other) = delete;
-	Image& operator=(Image &&other)
+	Image &operator=(const Image &other) = delete;
+	Image &operator                      =(Image &&other)
 	{
-	    width = other.width;
-	    height = other.height;
-		levels = other.levels;
-	    image = other.image;
+		width       = other.width;
+		height      = other.height;
+		levels      = other.levels;
+		image       = other.image;
 		other.image = nullptr;
-	    view = other.view;
-	    info = other.info;
-		device = other.device;
-	    allocator = other.allocator;
-	    allocation = other.allocation;
+		view        = other.view;
+		info        = other.info;
+		device      = other.device;
+		allocator   = other.allocator;
+		allocation  = other.allocation;
 		return *this;
 	}
 };

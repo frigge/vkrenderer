@@ -55,13 +55,6 @@ void RenderPass::init(Device &                   device,
 		device.setDepthImageLayoutTransition(depthImage.image);
 }
 
-void RenderPass::initUniformBuffers(Device &device, size_t size, size_t arraycnt)
-{
-	for (size_t i = 0; i < device.swapchain.images.size() * arraycnt; ++i) {
-		uniformBuffers.emplace_back(device.allocator, size);
-	}
-}
-
 void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 {
 	vk::RenderPassBeginInfo       renderPassInfo;
@@ -134,14 +127,14 @@ void RenderPass::setDepthAttachment()
 	depthAttachmentRef = attachmentRef;
 }
 
-void RenderPass::addUniformBufferBinding(Device &          device,
-                                         size_t            size,
-                                         size_t            arraycnt,
-                                         bool              manage_buffer)
+void RenderPass::addUniformBufferBinding(Device &             device,
+                                         const std::vector<UniformBuffer> &buffers)
 {
-	device.uboDescriptorCnt += arraycnt;
-	uboBindings.push_back(arraycnt);
-	if (manage_buffer) initUniformBuffers(device, size, arraycnt);
+	device.uboDescriptorCnt += buffer.size();
+	uboBindings.push_back(buffer.size());
+	for (const auto &b : buffers) {
+		bufferInfo.push_back({b.buffer, 0, b.size});
+	}
 }
 
 void RenderPass::addTextureBinding(Device &device, std::vector<InputImage> images)
@@ -239,24 +232,15 @@ void RenderPass::setupDescriptorSets(Device &device)
 		}
 	}
 
-	std::vector<vk::DescriptorBufferInfo> bufferInfo(uniformBuffers.size());
-
 	unsigned uboOffset = 0;
 	for (size_t i = 0; i < uboBindings.size(); ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
 			auto *bufferInfoPtr = &bufferInfo[uboOffset];
-			for (size_t j = 0; j < uboBindings[i]; ++j) {
-				auto &buffer = uniformBuffers[uboOffset];
-				bufferInfo[uboOffset++]
-				    .setBuffer(buffer.buffer)
-				    .setRange(buffer.size);
-			}
-
 			descriptorWrites[descriptorWriteOffset++]
 			    .setDstSet(descriptorSets[k])
 			    .setDstBinding(inputImageBindings.size() + i)
 			    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-			    .setDescriptorCount(bufferInfo.size())
+			    .setDescriptorCount(uboBindings[i])
 			    .setPBufferInfo(bufferInfoPtr);
 		}
 	}
