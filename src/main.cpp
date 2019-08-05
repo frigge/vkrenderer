@@ -371,10 +371,13 @@ void initTextures(Renderer &renderer, geometryloader::Scene &objects)
 		views.push_back({"albedo", lastView});
 	}
 
+	for (size_t i = 0; i < MAX_TEXTURES; ++i) {
+		views.push_back({"albedo", lastView});
+	}
+
 	for (size_t i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
-		for (size_t j = 0; j < MAX_TEXTURES; ++j) {
-			views.push_back({"albedo", lastView});
-		}
+		auto nviews = views.size();
+		for (size_t j = 0; j < nviews; ++j) views.push_back(views[j]);
 	}
 
 	renderer.passes[0].addTextureBinding(renderer.ctx, views);
