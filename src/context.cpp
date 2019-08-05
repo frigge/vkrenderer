@@ -350,12 +350,13 @@ void Device::setColorImageLayoutTransition(vk::Image       image,
 	                        &barrier);
 }
 
-void Device::copyBuffer(vk::Buffer srcBuffer, vk::Buffer dstBuffer, vk::DeviceSize size)
+void Device::copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer)
 {
 	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
 	vk::BufferCopy copyRegion;
+	vk::DeviceSize size = std::min(srcBuffer.size, dstBuffer.size);
 	copyRegion.setSize(size);
-	cmd.cmd.copyBuffer(srcBuffer, dstBuffer, 1, &copyRegion);
+	cmd.cmd.copyBuffer(srcBuffer.buffer, dstBuffer.buffer, 1, &copyRegion);
 }
 
 void Device::copyBufferToImage(vk::Buffer                       buffer,

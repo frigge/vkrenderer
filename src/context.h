@@ -50,9 +50,7 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void copyBuffer(vk::Buffer     srcBuffer,
-	                vk::Buffer     dstBuffer,
-	                vk::DeviceSize size);
+	void copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer);
 
 	void copyBufferToImage(vk::Buffer                       buffer,
 	                       vk::Image                        image,

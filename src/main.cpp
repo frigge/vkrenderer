@@ -222,7 +222,16 @@ void initKeyState()
 	}
 }
 
-void updateUniformBuffers(Renderer &renderer, uint32_t idx)
+struct RenderData
+{
+	GPUBuffer<HostVisible>     indirectBuffer;
+	UniformBuffer              txIndicesBuffer;
+	std::vector<UniformBuffer> mvpBuffer;
+	VkMesh                     mesh;
+	VkMesh                     imagePlane;
+};
+
+void updateUniformBuffers(Renderer &renderer, RenderData &renderData, uint32_t idx)
 {
 	const auto &device = renderer.ctx;
 	UniformBufferObject ubo = {};
@@ -245,17 +254,9 @@ void updateUniformBuffers(Renderer &renderer, uint32_t idx)
 		BufferMapper<UniformBufferObject> mapper(device, renderData.mvpBuffer[idx]);
 		std::memcpy(mapper.data, &ubo, sizeof(ubo));
 	}
-
-	{
-		auto device = *renderer.ctx.dev;
-
-		BufferMapper<UniformBufferObject> mapper(
-		    device, renderer.passes[1].uniformBuffers[idx]);
-		std::memcpy(mapper.data, &ubo, sizeof(ubo));
-	}
 }
 
-void mainLoop(GLFWwindow *window, Renderer &renderer)
+void mainLoop(GLFWwindow *window, Renderer &renderer, RenderData &renderData)
 {
 	using namespace std::chrono_literals;
 	using clock = std::chrono::high_resolution_clock;
@@ -268,7 +269,7 @@ void mainLoop(GLFWwindow *window, Renderer &renderer)
 		glfwPollEvents();
 		updateCamera(window, delta);
 		auto idx = renderer.ctx.prepareDraw();
-		updateUniformBuffers(renderer, idx);
+		updateUniformBuffers(renderer, renderData, idx);
 		renderer.draw(idx);
 		auto end = clock::now();
 		delta    = std::chrono::nanoseconds(end - start).count() /
@@ -293,7 +294,7 @@ void uploadData(Renderer &renderer, std::vector<T> &data, Buffer &buffer)
 	}
 
 	renderer.ctx.copyBuffer(
-	    stagingBuffer.buffer, buffer.buffer, buffer.info.size);
+	    stagingBuffer.buffer, buffer.buffer);
 }
 
 void uploadTexture(Renderer &renderer, Texture &tx, Image &img)
@@ -323,7 +324,7 @@ void uploadTexture(Renderer &renderer, Texture &tx, Image &img)
 	}
 
 	renderer.ctx.copyBufferToImage(
-	    stagingBuffer.buffer, img.image, copyRegions);
+	    stagingBuffer.buffer.buffer, img.image, copyRegions);
 
 	renderer.ctx.setColorImageLayoutTransition(
 	    img.image,
@@ -361,15 +362,17 @@ void initTextures(Renderer &renderer, geometryloader::Scene &objects)
 	std::vector<InputImage> views;
 	for (const auto &tx : objects.textures) {
 		auto v = loadTexture(renderer, tx, imageStore);
-		for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
-			views.push_back({"albedo", v});
-		}
+		views.push_back({"albedo", v});
 	}
 	auto lastView = views.back().view;
 
 	// fill up views so that we have the expected amount of descriptors
 	for (int i = 0; i < (MAX_TEXTURES - objects.textures.size()); ++i) {
-		for (int i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
+		views.push_back({"albedo", lastView});
+	}
+
+	for (size_t i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
+		for (size_t j = 0; j < MAX_TEXTURES; ++j) {
 			views.push_back({"albedo", lastView});
 		}
 	}
@@ -405,24 +408,12 @@ void uploadGeometry(Renderer &renderer, VkMesh &mesh, geometryloader::Scene obje
 	}
 }
 
-struct RenderData
-{
-	GPUBuffer<HostVisible>     indirectBuffer;
-	UniformBuffer              txIndicesBuffer;
-	std::vector<UniformBuffer> mvpBuffer;
-	VkMesh                     mesh;
-	VkMesh                     imagePlane;
-};
-
 void initGeometry(Renderer &renderer, RenderData &renderData, std::string scene)
 {
 	auto objects = geometryloader::load(scene);
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(objects.meshData.perObject.firstIndex.size());
 
-	std::memset(textureIndices.albedo, ~0, MAX_TEXTURES * sizeof(uint32_t));
-	std::memset(textureIndices.specular, ~0, MAX_TEXTURES * sizeof(uint32_t));
-	std::memset(textureIndices.roughness, ~0, MAX_TEXTURES * sizeof(uint32_t));
-	std::memset(textureIndices.metalness, ~0, MAX_TEXTURES * sizeof(uint32_t));
+	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 
 	for (int i = 0; i < objects.meshData.perObject.firstIndex.size(); ++i) {
 		hostIndirectBuffer[i] = VkDrawIndexedIndirectCommand{
@@ -492,21 +483,21 @@ void fillCommandBuffers(Renderer &renderer, RenderData &renderData)
 		renderer.passes[0].beginRenderPass(cmd, i);
 		cmd.bindVertexBuffers(
 		    0,
-		    {renderData.mesh.posBuffer.buffer,
-		     renderData.mesh.normalBuffer.buffer,
-		     renderData.mesh.coordBuffer.buffer},
+		    {renderData.mesh.posBuffer.buffer.buffer,
+		     renderData.mesh.normalBuffer.buffer.buffer,
+		     renderData.mesh.coordBuffer.buffer.buffer},
 		    renderer.passes[0].pipeline.vertexAttributes.offsets);
 		cmd.bindIndexBuffer(
-		    renderData.mesh.indexBuffer.buffer, 0, vk::IndexType::eUint32);
+		    renderData.mesh.indexBuffer.buffer.buffer, 0, vk::IndexType::eUint32);
 		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
 		                       *renderer.passes[0].pipeline.pipelineLayout,
 		                       0,
 		                       renderer.passes[0].descriptorSets[i],
 		                       {});
 
-		cmd.drawIndexedIndirect(renderData.indirectBuffer.buffer,
+		cmd.drawIndexedIndirect(renderData.indirectBuffer.buffer.buffer,
 		                        0,
-		                        renderData.indirectBuffer.size /
+		                        renderData.indirectBuffer.buffer.size /
 		                            sizeof(VkDrawIndexedIndirectCommand),
 		                        sizeof(VkDrawIndexedIndirectCommand));
 		cmd.endRenderPass();
@@ -514,10 +505,10 @@ void fillCommandBuffers(Renderer &renderer, RenderData &renderData)
 		renderer.passes[1].beginRenderPass(cmd, i);
 		cmd.bindVertexBuffers(
 		    0,
-		    {renderData.imagePlane.posBuffer.buffer,
-		     renderData.imagePlane.coordBuffer.buffer},
+		    {renderData.imagePlane.posBuffer.buffer.buffer,
+		     renderData.imagePlane.coordBuffer.buffer.buffer},
 		    renderer.passes[1].pipeline.vertexAttributes.offsets);
-		cmd.bindIndexBuffer(renderData.imagePlane.indexBuffer.buffer,
+		cmd.bindIndexBuffer(renderData.imagePlane.indexBuffer.buffer.buffer,
 		                    0,
 		                    vk::IndexType::eUint32);
 		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
@@ -593,21 +584,24 @@ setupGBufferRenderPass(Renderer &  renderer,
 	renderer.passes[0].addOutput(posNormalFormat, false);
 	renderer.passes[0].addOutput(posNormalFormat, false);
 
-	//mvp matrices
-	for (size_t i = 0; i < renderer.ctx.swapchain.images.size; ++i) {
-		renderData.mvpBuffer.push_back(
-		    UniformBuffer(renderer.ctx.allocator, sizeof(UniformBufferObject)));
-	}
-	renderer.passes[0].addUniformBufferBinding(renderer.ctx,
-	                                           renderData.mvpBuffer);
-
-	//texture indices
 	renderData.txIndicesBuffer =
 	    UniformBuffer(renderer.ctx.allocator, sizeof(textureIndices));
-	renderer.passes[0].addUniformBufferBinding(
-	    renderer.ctx, sizeof(textureIndices), 1, renderData.txIndicesBuffer.unmanaged());
 
-	//upload texture indices
+	//mvp matrices
+	std::vector<BufferRef> mvpBufferRefs; 
+	std::vector<BufferRef> txIndicesBufferRefs;
+	for (size_t i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
+		renderData.mvpBuffer.push_back(
+		    UniformBuffer(renderer.ctx.allocator, sizeof(UniformBufferObject)));
+		mvpBufferRefs.push_back(renderData.mvpBuffer.back().buffer);
+		txIndicesBufferRefs.push_back(renderData.txIndicesBuffer.buffer);
+	}
+	renderer.passes[0].addUniformBufferBinding(renderer.ctx,
+	                                           mvpBufferRefs);
+
+	renderer.passes[0].addUniformBufferBinding(
+	    renderer.ctx, txIndicesBufferRefs);
+
 	//albedo
 	{
 		auto device = *renderer.ctx.dev;
@@ -631,9 +625,13 @@ void setupOutputPass(Renderer &              renderer,
 	renderer.passes[1].addShader(vk::ShaderStageFlagBits::eVertex, "shaders/deferred.vert.spv");
 	renderer.passes[1].addShader(vk::ShaderStageFlagBits::eFragment, "shaders/deferred.frag.spv");
 
-	renderer.passes[1].addUniformBufferBinding(renderer.ctx,
-	                                           sizeof(UniformBufferObject));
-	//normal
+	//mvp matrices
+	std::vector<BufferRef> mvpBufferRefs; 
+	for (size_t i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
+		mvpBufferRefs.push_back(renderData.mvpBuffer[i].buffer);
+	}
+	renderer.passes[1].addUniformBufferBinding(renderer.ctx, mvpBufferRefs);
+	// normal
 	renderer.passes[1].addTextureBinding(renderer.ctx, gbNormalViews);
 	//albedo
 	renderer.passes[1].addTextureBinding(renderer.ctx, gbAlbedoViews);
@@ -707,7 +705,7 @@ int main(int argc, char **argv)
 		glfwSetKeyCallback(window, keyboardCallback);
 		glfwSetFramebufferSizeCallback(window, resizeRenderer);
 		setupRenderer(renderer, renderData, scene);
-		mainLoop(window, renderer);
+		mainLoop(window, renderer, renderData);
 		imageStore.clear();
 	}
 	glfwTerminate();

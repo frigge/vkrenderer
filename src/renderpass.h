@@ -56,9 +56,8 @@ struct RenderPass
 	void initUniformBuffers(Device &device, size_t size, size_t arraycnt);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void addUniformBufferBinding(Device &             device,
-	                             const UniformBuffer &buffer,
-	                             size_t               arraycnt = 1);
+	void addUniformBufferBinding(Device &                      device,
+	                             const std::vector<BufferRef> &buffer);
 
 	void addTextureBinding(Device &device, std::vector<InputImage> images);
 

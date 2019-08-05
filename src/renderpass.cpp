@@ -127,11 +127,11 @@ void RenderPass::setDepthAttachment()
 	depthAttachmentRef = attachmentRef;
 }
 
-void RenderPass::addUniformBufferBinding(Device &             device,
-                                         const std::vector<UniformBuffer> &buffers)
+void RenderPass::addUniformBufferBinding(Device &                      device,
+                                         const std::vector<BufferRef> &buffers)
 {
-	device.uboDescriptorCnt += buffer.size();
-	uboBindings.push_back(buffer.size());
+	device.uboDescriptorCnt += buffers.size();
+	uboBindings.push_back(buffers.size());
 	for (const auto &b : buffers) {
 		bufferInfo.push_back({b.buffer, 0, b.size});
 	}
@@ -216,10 +216,9 @@ void RenderPass::setupDescriptorSets(Device &device)
 
 	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *imageInfoPtr = &imageInfos[imageOffset];
+			auto *info = &imageInfos[imageOffset];
 			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
-				imageInfos[imageOffset]
-				    .setSampler(sampler)
+				info->setSampler(sampler)
 				    .setImageView(inputImages[imageOffset++].view)
 				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 			}
@@ -228,7 +227,7 @@ void RenderPass::setupDescriptorSets(Device &device)
 			    .setDstSet(descriptorSets[k])
 			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
 			    .setDescriptorCount(inputImageBindings[i])
-			    .setPImageInfo(imageInfoPtr);
+			    .setPImageInfo(info);
 		}
 	}
 

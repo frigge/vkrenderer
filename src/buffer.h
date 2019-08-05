@@ -14,20 +14,26 @@ struct GPUVisible
 	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 };
 
+struct BufferRef
+{
+	vk::Buffer buffer;
+	size_t     size;
+};
+
 template<class Visibility>
 struct GPUBuffer
 {
 	vk::BufferCreateInfo   info;
-	vk::Buffer             buffer;
+	BufferRef              buffer;
 	VmaAllocator           allocator;
 	VmaAllocation          allocation;
-	size_t                 size;
 
 	GPUBuffer() = default;
 
 	GPUBuffer(VmaAllocator allocator, size_t size, vk::BufferUsageFlags usage) :
-	    allocator(allocator), size(size)
+	    allocator(allocator)
 	{
+		buffer.size = size;
 		info.setSize(size)
 		    .setUsage(usage)
 		    .setSharingMode(vk::SharingMode::eExclusive);
@@ -38,7 +44,7 @@ struct GPUBuffer
 		vmaCreateBuffer(allocator,
 		                reinterpret_cast<VkBufferCreateInfo *>(&info),
 		                &allocCreateInfo,
-		                reinterpret_cast<VkBuffer *>(&buffer),
+		                reinterpret_cast<VkBuffer *>(&buffer.buffer),
 		                &allocation,
 		                &allocInfo);
 	}
@@ -49,32 +55,30 @@ struct GPUBuffer
 		info(other.info),
 		buffer(other.buffer),
 		allocator(other.allocator),
-		allocation(other.allocation),
-		size(other.size)
+		allocation(other.allocation)
 	{
-		other.buffer = nullptr;
+		other.buffer.buffer = nullptr;
 	}
 
 	~GPUBuffer()
 	{
-		if (buffer) destroy();
+		if (buffer.buffer) destroy();
 	}
 
 	void destroy()
 	{
-		vmaDestroyBuffer(allocator, buffer, allocation);
-		buffer = nullptr;
+		vmaDestroyBuffer(allocator, buffer.buffer, allocation);
+		buffer.buffer = nullptr;
 	}
 
 	GPUBuffer &operator=(const GPUBuffer &other) = delete;
 	GPUBuffer &operator=(GPUBuffer &&other)
 	{
-		buffer       = other.buffer;
-		other.buffer = nullptr;
-		info         = other.info;
-		allocator    = other.allocator;
-		allocation   = other.allocation;
-		size         = other.size;
+		buffer              = other.buffer;
+		other.buffer.buffer = nullptr;
+		info                = other.info;
+		allocator           = other.allocator;
+		allocation          = other.allocation;
 
 		return *this;
 	}
@@ -148,11 +152,6 @@ struct UniformBuffer : GPUBuffer<HostVisible>
 	        allocator, size, vk::BufferUsageFlagBits::eUniformBuffer)
 	{
 	}
-};
-
-//lean non-owning buffer info
-struct BufferInfo
-{
 };
 
 struct Image
