@@ -139,7 +139,7 @@ void RenderPass::addUniformBufferBinding(Device &                      device,
 	}
 }
 
-void RenderPass::addTextureBinding(Device &device, std::vector<InputImage> images)
+void RenderPass::addTextureBinding(Device &device, std::vector<vk::ImageView> images)
 {
 	auto imagecnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += imagecnt;
@@ -224,7 +224,7 @@ void RenderPass::setupDescriptorSets(Device &device)
 			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
 				imageInfos[imageOffset]
 				    .setSampler(sampler)
-				    .setImageView(inputImages[imageOffset++].view)
+				    .setImageView(inputImages[imageOffset++])
 				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
 			}
 			descriptorWrites[descriptorWriteOffset++]

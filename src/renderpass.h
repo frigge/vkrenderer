@@ -27,12 +27,6 @@ enum class ShaderBindingType
 	COMBINED_IMAGE_SAMPLER
 };
 
-struct InputImage
-{
-	std::string   name;
-	vk::ImageView view;
-};
-
 struct RenderPass
 {
 	RenderPass() = default;
@@ -59,7 +53,7 @@ struct RenderPass
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffer);
 
-	void addTextureBinding(Device &device, std::vector<InputImage> images);
+	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
 
 	void addShader(vk::ShaderStageFlags stage, std::string filepath);
 
@@ -84,7 +78,7 @@ struct RenderPass
 
 	std::vector<vk::UniqueSampler>        inputSamplers;
 
-	std::vector<InputImage> inputImages;
+	std::vector<vk::ImageView> inputImages;
 	std::vector<BufferRef>  uboBuffers;
 
 	std::string name;

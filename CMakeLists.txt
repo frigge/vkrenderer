@@ -14,6 +14,7 @@ set(files
   src/pipeline.cpp
   src/renderer.cpp
   src/renderpass.cpp
+  src/rendergraph.cpp
   src/swapchain.cpp
   src/texture.cpp
   src/vkmesh.cpp

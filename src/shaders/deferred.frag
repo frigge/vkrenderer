@@ -12,18 +12,33 @@ struct Light {
 
 layout (binding = 0) uniform sampler2D normalTx;
 layout (binding = 1) uniform sampler2D albedoTx;
+layout (binding = 2) uniform sampler2D specularTx;
 
-layout (binding = 2) uniform UniformBufferObject {
+layout (binding = 3) uniform UniformBufferObject {
 	mat4 model;
 	mat4 view;
 	mat4 proj;
 } ubo;
 
+vec3 fresnel(vec3 c0, vec3 h, vec3 l)
+{
+	return c0 + (vec3(1) - c0) * pow(max(0, dot(h, l)), 5);
+}
+
+float lambert(vec3 n, vec3 l)
+{
+	return max(0, dot(l, n));
+}
+
+float phong(vec3 n, vec3 h, float roughness)
+{
+	return pow(max(0, dot(h, n)), 1.f / roughness);
+}
+
 void main()
 {
-	float specular = 0.4f;
-	float roughness = 0.02f;
-
+	// float specular = 0.4f;
+	// float roughness = 0.02f;
 	mat4 trans = ubo.view * ubo.model;
 
 	Light lights[3];
@@ -35,7 +50,8 @@ void main()
 	lights[1].color = vec3(0.5, 0.8, 1.0);
 	lights[1].dir = (trans * vec4(normalize(vec3(0.5, -1, 0)), 0)).xyz;
 
-	vec3 eye = -ubo.view[2].xyz;
+	// vec3 eye = -ubo.view[2].xyz;
+	vec3 eye = vec3(0, 0, -1);
 
 	lights[2].intensity = 0.2f;
 	lights[2].color = vec3(1);
@@ -43,15 +59,30 @@ void main()
 
 	vec3 normal = texture(normalTx, uv).xyz;
 	vec3 albedo = texture(albedoTx, uv).xyz;
+	vec4 pbr = texture(specularTx, uv);
+
+	float specular = pbr.r;
+	float roughness = pbr.g;
+	float metalness = pbr.b;
 
 	vec3 n = normalize(normal);
 
 	vec3 shading = vec3(0);
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < 1; ++i) {
 		Light l = lights[i];
-		shading += albedo * max(0, dot(-l.dir, n)) * l.color * l.intensity;
-		vec3 h = -normalize(vec3(0, 0, -1) + l.dir);
-		shading += pow(max(0, dot(h, n)), 1.f / roughness) * specular * l.color * l.intensity;
+		vec3 h = normalize(-eye + -l.dir);
+		vec3 diffuse = albedo * lambert(n, -l.dir) * l.color * l.intensity;
+		float spec = phong(n, h, roughness);
+		vec3 phong_shading = spec * specular * l.color * l.intensity;
+		vec3 fres = fresnel(phong_shading, h, -l.dir);
+		vec3 dielectric = diffuse * (vec3(1) - fres) + fres;
+
+		// specular = spec * albedo * l.color * l.intensity;
+		// fres = fresnel(specular, n, l.dir);
+		// vec3 electric = fres; 
+
+		// shading += dielectric * (1.f - metalness) + electric;
+		shading += spec;
 	}
 	outColor = vec4(shading, 1);
 	// outColor = vec4(position, 1);

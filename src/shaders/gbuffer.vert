@@ -12,14 +12,16 @@ layout(location = 2) out vec2 outUVs;
 layout(location = 3) out int drawId;
 
 layout (binding = 0) uniform sampler2D albedoTextures[256];
-layout (binding = 1) uniform UniformBufferObject {
+layout (binding = 1) uniform sampler2D specularTextures[256];
+layout (binding = 2) uniform UniformBufferObject {
 	mat4 model;
 	mat4 view;
 	mat4 proj;
 } ubo;
 
-layout (binding = 2) uniform TextureIndices {
-	int textureIndices[256];
+layout (binding = 3) uniform TextureIndices {
+	ivec4 albedo[64];
+	ivec4 specular[64];
 };
 
 void main()
