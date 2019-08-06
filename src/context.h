@@ -56,9 +56,6 @@ struct Device
 	                       vk::Image                        image,
 	                       std::vector<vk::BufferImageCopy> copyRegions);
 
-	    vk::BufferImageCopy copyImageRegion(uint32_t        width,
-	                                        uint32_t       height,
-	                                        vk::DeviceSize offset);
 	void                setupCommandPool();
 	void createSyncObjects();
 
@@ -94,6 +91,7 @@ struct Device
 
 	uint32_t uboDescriptorCnt{0};
 	uint32_t combinedImageSamplerDescriptorCnt{0};
+	uint32_t descriptorSetCnt{0};
 
 	vk::UniqueDescriptorPool descriptorPool;
 

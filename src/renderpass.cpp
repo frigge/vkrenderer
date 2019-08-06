@@ -4,6 +4,7 @@
 RenderPass::RenderPass(Device *device, std::string name)
 	: device(device), name(name)
 {
+	++device->descriptorSetCnt;
 }
 
 void RenderPass::init(Device &                   device,
@@ -130,10 +131,11 @@ void RenderPass::setDepthAttachment()
 void RenderPass::addUniformBufferBinding(Device &                      device,
                                          const std::vector<BufferRef> &buffers)
 {
-	device.uboDescriptorCnt += buffers.size();
-	uboBindings.push_back(buffers.size());
+	auto ubocnt = buffers.size() / device.swapchain.images.size();
+	device.uboDescriptorCnt += ubocnt;
+	uboBindings.push_back(ubocnt);
 	for (const auto &b : buffers) {
-		bufferInfo.push_back({b.buffer, 0, b.size});
+		uboBuffers.push_back(b);
 	}
 }
 
@@ -196,12 +198,14 @@ void RenderPass::setupDescriptorSets(Device &device)
 
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
+		.setMagFilter(vk::Filter::eLinear)
+		.setMinFilter(vk::Filter::eLinear)
 		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
-		.setAddressModeU(vk::SamplerAddressMode::eClampToEdge)
-		.setAddressModeV(vk::SamplerAddressMode::eClampToEdge)
+		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
 		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
 		.setMaxAnisotropy(1.0f)
-		.setMaxLod(1.0f)
+		.setMaxLod(12.0f)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
 	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
@@ -232,16 +236,22 @@ void RenderPass::setupDescriptorSets(Device &device)
 		}
 	}
 
+	std::vector<vk::DescriptorBufferInfo> bufferInfo(uboBuffers.size());
 	unsigned uboOffset = 0;
 	for (size_t i = 0; i < uboBindings.size(); ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *bufferInfoPtr = &bufferInfo[uboOffset];
+			auto *info = &bufferInfo[uboOffset];
+			for (size_t j = 0; j < uboBindings[i]; ++j) {
+				bufferInfo[uboOffset].setBuffer(uboBuffers[uboOffset].buffer)
+					.setRange(uboBuffers[uboOffset].size);
+				++uboOffset;
+			}
 			descriptorWrites[descriptorWriteOffset++]
-			    .setDstSet(descriptorSets[k])
-			    .setDstBinding(inputImageBindings.size() + i)
-			    .setDescriptorType(vk::DescriptorType::eUniformBuffer)
-			    .setDescriptorCount(uboBindings[i])
-			    .setPBufferInfo(bufferInfoPtr);
+				.setDstSet(descriptorSets[k])
+				.setDstBinding(inputImageBindings.size() + i)
+				.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+				.setDescriptorCount(uboBindings[i])
+				.setPBufferInfo(info);
 		}
 	}
 	device.dev->updateDescriptorSets(

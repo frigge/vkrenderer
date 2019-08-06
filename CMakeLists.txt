@@ -22,6 +22,10 @@ set(files
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   message("Debug Build")
   add_definitions("-O0 -DDEBUG")
+  # add_definitions("-DTRACY_ENABLE")
+	# set(tracy_files
+	# libs/tracy/TracyClient.cpp)
+
 endif()
 
 set(shader_src
@@ -42,7 +46,7 @@ foreach(shader ${shader_src})
   list(APPEND shaders ${shader})
 endforeach(shader)
 
-add_executable(vkrenderer ${files} ${shaders})
+add_executable(vkrenderer ${files} ${tracy_files} ${shaders})
 set_property(TARGET vkrenderer PROPERTY CXX_STANDARD 17)
 
 link_directories(${ASSIMP_LIBRARY_DIRS})
@@ -51,6 +55,8 @@ target_link_libraries(vkrenderer PUBLIC
   ${ASSIMP_LIBRARIES}
   # ${Vulkan_LIBRARY}
   ${Vulkan_LIBRARIES}
+  # pthread
+  # dl
   glfw)
 
 target_include_directories(vkrenderer PUBLIC

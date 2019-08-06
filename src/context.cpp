@@ -292,9 +292,7 @@ void Device::setupDescriptorPool()
 	vk::DescriptorPoolCreateInfo poolInfo;
 	if (!poolSize.empty()) {
 		poolInfo.setPoolSizeCount(poolSize.size()).setPPoolSizes(poolSize.data());
-		poolInfo.setMaxSets(
-		    swapchain.images.size() *
-		    (uboDescriptorCnt + combinedImageSamplerDescriptorCnt));
+		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
 		descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
 	}
 }
@@ -369,19 +367,6 @@ void Device::copyBufferToImage(vk::Buffer                       buffer,
 	                          vk::ImageLayout::eTransferDstOptimal,
 	                          copyRegions.size(),
 	                          copyRegions.data());
-}
-
-vk::BufferImageCopy Device::copyImageRegion(uint32_t        width,
-                                            uint32_t       height,
-                                            vk::DeviceSize offset)
-{
-	vk::BufferImageCopy copyRegion;
-	copyRegion.setBufferOffset(offset)
-	    .setImageExtent({width, height, 1})
-	    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
-	    .setLayerCount(1);
-
-	return copyRegion;
 }
 
 void Device::setupCommandPool()

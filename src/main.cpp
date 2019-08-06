@@ -74,9 +74,6 @@ struct UniformBufferObject
 struct TextureIndices
 {
 	uint32_t albedo[MAX_TEXTURES];
-	uint32_t specular[MAX_TEXTURES];
-	uint32_t roughness[MAX_TEXTURES];
-	uint32_t metalness[MAX_TEXTURES];
 } textureIndices;
 
 struct MouseState {
@@ -318,8 +315,13 @@ void uploadTexture(Renderer &renderer, Texture &tx, Image &img)
 	std::vector<vk::BufferImageCopy> copyRegions;
 	vk::DeviceSize                   offset{0};
 	for (int i = 0; i < tx.levels(); ++i) {
-		copyRegions.push_back(renderer.ctx.copyImageRegion(
-		    tx.width(i), tx.height(i), offset));
+		copyRegions.emplace_back();
+		copyRegions.back()
+		    .setBufferOffset(offset)
+		    .setImageExtent({tx.width(i), tx.height(i), 1})
+		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i)
+		    .setLayerCount(1);
 		offset += tx.size(i);
 	}
 
@@ -336,33 +338,40 @@ void uploadTexture(Renderer &renderer, Texture &tx, Image &img)
 std::vector<Image> imageStore;
 
 vk::ImageView loadTexture(Renderer &          renderer,
-                          const TextureMap &  txnames,
+                          const std::string & filepath,
                           std::vector<Image> &texture_storage)
 {
-	Texture albedotx(txnames.albedo);
-	vk::Format format = (vk::Format)albedotx.format();
+	Texture tx(filepath);
+	vk::Format format = (vk::Format)tx.format();
 
 	texture_storage.emplace_back(
 	    renderer.ctx.allocator,
 	    *renderer.ctx.dev,
-	    albedotx.width(),
-	    albedotx.height(),
-		albedotx.levels(),
+	    tx.width(),
+	    tx.height(),
+		tx.levels(),
 	    format,
 	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
 	    vk::ImageAspectFlagBits::eColor);
 
-	uploadTexture(renderer, albedotx, texture_storage.back());
+	uploadTexture(renderer, tx, texture_storage.back());
 
 	return texture_storage.back().view;
+}
+
+vk::ImageView loadAlbedoTexture(Renderer &          renderer,
+                                const TextureMap &  txnames,
+                                std::vector<Image> &texture_storage)
+{
+	return loadTexture(renderer, txnames.albedo, texture_storage);
 }
 
 void initTextures(Renderer &renderer, geometryloader::Scene &objects)
 {
 	std::vector<InputImage> views;
 	for (const auto &tx : objects.textures) {
-		auto v = loadTexture(renderer, tx, imageStore);
-		views.push_back({"albedo", v});
+		auto albedo = loadAlbedoTexture(renderer, tx, imageStore);
+		views.push_back({"albedo", albedo});
 	}
 	auto lastView = views.back().view;
 
@@ -371,12 +380,8 @@ void initTextures(Renderer &renderer, geometryloader::Scene &objects)
 		views.push_back({"albedo", lastView});
 	}
 
-	for (size_t i = 0; i < MAX_TEXTURES; ++i) {
-		views.push_back({"albedo", lastView});
-	}
-
-	for (size_t i = 0; i < renderer.ctx.swapchain.images.size(); ++i) {
-		auto nviews = views.size();
+	auto nviews = views.size();
+	for (size_t i = 0; i < renderer.ctx.swapchain.images.size() - 1; ++i) {
 		for (size_t j = 0; j < nviews; ++j) views.push_back(views[j]);
 	}
 
@@ -609,7 +614,7 @@ setupGBufferRenderPass(Renderer &  renderer,
 	{
 		auto device = *renderer.ctx.dev;
 		BufferMapper<UniformBufferObject> mapper(device, renderData.txIndicesBuffer);
-		std::memcpy(mapper.data, &textureIndices, sizeof(textureIndices));
+		std::memcpy(mapper.data, &textureIndices, sizeof(TextureIndices));
 	}
 
 	return {gbNormalViews, gbAlbedoViews};

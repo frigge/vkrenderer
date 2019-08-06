@@ -40,14 +40,16 @@ struct TextureCompressed : public Texture
 
 	uint32_t width(int level) const override
 	{
-		return std::max(tx[level].extent().x,
-		           gli::block_extent((gli::format)format).x);
+		return tx[level].extent().x;
+		// return std::max(tx[level].extent().x,
+		//            gli::block_extent((gli::format)format).x);
 	}
 
 	uint32_t height(int level) const override
 	{
-		return std::max(tx[level].extent().y,
-		           gli::block_extent((gli::format)format).y);
+		return tx[level].extent().y;
+		// return std::max(tx[level].extent().y,
+		//            gli::block_extent((gli::format)format).y);
 	}
 };
 

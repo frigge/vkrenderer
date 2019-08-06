@@ -83,9 +83,9 @@ struct RenderPass
 	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
 
 	std::vector<vk::UniqueSampler>        inputSamplers;
-	std::vector<vk::DescriptorBufferInfo> bufferInfo;
 
 	std::vector<InputImage> inputImages;
+	std::vector<BufferRef>  uboBuffers;
 
 	std::string name;
 
