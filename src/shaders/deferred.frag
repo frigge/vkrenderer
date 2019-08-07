@@ -74,18 +74,19 @@ void main()
 		vec3 diffuse = albedo * lambert(n, -l.dir) * l.color * l.intensity;
 		float spec = phong(n, h, roughness);
 		vec3 phong_shading = spec * specular * l.color * l.intensity;
-		vec3 fres = fresnel(phong_shading, h, -l.dir);
+		vec3 fres = fresnel(phong_shading, n, -l.dir);
 		vec3 dielectric = diffuse * (vec3(1) - fres) + fres;
 
-		// specular = spec * albedo * l.color * l.intensity;
-		// fres = fresnel(specular, n, l.dir);
-		// vec3 electric = fres; 
+		phong_shading = spec * albedo * l.color * l.intensity;
+		fres = fresnel(phong_shading, n, -l.dir);
+		vec3 electric = fres; 
 
-		// shading += dielectric * (1.f - metalness) + electric;
-		shading += spec;
+		shading += dielectric * (1.f - metalness) + electric;
 	}
+
+	shading = max(vec3(0.0f), shading - vec3(0.004f));
+	shading = (shading * (6.2f * shading + vec3(0.5f))) /
+	          (shading * (6.2f * shading + vec3(1.7f)) + vec3(0.06f));
+	shading  = pow(shading, vec3(1.f / 2.2));
 	outColor = vec4(shading, 1);
-	// outColor = vec4(position, 1);
-	// outColor = vec4(gbufferuv, 1);
-	// outColor = vec4((normal + 1.f) * 0.5f, 1);
 }

@@ -16,27 +16,6 @@ struct UniformBufferObject
 namespace RenderGraph
 {
 
-struct TextureNode
-{
-};
-
-struct AssetNode
-{
-};
-
-struct RenderPassNode
-{
-};
-
-struct RenderData
-{
-	GPUBuffer<HostVisible>     indirectBuffer;
-	UniformBuffer              txIndicesBuffer;
-	std::vector<UniformBuffer> mvpBuffer;
-	VkMesh                     mesh;
-	VkMesh                     imagePlane;
-};
-
 #define MAX_TEXTURES 256
 struct TextureIndices
 {
@@ -44,15 +23,32 @@ struct TextureIndices
 	uint32_t specular[MAX_TEXTURES];
 };
 
-
-struct Graph
+struct TextureNode
 {
-	Graph(Renderer *renderer, std::string scene);
+	TextureNode(std::string filepath);
 
-	void setupRenderer(std::string scene);
+	Texture  texture;
+	uint32_t image;
+};
+
+struct Graph;
+
+struct AssetNode
+{
+	static AssetNode fromFile(Renderer *renderer, std::string filepath);
+	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
+
+	void initGeometry(Graph *graph);
+	void initTextures(Graph *graph);
+
+	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+
+	vk::ImageView loadTexture(Renderer *          renderer,
+	                          const std::string & filepath,
+	                          std::vector<Image> &texture_storage);
 
 	template<typename T, typename Buffer>
-	void uploadData(std::vector<T> &data, Buffer &buffer)
+	static void uploadData(Renderer *renderer, std::vector<T> &data, Buffer &buffer)
 	{
 		auto device    = *renderer->ctx.dev;
 		auto allocator = renderer->ctx.allocator;
@@ -68,20 +64,51 @@ struct Graph
 		renderer->ctx.copyBuffer(stagingBuffer.buffer, buffer.buffer);
 	}
 
-	void uploadTexture(Texture &tx, Image &img);
+	geometryloader::Scene  objects;
+	std::vector<uint32_t>  textures;
+	VkMesh                 mesh;
+	GPUBuffer<HostVisible> indirectBuffer;
+	std::vector<uint32_t>  material_to_object_mapping;
+	TextureIndices         textureIndices;
+	UniformBuffer          txIndicesBuffer;
+};
 
-	vk::ImageView loadTexture(const std::string & filepath,
-	                          std::vector<Image> &texture_storage);
+struct RenderPassOutput
+{
+	RenderPassOutput(std::string name,
+	                 uint32_t    width,
+	                 uint32_t    height,
+	                 vk::Format  format);
 
-	void initTextures(geometryloader::Scene &objects);
+	std::string name;
+	uint32_t width;
+	uint32_t height;
+	vk::Format format;
+	std::vector<vk::ImageView> views;
+};
 
-	void uploadGeometry(VkMesh &              mesh,
-						geometryloader::Scene objects);
+struct RenderPassNode
+{
+	RenderPassNode(Renderer *renderer, std::string name);
 
-	void initGeometry(std::string scene);
+	void initOutputs();
 
+	std::vector<RenderPassOutput> outputs;
+	std::vector<uint32_t> assets;
+};
+
+struct RenderData
+{
+	std::vector<UniformBuffer> mvpBuffer;
+	VkMesh                     imagePlane;
+};
+
+struct Graph
+{
+	Graph(Renderer *renderer, std::string scene);
+
+	void setupRenderer(std::string scene);
 	void initImagePlane();
-
 	void fillCommandBuffers();
 
 	std::tuple<std::vector<vk::ImageView>,
@@ -96,9 +123,10 @@ struct Graph
 	Renderer * renderer;
 	RenderData renderData;
 
-	std::vector<Image>    imageStore;
-	std::vector<uint32_t> material_to_object_mapping;
+	std::vector<Image> imageStore;
 
-	TextureIndices textureIndices;
+	std::vector<TextureNode>    textureNodes;
+	std::vector<AssetNode>      assetNodes;
+	std::vector<RenderPassNode> renderPassNodes;
 };
 }

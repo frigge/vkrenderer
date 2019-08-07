@@ -2,49 +2,43 @@
 
 using namespace RenderGraph;
 
-Graph::Graph(Renderer *renderer, std::string scene) :
-	renderer(renderer)
+TextureNode::TextureNode(std::string filepath) :
+	texture(filepath)
 {
-	setupRenderer(scene);
 }
 
-void Graph::setupRenderer(std::string scene)
+void AssetNode::uploadGeometry(Renderer *            renderer,
+                               VkMesh &              mesh,
+                               geometryloader::Scene objects)
 {
-	renderer->passes.reserve(2);
-	renderer->passes.emplace_back(&renderer->ctx, "gbuffer");
-	renderer->passes.emplace_back(&renderer->ctx, "output");
+	mesh.posBuffer = VertexBuffer(
+	    renderer->ctx.allocator,
+	    objects.meshData.perVertex.positions.size() * sizeof(glm::vec3));
+	uploadData(renderer, objects.meshData.perVertex.positions, mesh.posBuffer);
 
-	renderer->init();
-	auto w = renderer->ctx.swapchain.width;
-	auto h = renderer->ctx.swapchain.height;
+	mesh.indexBuffer = IndexBuffer(
+	    renderer->ctx.allocator,
+	    objects.meshData.perTriangle.indices.size() * sizeof(uint32_t));
 
-	std::vector<vk::ImageView> swapchainImageViews;
-	for (auto &view : renderer->ctx.swapchain.views) {
-		swapchainImageViews.push_back(*view);
+	uploadData(
+	    renderer, objects.meshData.perTriangle.indices, mesh.indexBuffer);
+
+	if (!objects.meshData.perVertex.normals.empty()) {
+		mesh.normalBuffer = VertexBuffer(
+		    renderer->ctx.allocator,
+		    objects.meshData.perVertex.normals.size() * sizeof(glm::vec3));
+		uploadData(
+		    renderer, objects.meshData.perVertex.normals, mesh.normalBuffer);
 	}
-
-	auto gbufferViews = setupGBufferRenderPass(scene);
-	setupOutputPass(std::get<0>(gbufferViews),
-	                std::get<1>(gbufferViews),
-	                std::get<2>(gbufferViews));
-
-	renderer->ctx.setupDescriptorPool();
-	std::vector<vk::ImageView> gbufferOutputViews;
-
-	auto gbNormalViews   = std::get<0>(gbufferViews);
-	auto gbAlbedoViews   = std::get<1>(gbufferViews);
-	auto gbSpecularViews = std::get<2>(gbufferViews);
-	for (int i = 0; i < gbNormalViews.size(); ++i) {
-		gbufferOutputViews.push_back(gbNormalViews[i]);
-		gbufferOutputViews.push_back(gbAlbedoViews[i]);
-		gbufferOutputViews.push_back(gbSpecularViews[i]);
+	if (!objects.meshData.perVertex.uvs.empty()) {
+		mesh.coordBuffer = VertexBuffer(
+		    renderer->ctx.allocator,
+		    objects.meshData.perVertex.uvs.size() * sizeof(glm::vec2));
+		uploadData(renderer, objects.meshData.perVertex.uvs, mesh.coordBuffer);
 	}
-	renderer->passes[0].init(renderer->ctx, w, h, gbufferOutputViews, true);
-	renderer->passes[1].init(renderer->ctx, w, h, swapchainImageViews, false);
-	fillCommandBuffers();
 }
 
-void Graph::uploadTexture(Texture &tx, Image &img)
+void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 {
 	auto device    = *renderer->ctx.dev;
 	auto allocator = renderer->ctx.allocator;
@@ -85,8 +79,9 @@ void Graph::uploadTexture(Texture &tx, Image &img)
 	    vk::ImageLayout::eShaderReadOnlyOptimal);
 }
 
-vk::ImageView Graph::loadTexture(const std::string & filepath,
-                                 std::vector<Image> &texture_storage)
+vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
+                                     const std::string & filepath,
+                                     std::vector<Image> &texture_storage)
 {
 	Texture    tx(filepath);
 	vk::Format format = (vk::Format)tx.format();
@@ -101,12 +96,12 @@ vk::ImageView Graph::loadTexture(const std::string & filepath,
 	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
 	    vk::ImageAspectFlagBits::eColor);
 
-	uploadTexture(tx, texture_storage.back());
+	uploadTexture(renderer, tx, texture_storage.back());
 
 	return texture_storage.back().view;
 }
 
-void Graph::initTextures(geometryloader::Scene &objects)
+void AssetNode::initTextures(Graph *graph)
 {
 	std::vector<vk::ImageView> albedoViews;
 	std::vector<vk::ImageView> specularViews;
@@ -114,12 +109,12 @@ void Graph::initTextures(geometryloader::Scene &objects)
 	for (const auto &tx : objects.textures) {
 		auto objIdx = material_to_object_mapping[i];
 		if (!tx.albedo.empty()) {
-			auto albedo = loadTexture(tx.albedo, imageStore);
+			auto albedo = loadTexture(graph->renderer, tx.albedo, graph->imageStore);
 			albedoViews.push_back(albedo);
 			textureIndices.albedo[objIdx] = i;
 		}
 		if (!tx.specular.empty()) {
-			auto specular = loadTexture(tx.specular, imageStore);
+			auto specular = loadTexture(graph->renderer, tx.specular, graph->imageStore);
 			specularViews.push_back(specular);
 			textureIndices.specular[objIdx] = i;
 		}
@@ -139,48 +134,36 @@ void Graph::initTextures(geometryloader::Scene &objects)
 		specularViews.push_back(lastSpecularView);
 	}
 
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size() - 1; ++i) {
+	for (size_t i = 0; i < graph->renderer->ctx.swapchain.images.size() - 1; ++i) {
 		for (size_t j = 0; j < MAX_TEXTURES; ++j) {
 			albedoViews.push_back(albedoViews[j]);
 			specularViews.push_back(specularViews[j]);
 		}
 	}
 
-	renderer->passes[0].addTextureBinding(renderer->ctx, albedoViews);
-	renderer->passes[0].addTextureBinding(renderer->ctx, specularViews);
-}
+	graph->renderer->passes[0].addTextureBinding(graph->renderer->ctx, albedoViews);
+	graph->renderer->passes[0].addTextureBinding(graph->renderer->ctx, specularViews);
 
-void Graph::uploadGeometry(VkMesh &              mesh,
-                           geometryloader::Scene objects)
-{
-	mesh.posBuffer = VertexBuffer(
-	    renderer->ctx.allocator,
-	    objects.meshData.perVertex.positions.size() * sizeof(glm::vec3));
-	uploadData(objects.meshData.perVertex.positions, mesh.posBuffer);
+	txIndicesBuffer =
+	    UniformBuffer(graph->renderer->ctx.allocator, sizeof(textureIndices));
 
-	mesh.indexBuffer = IndexBuffer(
-	    renderer->ctx.allocator,
-	    objects.meshData.perTriangle.indices.size() * sizeof(uint32_t));
-
-	uploadData(objects.meshData.perTriangle.indices, mesh.indexBuffer);
-
-	if (!objects.meshData.perVertex.normals.empty()) {
-		mesh.normalBuffer = VertexBuffer(
-		    renderer->ctx.allocator,
-		    objects.meshData.perVertex.normals.size() * sizeof(glm::vec3));
-		uploadData(objects.meshData.perVertex.normals, mesh.normalBuffer);
+	std::vector<BufferRef> txIndicesBufferRefs;
+	for (size_t i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
+		txIndicesBufferRefs.push_back(txIndicesBuffer.buffer);
 	}
-	if (!objects.meshData.perVertex.uvs.empty()) {
-		mesh.coordBuffer = VertexBuffer(
-		    renderer->ctx.allocator,
-		    objects.meshData.perVertex.uvs.size() * sizeof(glm::vec2));
-		uploadData(objects.meshData.perVertex.uvs, mesh.coordBuffer);
+	graph->renderer->passes[0].addUniformBufferBinding(graph->renderer->ctx,
+	                                                   txIndicesBufferRefs);
+
+	{
+		auto device = *graph->renderer->ctx.dev;
+
+		BufferMapper<UniformBufferObject> mapper(device, txIndicesBuffer);
+		std::memcpy(mapper.data, &textureIndices, sizeof(TextureIndices));
 	}
 }
 
-void Graph::initGeometry(std::string scene)
+void AssetNode::initGeometry(Graph *graph)
 {
-	auto objects = geometryloader::load(scene);
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
 
@@ -210,27 +193,89 @@ void Graph::initGeometry(std::string scene)
 
 	size_t indirectBufferSize = objects.meshData.perObject.vertexCnt.size() *
 	                            sizeof(VkDrawIndexedIndirectCommand);
-	renderData.indirectBuffer =
-	    GPUBuffer<HostVisible>(renderer->ctx.allocator,
+	indirectBuffer =
+	    GPUBuffer<HostVisible>(graph->renderer->ctx.allocator,
 	                           indirectBufferSize,
 	                           vk::BufferUsageFlagBits::eIndirectBuffer);
 
 	{
-		auto device = *renderer->ctx.dev;
+		auto device = *graph->renderer->ctx.dev;
 
 		BufferMapper<VkDrawIndexedIndirectCommand> mapper(
-		    device, renderData.indirectBuffer);
+		    device, indirectBuffer);
 		std::memcpy(mapper.data, hostIndirectBuffer.data(), indirectBufferSize);
 	}
+}
 
-	uploadGeometry(renderData.mesh, objects);
-	initTextures(objects);
-	renderer->passes[0].pipeline.addVertexAttribute(
-	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
-	renderer->passes[0].pipeline.addVertexAttribute(
-	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
-	renderer->passes[0].pipeline.addVertexAttribute(sizeof(glm::vec2),
-	                                               vk::Format::eR32G32Sfloat);
+AssetNode AssetNode::fromFile(Renderer *renderer, std::string filepath)
+{
+	AssetNode node;
+	node.objects = geometryloader::load(filepath);
+	uploadGeometry(renderer, node.mesh, node.objects);
+	return node;
+}
+
+RenderPassOutput::RenderPassOutput(std::string name,
+                                   uint32_t    width,
+                                   uint32_t    height,
+                                   vk::Format  format) :
+	name(name),
+    width(width),
+    height(height),
+    format(format)
+{
+}
+
+RenderPassNode::RenderPassNode(Renderer *renderer, std::string name)
+{
+	renderer->passes.emplace_back(&renderer->ctx, name);
+}
+
+void RenderPassNode::initOutputs()
+{
+}
+
+Graph::Graph(Renderer *renderer, std::string scene) :
+	renderer(renderer)
+{
+	assetNodes.push_back(AssetNode::fromFile(renderer, scene));
+
+	renderPassNodes.emplace_back(renderer, "gbuffer");
+	renderPassNodes.emplace_back(renderer, "output");
+
+	setupRenderer(scene);
+}
+
+void Graph::setupRenderer(std::string scene)
+{
+	renderer->init();
+	auto w = renderer->ctx.swapchain.width;
+	auto h = renderer->ctx.swapchain.height;
+
+	std::vector<vk::ImageView> swapchainImageViews;
+	for (auto &view : renderer->ctx.swapchain.views) {
+		swapchainImageViews.push_back(*view);
+	}
+
+	auto gbufferViews = setupGBufferRenderPass(scene);
+	setupOutputPass(std::get<0>(gbufferViews),
+	                std::get<1>(gbufferViews),
+	                std::get<2>(gbufferViews));
+
+	renderer->ctx.setupDescriptorPool();
+	std::vector<vk::ImageView> gbufferOutputViews;
+
+	auto gbNormalViews   = std::get<0>(gbufferViews);
+	auto gbAlbedoViews   = std::get<1>(gbufferViews);
+	auto gbSpecularViews = std::get<2>(gbufferViews);
+	for (int i = 0; i < gbNormalViews.size(); ++i) {
+		gbufferOutputViews.push_back(gbNormalViews[i]);
+		gbufferOutputViews.push_back(gbAlbedoViews[i]);
+		gbufferOutputViews.push_back(gbSpecularViews[i]);
+	}
+	renderer->passes[0].init(renderer->ctx, w, h, gbufferOutputViews, true);
+	renderer->passes[1].init(renderer->ctx, w, h, swapchainImageViews, false);
+	fillCommandBuffers();
 }
 
 void Graph::initImagePlane()
@@ -246,7 +291,7 @@ void Graph::initImagePlane()
 	scene.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
 	scene.meshData.perVertex.uvs       = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
 
-	uploadGeometry(renderData.imagePlane, scene);
+	AssetNode::uploadGeometry(renderer, renderData.imagePlane, scene);
 	renderer->passes[1].pipeline.addVertexAttribute(
 	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
 	renderer->passes[1].pipeline.addVertexAttribute(sizeof(glm::vec2),
@@ -256,16 +301,17 @@ void Graph::initImagePlane()
 void Graph::fillCommandBuffers()
 {
 	renderer->setupCommandBuffers();
+	auto &mesh = assetNodes[0].mesh;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		auto cmd = renderer->beginRecordCommandBuffer(i);
 		renderer->passes[0].beginRenderPass(cmd, i);
 		cmd.bindVertexBuffers(
 		    0,
-		    {renderData.mesh.posBuffer.buffer.buffer,
-		     renderData.mesh.normalBuffer.buffer.buffer,
-		     renderData.mesh.coordBuffer.buffer.buffer},
+		    {mesh.posBuffer.buffer.buffer,
+		     mesh.normalBuffer.buffer.buffer,
+		     mesh.coordBuffer.buffer.buffer},
 		    renderer->passes[0].pipeline.vertexAttributes.offsets);
-		cmd.bindIndexBuffer(renderData.mesh.indexBuffer.buffer.buffer,
+		cmd.bindIndexBuffer(mesh.indexBuffer.buffer.buffer,
 		                    0,
 		                    vk::IndexType::eUint32);
 		cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
@@ -274,9 +320,9 @@ void Graph::fillCommandBuffers()
 		                       renderer->passes[0].descriptorSets[i],
 		                       {});
 
-		cmd.drawIndexedIndirect(renderData.indirectBuffer.buffer.buffer,
+		cmd.drawIndexedIndirect(assetNodes[0].indirectBuffer.buffer.buffer,
 		                        0,
-		                        renderData.indirectBuffer.buffer.size /
+		                        assetNodes[0].indirectBuffer.buffer.size /
 		                            sizeof(VkDrawIndexedIndirectCommand),
 		                        sizeof(VkDrawIndexedIndirectCommand));
 		cmd.endRenderPass();
@@ -308,110 +354,66 @@ std::tuple<std::vector<vk::ImageView>,
            std::vector<vk::ImageView>>
 Graph::setupGBufferRenderPass(std::string scene)
 {
-	std::vector<vk::ImageView> gbNormalViews;
-	std::vector<vk::ImageView> gbAlbedoViews;
-	std::vector<vk::ImageView> gbSpecularViews;
+	auto &node = renderPassNodes[0];
 
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
-	vk::Format posNormalFormat = vk::Format::eR16G16B16A16Sfloat;
-	auto       offset          = imageStore.size();
+	node.outputs.emplace_back("normal", width, height, vk::Format::eR16G16B16A16Sfloat);
+	node.outputs.emplace_back("albedo", width, height, vk::Format::eR8G8B8A8Snorm);
+	node.outputs.emplace_back("specular", width, height, vk::Format::eR8G8B8A8Snorm);
 
+	auto offset = imageStore.size();
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		// normal
-		imageStore.emplace_back(renderer->ctx.allocator,
-		                        *renderer->ctx.dev,
-		                        width,
-		                        height,
-		                        1,
-		                        vk::Format::eR16G16B16A16Sfloat,
-		                        vk::ImageUsageFlagBits::eColorAttachment |
-		                            vk::ImageUsageFlagBits::eSampled,
-		                        vk::ImageAspectFlagBits::eColor);
+		for (size_t j = 0; j < node.outputs.size(); ++j) {
+			imageStore.emplace_back(renderer->ctx.allocator,
+			                        *renderer->ctx.dev,
+			                        node.outputs[j].width,
+			                        node.outputs[j].height,
+			                        1,
+			                        node.outputs[j].format,
+			                        vk::ImageUsageFlagBits::eColorAttachment |
+			                            vk::ImageUsageFlagBits::eSampled,
+			                        vk::ImageAspectFlagBits::eColor);
 
-		renderer->ctx.setColorImageLayoutTransition(
-		    imageStore.back().image,
-		    1,
-		    vk::ImageLayout::eUndefined,
-		    vk::ImageLayout::eShaderReadOnlyOptimal);
+			renderer->ctx.setColorImageLayoutTransition(
+			    imageStore.back().image,
+			    1,
+			    vk::ImageLayout::eUndefined,
+			    vk::ImageLayout::eShaderReadOnlyOptimal);
 
-		gbNormalViews.push_back(imageStore.back().view);
-
-		// albedo
-		imageStore.emplace_back(renderer->ctx.allocator,
-		                        *renderer->ctx.dev,
-		                        width,
-		                        height,
-		                        1,
-		                        vk::Format::eR8G8B8A8Snorm,
-		                        vk::ImageUsageFlagBits::eColorAttachment |
-		                            vk::ImageUsageFlagBits::eSampled,
-		                        vk::ImageAspectFlagBits::eColor);
-
-		renderer->ctx.setColorImageLayoutTransition(
-		    imageStore.back().image,
-		    1,
-		    vk::ImageLayout::eUndefined,
-		    vk::ImageLayout::eShaderReadOnlyOptimal);
-
-		gbAlbedoViews.push_back(imageStore.back().view);
-
-		// specular
-		imageStore.emplace_back(renderer->ctx.allocator,
-		                        *renderer->ctx.dev,
-		                        width,
-		                        height,
-		                        1,
-		                        vk::Format::eR8G8B8A8Snorm,
-		                        vk::ImageUsageFlagBits::eColorAttachment |
-		                            vk::ImageUsageFlagBits::eSampled,
-		                        vk::ImageAspectFlagBits::eColor);
-
-		renderer->ctx.setColorImageLayoutTransition(
-		    imageStore.back().image,
-		    1,
-		    vk::ImageLayout::eUndefined,
-		    vk::ImageLayout::eShaderReadOnlyOptimal);
-
-		gbSpecularViews.push_back(imageStore.back().view);
+			node.outputs[j].views.push_back(imageStore.back().view);
+		}
 	}
 
 	renderer->passes[0].addShader(vk::ShaderStageFlagBits::eVertex,
 	                             "shaders/gbuffer.vert.spv");
 	renderer->passes[0].addShader(vk::ShaderStageFlagBits::eFragment,
 	                             "shaders/gbuffer.frag.spv");
-	initGeometry(scene);
-	renderer->passes[0].addOutput(vk::Format::eR16G16B16A16Sfloat, false);
-	renderer->passes[0].addOutput(vk::Format::eR8G8B8A8Snorm, false);
-	renderer->passes[0].addOutput(vk::Format::eR8G8B8A8Snorm, false);
 
-	renderData.txIndicesBuffer =
-	    UniformBuffer(renderer->ctx.allocator, sizeof(textureIndices));
-
-	// mvp matrices
 	std::vector<BufferRef> mvpBufferRefs;
-	std::vector<BufferRef> txIndicesBufferRefs;
+	// mvp matrices
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		renderData.mvpBuffer.push_back(
 		    UniformBuffer(renderer->ctx.allocator, sizeof(UniformBufferObject)));
 		mvpBufferRefs.push_back(renderData.mvpBuffer.back().buffer);
-		txIndicesBufferRefs.push_back(renderData.txIndicesBuffer.buffer);
 	}
 	renderer->passes[0].addUniformBufferBinding(renderer->ctx, mvpBufferRefs);
 
-	renderer->passes[0].addUniformBufferBinding(renderer->ctx,
-	                                           txIndicesBufferRefs);
+	assetNodes[0].initGeometry(this);
+	assetNodes[0].initTextures(this);
 
-	// albedo
-	{
-		auto                              device = *renderer->ctx.dev;
-		BufferMapper<UniformBufferObject> mapper(device,
-		                                         renderData.txIndicesBuffer);
-		std::memcpy(mapper.data, &textureIndices, sizeof(TextureIndices));
-	}
+	renderer->passes[0].pipeline.addVertexAttribute(
+	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+	renderer->passes[0].pipeline.addVertexAttribute(
+	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+	renderer->passes[0].pipeline.addVertexAttribute(sizeof(glm::vec2),
+	                                               vk::Format::eR32G32Sfloat);
+	renderer->passes[0].addOutput(node.outputs[0].format, false);
+	renderer->passes[0].addOutput(node.outputs[1].format, false);
+	renderer->passes[0].addOutput(node.outputs[2].format, false);
 
-	return {gbNormalViews, gbAlbedoViews, gbSpecularViews};
+	return {node.outputs[0].views, node.outputs[1].views, node.outputs[2].views};
 }
 
 void Graph::setupOutputPass(std::vector<vk::ImageView> gbNormalViews,
