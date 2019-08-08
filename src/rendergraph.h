@@ -6,13 +6,6 @@
 #include "assimploader.h"
 #include "renderer.h"
 
-struct UniformBufferObject
-{
-	glm::mat4 model;
-	glm::mat4 view;
-	glm::mat4 proj;
-};
-
 namespace RenderGraph
 {
 
@@ -106,6 +99,9 @@ struct RenderPassNode
 {
 	RenderPassNode(Renderer *renderer, std::string name);
 
+	void initRenderPass(Renderer *renderer, bool depth);
+	void fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uint32_t i);
+
 	void addOutput(Renderer *  renderer,
 	               std::string name,
 	               uint32_t    width,
@@ -115,6 +111,8 @@ struct RenderPassNode
 
 	void addUniformInput(Graph *graph, uint32_t uboNodeIdx);
 	void addAsset(Graph *graph, uint32_t assetNodeIdx);
+
+	void connectTexture(Renderer *renderer, std::vector<vk::ImageView> views);
 
 	void createOutputTextures(Graph *graph);
 	void setShaderNode(Graph *graph, uint32_t shaderNodeIdx);
@@ -126,26 +124,14 @@ struct RenderPassNode
 	uint32_t                      shaderNode;
 };
 
-struct RenderData
-{
-	VkMesh imagePlane;
-};
-
 struct Graph
 {
-	Graph(Renderer *renderer, std::string scene);
+	Graph(Renderer *renderer);
 
 	void setupRenderer(std::string scene);
 	void fillCommandBuffers();
 
-	void setupGBufferRenderPass(std::string scene, RenderPassNode &node);
-
-	void setupOutputPass(std::vector<vk::ImageView> gbNormalViews,
-	                     std::vector<vk::ImageView> gbAlbedoViews,
-	                     std::vector<vk::ImageView> gbSpecularViews);
-
 	Renderer * renderer;
-	RenderData renderData;
 
 	std::vector<Image> imageStore;
 

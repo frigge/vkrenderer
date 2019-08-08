@@ -201,6 +201,13 @@ void initKeyState()
 	}
 }
 
+struct UniformBufferObject
+{
+	glm::mat4 model;
+	glm::mat4 view;
+	glm::mat4 proj;
+};
+
 void updateUniformBuffers(RenderGraph::Graph &graph, uint32_t idx)
 {
 	const auto &device = graph.renderer->ctx;
@@ -250,6 +257,117 @@ void mainLoop(GLFWwindow *window, RenderGraph::Graph &graph)
 
 }
 
+void setupGBufferRenderPass(RenderGraph::Graph *graph, RenderGraph::RenderPassNode &node)
+{
+	auto width  = graph->renderer->ctx.swapchain.width;
+	auto height = graph->renderer->ctx.swapchain.height;
+
+	node.addOutput(graph->renderer,
+	               "normal",
+	               width,
+	               height,
+	               vk::Format::eR16G16B16A16Sfloat);
+	node.addOutput(
+	    graph->renderer, "albedo", width, height, vk::Format::eR8G8B8A8Snorm);
+	node.addOutput(
+	    graph->renderer, "specular", width, height, vk::Format::eR8G8B8A8Snorm);
+
+	node.createOutputTextures(graph);
+
+	auto shaderNodeIdx = graph->shaderNodes.size();
+	graph->shaderNodes.emplace_back();
+	graph->shaderNodes.back().vertexShader = "shaders/gbuffer.vert.spv";
+	graph->shaderNodes.back().fragmentShader = "shaders/gbuffer.frag.spv";
+	node.setShaderNode(graph, shaderNodeIdx);
+
+	uint32_t uboNodeIdx = 0;
+	node.addUniformInput(graph, uboNodeIdx);
+
+	uint32_t assetNodeIdx = 0;
+	auto &assetNode = graph->assetNodes[assetNodeIdx];
+	assetNode.initGeometry(graph);
+	assetNode.initTextures(graph);
+
+	node.addAsset(graph, assetNodeIdx);
+}
+
+void setupOutputPass(RenderGraph::Graph *graph, RenderGraph::RenderPassNode &node)
+{
+	auto width  = graph->renderer->ctx.swapchain.width;
+	auto height = graph->renderer->ctx.swapchain.height;
+
+	node.addOutput(graph->renderer,
+	               "output",
+	               width,
+	               height,
+	               graph->renderer->ctx.getSwapchainFormat().format,
+	               true);
+
+	for (auto &view : graph->renderer->ctx.swapchain.views) {
+		node.outputs[0].views.push_back(*view);
+	}
+
+	auto shaderNodeIdx = graph->shaderNodes.size();
+	graph->shaderNodes.emplace_back();
+	graph->shaderNodes.back().vertexShader = "shaders/deferred.vert.spv";
+	graph->shaderNodes.back().fragmentShader = "shaders/deferred.frag.spv";
+	node.setShaderNode(graph, shaderNodeIdx);
+
+	uint32_t uboNodeIdx = 0;
+	node.addUniformInput(graph, uboNodeIdx);
+
+	// normal
+	graph->renderer->passes[node.idx].clearSettings.color = glm::vec4(1, 1, 1, 1);
+
+	uint32_t assetNodeIdx = 1;
+	auto &imagePlaneAsset = graph->assetNodes[assetNodeIdx];
+	imagePlaneAsset.objects.meshData.perVertex.positions = {
+	    {-1, 1, 0},
+	    {1, 1, 0},
+	    {1, -1, 0},
+	    {-1, -1, 0},
+	};
+
+	imagePlaneAsset.objects.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
+	imagePlaneAsset.objects.meshData.perVertex.uvs       = {
+        {0, 1}, {1, 1}, {1, 0}, {0, 0}};
+
+	RenderGraph::AssetNode::uploadGeometry(
+	    graph->renderer, imagePlaneAsset.mesh, imagePlaneAsset.objects);
+	node.addAsset(graph, assetNodeIdx);
+}
+
+void setupRenderGraph(RenderGraph::Graph &graph, std::string scene)
+{
+	graph.assetNodes.push_back(RenderGraph::AssetNode::fromFile(graph.renderer, scene));
+	graph.assetNodes.emplace_back();
+
+	auto w = graph.renderer->ctx.swapchain.width;
+	auto h = graph.renderer->ctx.swapchain.height;
+
+	graph.uniformBufferNodes.emplace_back(graph.renderer, sizeof(UniformBufferObject));
+
+	graph.renderPassNodes.emplace_back(graph.renderer, "gbuffer");
+	graph.renderPassNodes.emplace_back(graph.renderer, "output");
+
+	auto &gbufferNode = graph.renderPassNodes[0];
+	auto &outputNode = graph.renderPassNodes[1];
+
+	setupGBufferRenderPass(&graph, gbufferNode);
+	setupOutputPass(&graph, outputNode);
+
+	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[0].views);
+	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[1].views);
+	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[2].views);
+
+	graph.renderer->ctx.setupDescriptorPool();
+
+	gbufferNode.initRenderPass(graph.renderer, true);
+	outputNode.initRenderPass(graph.renderer, false);
+
+	graph.fillCommandBuffers();
+}
+
 int main(int argc, char **argv)
 {
 	if (!glfwInit()) {
@@ -270,8 +388,12 @@ int main(int argc, char **argv)
 	{
 		Renderer renderer;
 		auto *window = createWindow(renderer.ctx);
+		renderer.init();
+
 		{
-			RenderGraph::Graph graph(&renderer, scene);
+
+			RenderGraph::Graph graph(&renderer);
+			setupRenderGraph(graph, scene);
 			glfwSetMouseButtonCallback(window, mousePressCallback);
 			glfwSetKeyCallback(window, keyboardCallback);
 			mainLoop(window, graph);
