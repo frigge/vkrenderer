@@ -75,12 +75,13 @@ struct AssetNode
 
 struct RenderPassOutput
 {
-	RenderPassOutput(Renderer *renderer,
-					 uint32_t idx,
-					 std::string name,
+	RenderPassOutput(Renderer *  renderer,
+	                 uint32_t    idx,
+	                 std::string name,
 	                 uint32_t    width,
 	                 uint32_t    height,
-	                 vk::Format  format);
+	                 vk::Format  format,
+	                 bool        present);
 
 	std::string name;
 	uint32_t width;
@@ -97,9 +98,13 @@ struct ShaderNode
 
 struct UniformBufferNode
 {
-	UniformBufferNode(size_t size);
+	UniformBufferNode(Renderer *renderer, size_t size);
+
+	void createBuffer(Renderer *renderer);
+
 	size_t                     byteSize;
 	std::vector<UniformBuffer> buffers;
+	std::vector<BufferRef>     bufferRefs;
 };
 
 struct RenderPassNode
@@ -110,9 +115,10 @@ struct RenderPassNode
 	               std::string name,
 	               uint32_t    width,
 	               uint32_t    height,
-	               vk::Format  format);
+	               vk::Format  format,
+	               bool        present = false);
 
-	void addUniformInput(Graph *graph, size_t size);
+	void addUniformInput(Graph *graph, uint32_t uboNodeIdx);
 
 	void createOutputTextures(Graph *graph);
 	void setShaderNode(Graph *graph, uint32_t shaderNodeIdx);
@@ -126,8 +132,7 @@ struct RenderPassNode
 
 struct RenderData
 {
-	std::vector<UniformBuffer> mvpBuffer;
-	VkMesh                     imagePlane;
+	VkMesh imagePlane;
 };
 
 struct Graph

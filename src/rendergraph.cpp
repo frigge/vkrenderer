@@ -215,9 +215,18 @@ AssetNode AssetNode::fromFile(Renderer *renderer, std::string filepath)
 	return node;
 }
 
-UniformBufferNode::UniformBufferNode(size_t size) :
+UniformBufferNode::UniformBufferNode(Renderer *renderer, size_t size) :
 	byteSize(size)
 {
+	createBuffer(renderer);
+}
+
+void UniformBufferNode::createBuffer(Renderer *renderer)
+{
+	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		buffers.push_back(UniformBuffer(renderer->ctx.allocator, byteSize));
+		bufferRefs.push_back(buffers.back().buffer);
+	}
 }
 
 RenderPassOutput::RenderPassOutput(Renderer *  renderer,
@@ -225,13 +234,14 @@ RenderPassOutput::RenderPassOutput(Renderer *  renderer,
                                    std::string name,
                                    uint32_t    width,
                                    uint32_t    height,
-                                   vk::Format  format) :
+                                   vk::Format  format,
+                                   bool        present) :
     name(name),
     width(width),
     height(height),
     format(format)
 {
-	renderer->passes[idx].addOutput(format, false);
+	renderer->passes[idx].addOutput(format, present);
 }
 
 RenderPassNode::RenderPassNode(Renderer *renderer, std::string name) :
@@ -244,31 +254,28 @@ void RenderPassNode::addOutput(Renderer *  renderer,
                                std::string name,
                                uint32_t    width,
                                uint32_t    height,
-                               vk::Format  format)
+                               vk::Format  format,
+                               bool        present)
 {
-	outputs.emplace_back(renderer, idx, name, width, height, format);
+	outputs.emplace_back(renderer, idx, name, width, height, format, present);
 }
 
-void RenderPassNode::addUniformInput(Graph *graph, size_t size)
+void RenderPassNode::addUniformInput(Graph *graph, uint32_t uboNodeIdx)
 {
-	graph->uniformBufferNodes.emplace_back(size);
-	auto &ubo = graph->uniformBufferNodes.back();
-	std::vector<BufferRef> bufferRefs;
-	for (size_t i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
-		ubo.buffers.push_back(UniformBuffer(graph->renderer->ctx.allocator, size));
-		bufferRefs.push_back(ubo.buffers.back().buffer);
-	}
+	auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
 	graph->renderer->passes[idx].addUniformBufferBinding(graph->renderer->ctx,
-	                                                     bufferRefs);
+	                                                     ubo.bufferRefs);
 }
 
 void RenderPassNode::setShaderNode(Graph *graph, uint32_t shaderNodeIdx)
 {
 	shaderNode = shaderNodeIdx;
-	graph->renderer->passes[idx].addShader(vk::ShaderStageFlagBits::eVertex,
-	                              graph->shaderNodes[shaderNodeIdx].vertexShader);
-	graph->renderer->passes[idx].addShader(vk::ShaderStageFlagBits::eFragment,
-	                              graph->shaderNodes[shaderNodeIdx].fragmentShader);
+	graph->renderer->passes[idx].addShader(
+	    vk::ShaderStageFlagBits::eVertex,
+	    graph->shaderNodes[shaderNodeIdx].vertexShader);
+	graph->renderer->passes[idx].addShader(
+	    vk::ShaderStageFlagBits::eFragment,
+	    graph->shaderNodes[shaderNodeIdx].fragmentShader);
 }
 
 void RenderPassNode::createOutputTextures(Graph *graph)
@@ -317,9 +324,9 @@ void Graph::setupRenderer(std::string scene)
 		swapchainImageViews.push_back(*view);
 	}
 
+	uniformBufferNodes.emplace_back(renderer, sizeof(UniformBufferObject));
 	auto gbufferViews = setupGBufferRenderPass(scene);
 
-	renderPassNodes.emplace_back(renderer, "output");
 	setupOutputPass(std::get<0>(gbufferViews),
 	                std::get<1>(gbufferViews),
 	                std::get<2>(gbufferViews));
@@ -417,7 +424,8 @@ Graph::setupGBufferRenderPass(std::string scene)
 	shaderNodes.back().fragmentShader = "shaders/gbuffer.frag.spv";
 	node.setShaderNode(this, shaderNodeIdx);
 
-	node.addUniformInput(this, sizeof(UniformBufferObject));
+	uint32_t uboNodeIdx = 0;
+	node.addUniformInput(this, uboNodeIdx);
 
 	assetNodes[0].initGeometry(this);
 	assetNodes[0].initTextures(this);
@@ -435,23 +443,28 @@ void Graph::setupOutputPass(std::vector<vk::ImageView> gbNormalViews,
                             std::vector<vk::ImageView> gbAlbedoViews,
                             std::vector<vk::ImageView> gbSpecularViews)
 {
-	renderer->passes[1].addOutput(renderer->ctx.getSwapchainFormat().format,
-	                             true);
+	renderPassNodes.emplace_back(renderer, "output");
+	auto &node = renderPassNodes.back();
 
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
-	renderer->passes[1].addShader(vk::ShaderStageFlagBits::eVertex,
-	                             "shaders/deferred.vert.spv");
-	renderer->passes[1].addShader(vk::ShaderStageFlagBits::eFragment,
-	                             "shaders/deferred.frag.spv");
+	node.addOutput(renderer,
+	               "output",
+	               width,
+	               height,
+	               renderer->ctx.getSwapchainFormat().format,
+	               true);
 
-	// mvp matrices
-	std::vector<BufferRef> mvpBufferRefs;
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		mvpBufferRefs.push_back(renderData.mvpBuffer[i].buffer);
-	}
-	renderer->passes[1].addUniformBufferBinding(renderer->ctx, mvpBufferRefs);
+	auto shaderNodeIdx = shaderNodes.size();
+	shaderNodes.emplace_back();
+	shaderNodes.back().vertexShader = "shaders/deferred.vert.spv";
+	shaderNodes.back().fragmentShader = "shaders/deferred.frag.spv";
+	node.setShaderNode(this, shaderNodeIdx);
+
+	uint32_t uboNodeIdx = 0;
+	node.addUniformInput(this, uboNodeIdx);
+
 	// normal
 	renderer->passes[1].addTextureBinding(renderer->ctx, gbNormalViews);
 	// albedo

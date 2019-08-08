@@ -221,7 +221,8 @@ void updateUniformBuffers(RenderGraph::Graph &graph, uint32_t idx)
 	{
 		auto device = *graph.renderer->ctx.dev;
 
-		BufferMapper<UniformBufferObject> mapper(device, graph.renderData.mvpBuffer[idx]);
+		BufferMapper<UniformBufferObject> mapper(
+		    device, graph.uniformBufferNodes[0].buffers[idx]);
 		std::memcpy(mapper.data, &ubo, sizeof(ubo));
 	}
 }
