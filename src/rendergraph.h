@@ -23,14 +23,6 @@ struct TextureIndices
 	uint32_t specular[MAX_TEXTURES];
 };
 
-struct TextureNode
-{
-	TextureNode(std::string filepath);
-
-	Texture  texture;
-	uint32_t image;
-};
-
 struct Graph;
 
 struct AssetNode
@@ -64,13 +56,16 @@ struct AssetNode
 		renderer->ctx.copyBuffer(stagingBuffer.buffer, buffer.buffer);
 	}
 
-	geometryloader::Scene  objects;
-	std::vector<uint32_t>  textures;
-	VkMesh                 mesh;
-	GPUBuffer<HostVisible> indirectBuffer;
-	std::vector<uint32_t>  material_to_object_mapping;
-	TextureIndices         textureIndices;
-	UniformBuffer          txIndicesBuffer;
+	std::vector<vk::ImageView> albedoViews;
+	std::vector<vk::ImageView> specularViews;
+
+	geometryloader::Scene      objects;
+	VkMesh                     mesh;
+	GPUBuffer<HostVisible>     indirectBuffer;
+	std::vector<uint32_t>      material_to_object_mapping;
+	TextureIndices             textureIndices;
+	UniformBuffer              txIndicesBuffer;
+	std::vector<BufferRef>     txIndicesBufferRefs;
 };
 
 struct RenderPassOutput
@@ -119,6 +114,7 @@ struct RenderPassNode
 	               bool        present = false);
 
 	void addUniformInput(Graph *graph, uint32_t uboNodeIdx);
+	void addAsset(Graph *graph, uint32_t assetNodeIdx);
 
 	void createOutputTextures(Graph *graph);
 	void setShaderNode(Graph *graph, uint32_t shaderNodeIdx);
@@ -142,10 +138,7 @@ struct Graph
 	void setupRenderer(std::string scene);
 	void fillCommandBuffers();
 
-	std::tuple<std::vector<vk::ImageView>,
-	           std::vector<vk::ImageView>,
-	           std::vector<vk::ImageView>>
-	setupGBufferRenderPass(std::string scene);
+	void setupGBufferRenderPass(std::string scene, RenderPassNode &node);
 
 	void setupOutputPass(std::vector<vk::ImageView> gbNormalViews,
 	                     std::vector<vk::ImageView> gbAlbedoViews,
@@ -156,7 +149,6 @@ struct Graph
 
 	std::vector<Image> imageStore;
 
-	std::vector<TextureNode>       textureNodes;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
 	std::vector<ShaderNode>        shaderNodes;

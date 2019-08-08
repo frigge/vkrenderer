@@ -46,16 +46,16 @@ void main()
 	lights[0].color = vec3(1, 0.8, 0.5);
 	lights[0].dir = (trans * vec4(normalize(vec3(-0.1, -1, 0)), 0)).xyz;
 
-	lights[1].intensity = 0.3f;
+	lights[1].intensity = 0.6f;
 	lights[1].color = vec3(0.5, 0.8, 1.0);
 	lights[1].dir = (trans * vec4(normalize(vec3(0.5, -1, 0)), 0)).xyz;
 
 	// vec3 eye = -ubo.view[2].xyz;
 	vec3 eye = vec3(0, 0, -1);
 
-	lights[2].intensity = 0.2f;
+	lights[2].intensity = 0.1f;
 	lights[2].color = vec3(1);
-	lights[2].dir = vec3(0, 0, -1);
+	lights[2].dir = eye;
 
 	vec3 normal = texture(normalTx, uv).xyz;
 	vec3 albedo = texture(albedoTx, uv).xyz;
@@ -68,21 +68,24 @@ void main()
 	vec3 n = normalize(normal);
 
 	vec3 shading = vec3(0);
-	for (int i = 0; i < 1; ++i) {
+	for (int i = 0; i < 3; ++i) {
 		Light l = lights[i];
 		vec3 h = normalize(-eye + -l.dir);
-		vec3 diffuse = albedo * lambert(n, -l.dir) * l.color * l.intensity;
+		vec3 diffuse = albedo * lambert(n, -l.dir);
 		float spec = phong(n, h, roughness);
-		vec3 phong_shading = spec * specular * l.color * l.intensity;
-		vec3 fres = fresnel(phong_shading, n, -l.dir);
+		vec3 phong_shading = vec3(spec * specular);
+		vec3 fres = fresnel(phong_shading, n, -l.dir) * 0.01;
 		vec3 dielectric = diffuse * (vec3(1) - fres) + fres;
 
-		phong_shading = spec * albedo * l.color * l.intensity;
+		phong_shading = spec * albedo;
 		fres = fresnel(phong_shading, n, -l.dir);
 		vec3 electric = fres; 
 
-		shading += dielectric * (1.f - metalness) + electric;
+		vec3 pbrshading = dielectric * (1.f - metalness) + electric * metalness;
+		shading += pbrshading * l.color * l.intensity;
 	}
+	vec3 ambient = vec3(.1);
+	shading += ambient * albedo;
 
 	shading = max(vec3(0.0f), shading - vec3(0.004f));
 	shading = (shading * (6.2f * shading + vec3(0.5f))) /
