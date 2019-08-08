@@ -75,7 +75,9 @@ struct AssetNode
 
 struct RenderPassOutput
 {
-	RenderPassOutput(std::string name,
+	RenderPassOutput(Renderer *renderer,
+					 uint32_t idx,
+					 std::string name,
 	                 uint32_t    width,
 	                 uint32_t    height,
 	                 vk::Format  format);
@@ -87,14 +89,39 @@ struct RenderPassOutput
 	std::vector<vk::ImageView> views;
 };
 
+struct ShaderNode
+{
+	std::string vertexShader;
+	std::string fragmentShader;
+};
+
+struct UniformBufferNode
+{
+	UniformBufferNode(size_t size);
+	size_t                     byteSize;
+	std::vector<UniformBuffer> buffers;
+};
+
 struct RenderPassNode
 {
 	RenderPassNode(Renderer *renderer, std::string name);
 
-	void initOutputs();
+	void addOutput(Renderer *  renderer,
+	               std::string name,
+	               uint32_t    width,
+	               uint32_t    height,
+	               vk::Format  format);
 
+	void addUniformInput(Graph *graph, size_t size);
+
+	void createOutputTextures(Graph *graph);
+	void setShaderNode(Graph *graph, uint32_t shaderNodeIdx);
+
+	uint32_t                      idx;
 	std::vector<RenderPassOutput> outputs;
-	std::vector<uint32_t> assets;
+	std::vector<uint32_t>         assets;
+	std::vector<uint32_t>         uniformBuffers;
+	uint32_t                      shaderNode;
 };
 
 struct RenderData
@@ -108,7 +135,6 @@ struct Graph
 	Graph(Renderer *renderer, std::string scene);
 
 	void setupRenderer(std::string scene);
-	void initImagePlane();
 	void fillCommandBuffers();
 
 	std::tuple<std::vector<vk::ImageView>,
@@ -125,8 +151,10 @@ struct Graph
 
 	std::vector<Image> imageStore;
 
-	std::vector<TextureNode>    textureNodes;
-	std::vector<AssetNode>      assetNodes;
-	std::vector<RenderPassNode> renderPassNodes;
+	std::vector<TextureNode>       textureNodes;
+	std::vector<AssetNode>         assetNodes;
+	std::vector<RenderPassNode>    renderPassNodes;
+	std::vector<ShaderNode>        shaderNodes;
+	std::vector<UniformBufferNode> uniformBufferNodes;
 };
 }

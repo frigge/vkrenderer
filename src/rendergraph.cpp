@@ -215,33 +215,93 @@ AssetNode AssetNode::fromFile(Renderer *renderer, std::string filepath)
 	return node;
 }
 
-RenderPassOutput::RenderPassOutput(std::string name,
+UniformBufferNode::UniformBufferNode(size_t size) :
+	byteSize(size)
+{
+}
+
+RenderPassOutput::RenderPassOutput(Renderer *  renderer,
+                                   uint32_t    idx,
+                                   std::string name,
                                    uint32_t    width,
                                    uint32_t    height,
                                    vk::Format  format) :
-	name(name),
+    name(name),
     width(width),
     height(height),
     format(format)
 {
+	renderer->passes[idx].addOutput(format, false);
 }
 
-RenderPassNode::RenderPassNode(Renderer *renderer, std::string name)
+RenderPassNode::RenderPassNode(Renderer *renderer, std::string name) :
+	idx(renderer->passes.size())
 {
 	renderer->passes.emplace_back(&renderer->ctx, name);
 }
 
-void RenderPassNode::initOutputs()
+void RenderPassNode::addOutput(Renderer *  renderer,
+                               std::string name,
+                               uint32_t    width,
+                               uint32_t    height,
+                               vk::Format  format)
 {
+	outputs.emplace_back(renderer, idx, name, width, height, format);
+}
+
+void RenderPassNode::addUniformInput(Graph *graph, size_t size)
+{
+	graph->uniformBufferNodes.emplace_back(size);
+	auto &ubo = graph->uniformBufferNodes.back();
+	std::vector<BufferRef> bufferRefs;
+	for (size_t i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
+		ubo.buffers.push_back(UniformBuffer(graph->renderer->ctx.allocator, size));
+		bufferRefs.push_back(ubo.buffers.back().buffer);
+	}
+	graph->renderer->passes[idx].addUniformBufferBinding(graph->renderer->ctx,
+	                                                     bufferRefs);
+}
+
+void RenderPassNode::setShaderNode(Graph *graph, uint32_t shaderNodeIdx)
+{
+	shaderNode = shaderNodeIdx;
+	graph->renderer->passes[idx].addShader(vk::ShaderStageFlagBits::eVertex,
+	                              graph->shaderNodes[shaderNodeIdx].vertexShader);
+	graph->renderer->passes[idx].addShader(vk::ShaderStageFlagBits::eFragment,
+	                              graph->shaderNodes[shaderNodeIdx].fragmentShader);
+}
+
+void RenderPassNode::createOutputTextures(Graph *graph)
+{
+	auto offset = graph->imageStore.size();
+	for (int i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
+		for (size_t j = 0; j < outputs.size(); ++j) {
+			graph->imageStore.emplace_back(
+			    graph->renderer->ctx.allocator,
+			    *graph->renderer->ctx.dev,
+			    outputs[j].width,
+			    outputs[j].height,
+			    1,
+			    outputs[j].format,
+			    vk::ImageUsageFlagBits::eColorAttachment |
+			        vk::ImageUsageFlagBits::eSampled,
+			    vk::ImageAspectFlagBits::eColor);
+
+			graph->renderer->ctx.setColorImageLayoutTransition(
+			    graph->imageStore.back().image,
+			    1,
+			    vk::ImageLayout::eUndefined,
+			    vk::ImageLayout::eShaderReadOnlyOptimal);
+
+			outputs[j].views.push_back(graph->imageStore.back().view);
+		}
+	}
 }
 
 Graph::Graph(Renderer *renderer, std::string scene) :
 	renderer(renderer)
 {
 	assetNodes.push_back(AssetNode::fromFile(renderer, scene));
-
-	renderPassNodes.emplace_back(renderer, "gbuffer");
-	renderPassNodes.emplace_back(renderer, "output");
 
 	setupRenderer(scene);
 }
@@ -258,6 +318,8 @@ void Graph::setupRenderer(std::string scene)
 	}
 
 	auto gbufferViews = setupGBufferRenderPass(scene);
+
+	renderPassNodes.emplace_back(renderer, "output");
 	setupOutputPass(std::get<0>(gbufferViews),
 	                std::get<1>(gbufferViews),
 	                std::get<2>(gbufferViews));
@@ -276,26 +338,6 @@ void Graph::setupRenderer(std::string scene)
 	renderer->passes[0].init(renderer->ctx, w, h, gbufferOutputViews, true);
 	renderer->passes[1].init(renderer->ctx, w, h, swapchainImageViews, false);
 	fillCommandBuffers();
-}
-
-void Graph::initImagePlane()
-{
-	geometryloader::Scene scene;
-	scene.meshData.perVertex.positions = {
-	    {-1, 1, 0},
-	    {1, 1, 0},
-	    {1, -1, 0},
-	    {-1, -1, 0},
-	};
-
-	scene.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
-	scene.meshData.perVertex.uvs       = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-
-	AssetNode::uploadGeometry(renderer, renderData.imagePlane, scene);
-	renderer->passes[1].pipeline.addVertexAttribute(
-	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
-	renderer->passes[1].pipeline.addVertexAttribute(sizeof(glm::vec2),
-	                                               vk::Format::eR32G32Sfloat);
 }
 
 void Graph::fillCommandBuffers()
@@ -354,51 +396,28 @@ std::tuple<std::vector<vk::ImageView>,
            std::vector<vk::ImageView>>
 Graph::setupGBufferRenderPass(std::string scene)
 {
-	auto &node = renderPassNodes[0];
+	renderPassNodes.emplace_back(renderer, "gbuffer");
+	auto &node = renderPassNodes.back();
 
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
-	node.outputs.emplace_back("normal", width, height, vk::Format::eR16G16B16A16Sfloat);
-	node.outputs.emplace_back("albedo", width, height, vk::Format::eR8G8B8A8Snorm);
-	node.outputs.emplace_back("specular", width, height, vk::Format::eR8G8B8A8Snorm);
+	node.addOutput(
+	    renderer, "normal", width, height, vk::Format::eR16G16B16A16Sfloat);
+	node.addOutput(
+	    renderer, "albedo", width, height, vk::Format::eR8G8B8A8Snorm);
+	node.addOutput(
+	    renderer, "specular", width, height, vk::Format::eR8G8B8A8Snorm);
 
-	auto offset = imageStore.size();
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		for (size_t j = 0; j < node.outputs.size(); ++j) {
-			imageStore.emplace_back(renderer->ctx.allocator,
-			                        *renderer->ctx.dev,
-			                        node.outputs[j].width,
-			                        node.outputs[j].height,
-			                        1,
-			                        node.outputs[j].format,
-			                        vk::ImageUsageFlagBits::eColorAttachment |
-			                            vk::ImageUsageFlagBits::eSampled,
-			                        vk::ImageAspectFlagBits::eColor);
+	node.createOutputTextures(this);
 
-			renderer->ctx.setColorImageLayoutTransition(
-			    imageStore.back().image,
-			    1,
-			    vk::ImageLayout::eUndefined,
-			    vk::ImageLayout::eShaderReadOnlyOptimal);
+	auto shaderNodeIdx = shaderNodes.size();
+	shaderNodes.emplace_back();
+	shaderNodes.back().vertexShader = "shaders/gbuffer.vert.spv";
+	shaderNodes.back().fragmentShader = "shaders/gbuffer.frag.spv";
+	node.setShaderNode(this, shaderNodeIdx);
 
-			node.outputs[j].views.push_back(imageStore.back().view);
-		}
-	}
-
-	renderer->passes[0].addShader(vk::ShaderStageFlagBits::eVertex,
-	                             "shaders/gbuffer.vert.spv");
-	renderer->passes[0].addShader(vk::ShaderStageFlagBits::eFragment,
-	                             "shaders/gbuffer.frag.spv");
-
-	std::vector<BufferRef> mvpBufferRefs;
-	// mvp matrices
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		renderData.mvpBuffer.push_back(
-		    UniformBuffer(renderer->ctx.allocator, sizeof(UniformBufferObject)));
-		mvpBufferRefs.push_back(renderData.mvpBuffer.back().buffer);
-	}
-	renderer->passes[0].addUniformBufferBinding(renderer->ctx, mvpBufferRefs);
+	node.addUniformInput(this, sizeof(UniformBufferObject));
 
 	assetNodes[0].initGeometry(this);
 	assetNodes[0].initTextures(this);
@@ -409,10 +428,6 @@ Graph::setupGBufferRenderPass(std::string scene)
 	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
 	renderer->passes[0].pipeline.addVertexAttribute(sizeof(glm::vec2),
 	                                               vk::Format::eR32G32Sfloat);
-	renderer->passes[0].addOutput(node.outputs[0].format, false);
-	renderer->passes[0].addOutput(node.outputs[1].format, false);
-	renderer->passes[0].addOutput(node.outputs[2].format, false);
-
 	return {node.outputs[0].views, node.outputs[1].views, node.outputs[2].views};
 }
 
@@ -445,5 +460,22 @@ void Graph::setupOutputPass(std::vector<vk::ImageView> gbNormalViews,
 	renderer->passes[1].addTextureBinding(renderer->ctx, gbSpecularViews);
 
 	renderer->passes[1].clearSettings.color = glm::vec4(1, 1, 1, 1);
-	initImagePlane();
+
+	geometryloader::Scene scene;
+	scene.meshData.perVertex.positions = {
+	    {-1, 1, 0},
+	    {1, 1, 0},
+	    {1, -1, 0},
+	    {-1, -1, 0},
+	};
+
+	scene.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
+	scene.meshData.perVertex.uvs       = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+
+	AssetNode::uploadGeometry(renderer, renderData.imagePlane, scene);
+
+	renderer->passes[1].pipeline.addVertexAttribute(
+	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+	renderer->passes[1].pipeline.addVertexAttribute(sizeof(glm::vec2),
+	                                                vk::Format::eR32G32Sfloat);
 }
