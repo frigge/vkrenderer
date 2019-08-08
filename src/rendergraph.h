@@ -20,11 +20,11 @@ struct Graph;
 
 struct AssetNode
 {
-	static AssetNode fromFile(Renderer *renderer, std::string filepath);
 	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
 
 	void initGeometry(Graph *graph);
-	void initTextures(Graph *graph);
+	void loadTextures(Graph *graph);
+	void init(Graph *graph);
 
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -52,6 +52,7 @@ struct AssetNode
 	std::vector<vk::ImageView> albedoViews;
 	std::vector<vk::ImageView> specularViews;
 
+	std::string                filepath;
 	geometryloader::Scene      objects;
 	VkMesh                     mesh;
 	GPUBuffer<HostVisible>     indirectBuffer;

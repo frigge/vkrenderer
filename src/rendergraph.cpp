@@ -96,8 +96,11 @@ vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
 	return texture_storage.back().view;
 }
 
-void AssetNode::initTextures(Graph *graph)
+void AssetNode::loadTextures(Graph *graph)
 {
+	if (objects.textures.empty())
+		return;
+
 	uint32_t i = 0;
 	for (const auto &tx : objects.textures) {
 		auto objIdx = material_to_object_mapping[i];
@@ -154,6 +157,14 @@ void AssetNode::initTextures(Graph *graph)
 
 void AssetNode::initGeometry(Graph *graph)
 {
+	if (!filepath.empty())
+		objects = geometryloader::load(filepath);
+
+	uploadGeometry(graph->renderer, mesh, objects);
+
+	if (objects.object_names.empty())
+		return;
+
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
 
@@ -197,12 +208,10 @@ void AssetNode::initGeometry(Graph *graph)
 	}
 }
 
-AssetNode AssetNode::fromFile(Renderer *renderer, std::string filepath)
+void AssetNode::init(Graph *graph)
 {
-	AssetNode node;
-	node.objects = geometryloader::load(filepath);
-	uploadGeometry(renderer, node.mesh, node.objects);
-	return node;
+	initGeometry(graph);
+	loadTextures(graph);
 }
 
 UniformBufferNode::UniformBufferNode(Renderer *renderer, size_t size) :
@@ -310,6 +319,7 @@ void RenderPassNode::addAsset(Graph *graph, uint32_t assetNodeIdx)
 {
 	assets.push_back(assetNodeIdx);
 	auto &asset = graph->assetNodes[assetNodeIdx];
+	asset.init(graph);
 
 	if (!asset.albedoViews.empty())
 		graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,

@@ -284,10 +284,6 @@ void setupGBufferRenderPass(RenderGraph::Graph *graph, RenderGraph::RenderPassNo
 	node.addUniformInput(graph, uboNodeIdx);
 
 	uint32_t assetNodeIdx = 0;
-	auto &assetNode = graph->assetNodes[assetNodeIdx];
-	assetNode.initGeometry(graph);
-	assetNode.initTextures(graph);
-
 	node.addAsset(graph, assetNodeIdx);
 }
 
@@ -320,7 +316,18 @@ void setupOutputPass(RenderGraph::Graph *graph, RenderGraph::RenderPassNode &nod
 	graph->renderer->passes[node.idx].clearSettings.color = glm::vec4(1, 1, 1, 1);
 
 	uint32_t assetNodeIdx = 1;
-	auto &imagePlaneAsset = graph->assetNodes[assetNodeIdx];
+
+	node.addAsset(graph, assetNodeIdx);
+}
+
+void setupRenderGraph(RenderGraph::Graph &graph, std::string scene)
+{
+	graph.assetNodes.emplace_back();
+	graph.assetNodes.emplace_back();
+
+	graph.assetNodes[0].filepath = scene;
+
+	auto &imagePlaneAsset = graph.assetNodes[1];
 	imagePlaneAsset.objects.meshData.perVertex.positions = {
 	    {-1, 1, 0},
 	    {1, 1, 0},
@@ -331,19 +338,6 @@ void setupOutputPass(RenderGraph::Graph *graph, RenderGraph::RenderPassNode &nod
 	imagePlaneAsset.objects.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
 	imagePlaneAsset.objects.meshData.perVertex.uvs       = {
         {0, 1}, {1, 1}, {1, 0}, {0, 0}};
-
-	RenderGraph::AssetNode::uploadGeometry(
-	    graph->renderer, imagePlaneAsset.mesh, imagePlaneAsset.objects);
-	node.addAsset(graph, assetNodeIdx);
-}
-
-void setupRenderGraph(RenderGraph::Graph &graph, std::string scene)
-{
-	graph.assetNodes.push_back(RenderGraph::AssetNode::fromFile(graph.renderer, scene));
-	graph.assetNodes.emplace_back();
-
-	auto w = graph.renderer->ctx.swapchain.width;
-	auto h = graph.renderer->ctx.swapchain.height;
 
 	graph.uniformBufferNodes.emplace_back(graph.renderer, sizeof(UniformBufferObject));
 
@@ -391,7 +385,6 @@ int main(int argc, char **argv)
 		renderer.init();
 
 		{
-
 			RenderGraph::Graph graph(&renderer);
 			setupRenderGraph(graph, scene);
 			glfwSetMouseButtonCallback(window, mousePressCallback);
