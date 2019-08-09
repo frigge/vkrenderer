@@ -9,7 +9,7 @@
 namespace RenderGraph
 {
 
-#define MAX_TEXTURES 256
+#define MAX_TEXTURES 1024
 struct TextureIndices
 {
 	uint32_t albedo[MAX_TEXTURES];
@@ -100,7 +100,7 @@ struct RenderPassNode
 {
 	RenderPassNode(Renderer *renderer, std::string name);
 
-	void initRenderPass(Renderer *renderer, bool depth);
+	void initRenderPass(Graph *graph);
 	void fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uint32_t i);
 
 	void addOutput(Renderer *  renderer,
@@ -123,14 +123,15 @@ struct RenderPassNode
 	std::vector<uint32_t>         assets;
 	std::vector<uint32_t>         uniformBuffers;
 	uint32_t                      shaderNode;
+	bool                          depth{true};
 };
 
 struct Graph
 {
 	Graph(Renderer *renderer);
 
-	void setupRenderer(std::string scene);
 	void fillCommandBuffers();
+	void configureRenderer();
 
 	Renderer * renderer;
 

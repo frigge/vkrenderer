@@ -249,10 +249,12 @@ RenderPassNode::RenderPassNode(Renderer *renderer, std::string name) :
 	renderer->passes.emplace_back(&renderer->ctx, name);
 }
 
-void RenderPassNode::initRenderPass(Renderer *renderer, bool depth)
+void RenderPassNode::initRenderPass(Graph *graph)
 {
 	uint32_t width  = 0;
 	uint32_t height = 0;
+
+	auto *renderer = graph->renderer;
 
 	std::vector<vk::ImageView> views;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -416,4 +418,12 @@ void Graph::fillCommandBuffers()
 
 		renderer->endRecordCommandBuffer(cmd);
 	}
+}
+
+void Graph::configureRenderer()
+{
+	renderer->ctx.setupDescriptorPool();
+
+	for (auto &pass : renderPassNodes) { pass.initRenderPass(this); }
+	fillCommandBuffers();
 }
