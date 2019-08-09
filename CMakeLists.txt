@@ -15,6 +15,7 @@ set(files
   src/renderer.cpp
   src/renderpass.cpp
   src/rendergraph.cpp
+  src/rendergraph_parser.cpp
   src/swapchain.cpp
   src/texture.cpp
   src/vkmesh.cpp
