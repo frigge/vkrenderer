@@ -317,34 +317,45 @@ void RenderPassNode::connectTexture(Renderer *                 renderer,
 	renderer->passes[idx].addTextureBinding(renderer->ctx, views);
 }
 
-void RenderPassNode::addAsset(Graph *graph, uint32_t assetNodeIdx)
+void RenderPassNode::initAssets(Graph *graph)
 {
-	assets.push_back(assetNodeIdx);
-	auto &asset = graph->assetNodes[assetNodeIdx];
-	asset.init(graph);
+	bool has_vertices = false;
+	bool has_normals  = false;
+	bool has_uvs      = false;
+	for (auto assetNodeIdx : assets) {
+		auto &asset = graph->assetNodes[assetNodeIdx];
+		asset.init(graph);
 
-	if (!asset.albedoViews.empty())
-		graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
-		                                               asset.albedoViews);
+		if (!asset.albedoViews.empty())
+			graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
+			                                               asset.albedoViews);
 
-	if (!asset.specularViews.empty())
-	graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
-	                                               asset.specularViews);
+		if (!asset.specularViews.empty())
+			graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
+			                                               asset.specularViews);
 
-	if (!asset.txIndicesBufferRefs.empty())
-		graph->renderer->passes[idx].addUniformBufferBinding(
-		    graph->renderer->ctx, asset.txIndicesBufferRefs);
+		if (!asset.txIndicesBufferRefs.empty())
+			graph->renderer->passes[idx].addUniformBufferBinding(
+			    graph->renderer->ctx, asset.txIndicesBufferRefs);
 
-	graph->renderer->passes[idx].pipeline.addVertexAttribute(
-	    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+		if (!has_vertices) {
+			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+			has_vertices = true;
+		}
 
-	if (asset.mesh.normalBuffer.buffer.size > 0)
-		graph->renderer->passes[idx].pipeline.addVertexAttribute(
-			sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+		if (!has_normals && asset.mesh.normalBuffer.buffer.size > 0) {
+			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
+			has_normals = true;
+		}
 
-	if (asset.mesh.coordBuffer.buffer.size > 0)
-	graph->renderer->passes[idx].pipeline.addVertexAttribute(
-	    sizeof(glm::vec2), vk::Format::eR32G32Sfloat);
+		if (!has_uvs && asset.mesh.coordBuffer.buffer.size > 0) {
+			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			    sizeof(glm::vec2), vk::Format::eR32G32Sfloat);
+			has_uvs = true;
+		}
+	}
 }
 
 void RenderPassNode::addOutput(Renderer *  renderer,
@@ -413,15 +424,16 @@ void Graph::fillCommandBuffers()
 	auto &mesh = assetNodes[0].mesh;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		auto cmd = renderer->beginRecordCommandBuffer(i);
-		renderPassNodes[0].fillCommandBuffer(this, cmd, i);
-		renderPassNodes[1].fillCommandBuffer(this, cmd, i);
-
+		for (auto &node : renderPassNodes) {
+			node.fillCommandBuffer(this, cmd, i);
+		}
 		renderer->endRecordCommandBuffer(cmd);
 	}
 }
 
 void Graph::configureRenderer()
 {
+	for (auto &pass : renderPassNodes) { pass.initAssets(this); }
 	renderer->ctx.setupDescriptorPool();
 
 	for (auto &pass : renderPassNodes) { pass.initRenderPass(this); }

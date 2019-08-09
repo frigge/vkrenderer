@@ -275,7 +275,6 @@ void setupRenderGraph(RenderGraph::Graph &graph,
 	outputNode.depth  = false;
 	gbufferNode.addUniformInput(&graph, 0);  // mvp
 	outputNode.addUniformInput(&graph, 0);
-	gbufferNode.addAsset(&graph, 0);
 
 	gbufferNode.addOutput(graph.renderer, "normal", width, height, vk::Format::eR16G16B16A16Sfloat);
 	gbufferNode.addOutput(graph.renderer, "albedo", width, height, vk::Format::eR8G8B8A8Snorm);
@@ -310,12 +309,13 @@ void setupRenderGraph(RenderGraph::Graph &graph,
 	imagePlaneAsset.objects.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
 	imagePlaneAsset.objects.meshData.perVertex.uvs       = {
         {0, 1}, {1, 1}, {1, 0}, {0, 0}};
-	outputNode.addAsset(&graph, 1);
 
 	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[0].views);
 	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[1].views);
 	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[2].views);
 
+	gbufferNode.assets.push_back(0);
+	outputNode.assets.push_back(1);
 	graph.configureRenderer();
 }
 

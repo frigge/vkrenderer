@@ -111,7 +111,7 @@ struct RenderPassNode
 	               bool        present = false);
 
 	void addUniformInput(Graph *graph, uint32_t uboNodeIdx);
-	void addAsset(Graph *graph, uint32_t assetNodeIdx);
+	void initAssets(Graph *graph);
 
 	void connectTexture(Renderer *renderer, std::vector<vk::ImageView> views);
 
