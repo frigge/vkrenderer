@@ -240,12 +240,14 @@ RenderPassOutput::RenderPassOutput(Renderer *  renderer,
     height(height),
     format(format)
 {
+	//TODO defer until initialization
 	renderer->passes[idx].addOutput(format, present);
 }
 
 RenderPassNode::RenderPassNode(Renderer *renderer, std::string name) :
 	idx(renderer->passes.size())
 {
+	//TODO defer until initialization
 	renderer->passes.emplace_back(&renderer->ctx, name);
 }
 
@@ -314,6 +316,7 @@ void RenderPassNode::fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uin
 void RenderPassNode::connectTexture(Renderer *                 renderer,
                                     std::vector<vk::ImageView> views)
 {
+	//TODO defer until initialization
 	renderer->passes[idx].addTextureBinding(renderer->ctx, views);
 }
 
@@ -371,6 +374,7 @@ void RenderPassNode::addOutput(Renderer *  renderer,
 void RenderPassNode::addUniformInput(Graph *graph, uint32_t uboNodeIdx)
 {
 	auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
+	//TODO defer until initialization
 	graph->renderer->passes[idx].addUniformBufferBinding(graph->renderer->ctx,
 	                                                     ubo.bufferRefs);
 }
@@ -378,6 +382,7 @@ void RenderPassNode::addUniformInput(Graph *graph, uint32_t uboNodeIdx)
 void RenderPassNode::setShaderNode(Graph *graph, uint32_t shaderNodeIdx)
 {
 	shaderNode = shaderNodeIdx;
+	//TODO defer until initialization
 	graph->renderer->passes[idx].addShader(
 	    vk::ShaderStageFlagBits::eVertex,
 	    graph->shaderNodes[shaderNodeIdx].vertexShader);
@@ -389,6 +394,7 @@ void RenderPassNode::setShaderNode(Graph *graph, uint32_t shaderNodeIdx)
 void RenderPassNode::createOutputTextures(Graph *graph)
 {
 	auto offset = graph->imageStore.size();
+	//TODO defer until initialization
 	for (int i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
 			graph->imageStore.emplace_back(
