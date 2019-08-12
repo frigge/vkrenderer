@@ -94,12 +94,11 @@ struct StagingBuffer : GPUBuffer<HostVisible>
 
 using Buffer = GPUBuffer<GPUVisible>;
 
-template<typename T>
 struct BufferMapper
 {
 	GPUBuffer<HostVisible> &   buffer;
 	vk::Device                 device;
-	T *                        data;
+	void *                     data;
 
 	BufferMapper(vk::Device device, GPUBuffer<HostVisible> &buffer) :
 	    buffer(buffer),
@@ -107,7 +106,7 @@ struct BufferMapper
 	{
 		vmaMapMemory(buffer.allocator,
 		             buffer.allocation,
-		             reinterpret_cast<void **>(&data));
+		             &data);
 	}
 
 	~BufferMapper()

@@ -9,7 +9,7 @@
 namespace RenderGraph
 {
 
-#define MAX_TEXTURES 1024
+#define MAX_TEXTURES 256
 struct TextureIndices
 {
 	uint32_t albedo[MAX_TEXTURES];
@@ -22,9 +22,9 @@ struct AssetNode
 {
 	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
 
-	void initGeometry(Graph *graph);
-	void loadTextures(Graph *graph);
-	void init(Graph *graph);
+	void initGeometry(Renderer *renderer);
+	void loadTextures(Graph *graph, Renderer *renderer);
+	void init(Graph *graph, Renderer *renderer);
 
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -42,7 +42,7 @@ struct AssetNode
 		StagingBuffer stagingBuffer(allocator, sizeInBytes);
 
 		{
-			BufferMapper<T> mapper(device, stagingBuffer);
+			BufferMapper mapper(device, stagingBuffer);
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
@@ -71,7 +71,7 @@ enum class OutputFormat
 
 struct RenderPassOutput
 {
-	void createOutputTextures(Graph *graph);
+	void createOutputTextures(Graph *graph, Renderer *renderer);
 
 	std::string                name;
 	uint32_t                   width;
@@ -111,12 +111,15 @@ struct RenderPassNode
 	void connectTexture(RenderPassConnection connection);
 	void setShaderNode(uint32_t idx);
 
-	void initPostDescriptorSets(Graph *graph);
-	void initPreDescriptorSets(Graph *graph);
+	void initPreDescriptorSets(Graph *graph, Renderer *renderer);
+	void initPostDescriptorSets(Renderer *renderer);
 
-	void fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uint32_t i);
+	void fillCommandBuffer(Graph *            graph,
+	                       Renderer *         renderer,
+	                       vk::CommandBuffer &cmd,
+	                       uint32_t           i);
 
-	void createOutputTextures(Graph *graph);
+	void createOutputTextures(Graph *graph, Renderer *renderer);
 
 	uint32_t                          renderPassIdx{~0u};
 	std::string                       name;
@@ -132,14 +135,9 @@ struct RenderPassNode
 
 struct Graph
 {
-	Graph(Renderer *renderer);
+	void configureRenderer(Renderer *renderer);
 
-	void configureRenderer();
-
-	Renderer * renderer;
-
-	std::vector<Image> imageStore;
-
+	std::vector<Image>             imageStore;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
 	std::vector<ShaderNode>        shaderNodes;

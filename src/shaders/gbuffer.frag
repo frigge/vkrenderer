@@ -33,11 +33,18 @@ void main()
 	uint specularTxIdx = textureIndices.specular[drawId/4][drawId%4];
 	if (albedoTxIdx != ~0) {
 		vec4 albedo = texture(albedoTextures[albedoTxIdx], uvs);
-		vec4 specular = texture(specularTextures[specularTxIdx], uvs);
 		if (albedo.a < 0.3f) discard;
 		outAlbedo = pow(albedo, vec4(2.2f));
-		outSpecular = specular;
-	} else
+	} else {
 		outAlbedo = vec4(0);
+	}
+
+	if (specularTxIdx != ~0) {
+		vec4 specular = texture(specularTextures[specularTxIdx], uvs);
+		outSpecular = specular;
+	}
+	else {
+		outSpecular = vec4(0);
+	}
 	outNormal   = vec4(inNormal.xyz, 1.0);
 }

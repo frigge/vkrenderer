@@ -61,7 +61,8 @@ void main()
 	vec3 albedo = texture(albedoTx, uv).xyz;
 	vec4 pbr = texture(specularTx, uv);
 
-	float specular = pbr.r;
+	// float specular = pbr.r;
+	float specular = 0.4f;
 	float roughness = pbr.g;
 	float metalness = pbr.b;
 

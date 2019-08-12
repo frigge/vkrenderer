@@ -208,9 +208,11 @@ struct UniformBufferObject
 	glm::mat4 proj;
 };
 
-void updateUniformBuffers(RenderGraph::Graph &graph, uint32_t idx)
+void updateUniformBuffers(RenderGraph::Graph &graph,
+                          Renderer &          renderer,
+                          uint32_t            idx)
 {
-	const auto &device = graph.renderer->ctx;
+	const auto &device = renderer.ctx;
 	UniformBufferObject ubo = {};
 
 	// convert LH to RH system
@@ -226,15 +228,14 @@ void updateUniformBuffers(RenderGraph::Graph &graph, uint32_t idx)
 	ubo.proj[1][1] *= -1.f;
 
 	{
-		auto device = *graph.renderer->ctx.dev;
+		auto device = *renderer.ctx.dev;
 
-		BufferMapper<UniformBufferObject> mapper(
-		    device, graph.uniformBufferNodes[0].buffers[idx]);
+		BufferMapper mapper(device, graph.uniformBufferNodes[0].buffers[idx]);
 		std::memcpy(mapper.data, &ubo, sizeof(ubo));
 	}
 }
 
-void mainLoop(GLFWwindow *window, RenderGraph::Graph &graph)
+void mainLoop(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer)
 {
 	using namespace std::chrono_literals;
 	using clock = std::chrono::high_resolution_clock;
@@ -246,9 +247,9 @@ void mainLoop(GLFWwindow *window, RenderGraph::Graph &graph)
 		/* Poll for and process events */
 		glfwPollEvents();
 		updateCamera(window, delta);
-		auto idx = graph.renderer->ctx.prepareDraw();
-		updateUniformBuffers(graph, idx);
-		graph.renderer->draw(idx);
+		auto idx = renderer.ctx.prepareDraw();
+		updateUniformBuffers(graph, renderer, idx);
+		renderer.draw(idx);
 		auto end = clock::now();
 		delta    = std::chrono::nanoseconds(end - start).count() /
 		        float(std::nano::den);
@@ -258,6 +259,7 @@ void mainLoop(GLFWwindow *window, RenderGraph::Graph &graph)
 }
 
 void setupRenderGraph(RenderGraph::Graph &graph,
+                      Renderer &          renderer,
                       std::string         scene,
                       uint32_t            width,
                       uint32_t            height)
@@ -311,7 +313,7 @@ void setupRenderGraph(RenderGraph::Graph &graph,
 
 	gbufferNode.assets.push_back(0);
 	outputNode.assets.push_back(1);
-	graph.configureRenderer();
+	graph.configureRenderer(&renderer);
 }
 
 int main(int argc, char **argv)
@@ -339,11 +341,11 @@ int main(int argc, char **argv)
 		auto height = renderer.ctx.swapchain.height;
 
 		{
-			RenderGraph::Graph graph(&renderer);
-			setupRenderGraph(graph, scene, width, height);
+			RenderGraph::Graph graph;
+			setupRenderGraph(graph, renderer, scene, width, height);
 			glfwSetMouseButtonCallback(window, mousePressCallback);
 			glfwSetKeyCallback(window, keyboardCallback);
-			mainLoop(window, graph);
+			mainLoop(window, graph, renderer);
 		}
 	}
 	glfwTerminate();
