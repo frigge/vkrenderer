@@ -62,20 +62,21 @@ struct AssetNode
 	std::vector<BufferRef>     txIndicesBufferRefs;
 };
 
+enum class OutputFormat
+{
+	Present,
+	RGBA16 = (int)vk::Format::eR16G16B16A16Sfloat,
+	RGBA8 = (int)vk::Format::eR8G8B8A8Snorm
+};
+
 struct RenderPassOutput
 {
-	RenderPassOutput(Renderer *  renderer,
-	                 uint32_t    idx,
-	                 std::string name,
-	                 uint32_t    width,
-	                 uint32_t    height,
-	                 vk::Format  format,
-	                 bool        present);
+	void createOutputTextures(Graph *graph);
 
-	std::string name;
-	uint32_t width;
-	uint32_t height;
-	vk::Format format;
+	std::string                name;
+	uint32_t                   width;
+	uint32_t                   height;
+	OutputFormat               format;
 	std::vector<vk::ImageView> views;
 };
 
@@ -87,7 +88,7 @@ struct ShaderNode
 
 struct UniformBufferNode
 {
-	UniformBufferNode(Renderer *renderer, size_t size);
+	UniformBufferNode(size_t size);
 
 	void createBuffer(Renderer *renderer);
 
@@ -96,41 +97,43 @@ struct UniformBufferNode
 	std::vector<BufferRef>     bufferRefs;
 };
 
+struct RenderPassConnection
+{
+	uint32_t node;
+	uint32_t output;
+};
+
 struct RenderPassNode
 {
-	RenderPassNode(Renderer *renderer, std::string name);
+	RenderPassNode(std::string name);
 
-	void initRenderPass(Graph *graph);
+	void addUniformInput(uint32_t uboNodeIdx);
+	void connectTexture(RenderPassConnection connection);
+	void setShaderNode(uint32_t idx);
+
+	void initPostDescriptorSets(Graph *graph);
+	void initPreDescriptorSets(Graph *graph);
+
 	void fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uint32_t i);
 
-	void addOutput(Renderer *  renderer,
-	               std::string name,
-	               uint32_t    width,
-	               uint32_t    height,
-	               vk::Format  format,
-	               bool        present = false);
-
-	void addUniformInput(Graph *graph, uint32_t uboNodeIdx);
-	void initAssets(Graph *graph);
-
-	void connectTexture(Renderer *renderer, std::vector<vk::ImageView> views);
-
 	void createOutputTextures(Graph *graph);
-	void setShaderNode(Graph *graph, uint32_t shaderNodeIdx);
 
-	uint32_t                      idx;
-	std::vector<RenderPassOutput> outputs;
-	std::vector<uint32_t>         assets;
-	std::vector<uint32_t>         uniformBuffers;
-	uint32_t                      shaderNode;
-	bool                          depth{true};
+	uint32_t                          renderPassIdx{~0u};
+	std::string                       name;
+	std::vector<RenderPassOutput>     outputs;
+	std::vector<RenderPassConnection> connections;
+	std::vector<uint32_t>             assets;
+	std::vector<uint32_t>             uniformBuffers;
+	uint32_t                          shaderNodeIdx;
+	bool                              depth{true};
+
+	ClearValues clearSettings;
 };
 
 struct Graph
 {
 	Graph(Renderer *renderer);
 
-	void fillCommandBuffers();
 	void configureRenderer();
 
 	Renderer * renderer;

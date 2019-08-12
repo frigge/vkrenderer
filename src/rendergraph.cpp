@@ -214,10 +214,9 @@ void AssetNode::init(Graph *graph)
 	loadTextures(graph);
 }
 
-UniformBufferNode::UniformBufferNode(Renderer *renderer, size_t size) :
+UniformBufferNode::UniformBufferNode(size_t size) :
 	byteSize(size)
 {
-	createBuffer(renderer);
 }
 
 void UniformBufferNode::createBuffer(Renderer *renderer)
@@ -228,35 +227,56 @@ void UniformBufferNode::createBuffer(Renderer *renderer)
 	}
 }
 
-RenderPassOutput::RenderPassOutput(Renderer *  renderer,
-                                   uint32_t    idx,
-                                   std::string name,
-                                   uint32_t    width,
-                                   uint32_t    height,
-                                   vk::Format  format,
-                                   bool        present) :
-    name(name),
-    width(width),
-    height(height),
-    format(format)
+void RenderPassOutput::createOutputTextures(Graph *graph)
 {
-	//TODO defer until initialization
-	renderer->passes[idx].addOutput(format, present);
+	if (format == OutputFormat::Present) return;
+
+	for (int i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
+		graph->imageStore.emplace_back(
+		    graph->renderer->ctx.allocator,
+		    *graph->renderer->ctx.dev,
+		    width,
+		    height,
+		    1,
+		    vk::Format(format),
+		    vk::ImageUsageFlagBits::eColorAttachment |
+		        vk::ImageUsageFlagBits::eSampled,
+		    vk::ImageAspectFlagBits::eColor);
+
+		graph->renderer->ctx.setColorImageLayoutTransition(
+		    graph->imageStore.back().image,
+		    1,
+		    vk::ImageLayout::eUndefined,
+		    vk::ImageLayout::eShaderReadOnlyOptimal);
+
+		views.push_back(graph->imageStore.back().view);
+	}
 }
 
-RenderPassNode::RenderPassNode(Renderer *renderer, std::string name) :
-	idx(renderer->passes.size())
+RenderPassNode::RenderPassNode(std::string name) :
+	name(name)
 {
-	//TODO defer until initialization
-	renderer->passes.emplace_back(&renderer->ctx, name);
 }
 
-void RenderPassNode::initRenderPass(Graph *graph)
+void RenderPassNode::initPostDescriptorSets(Graph *graph)
 {
 	uint32_t width  = 0;
 	uint32_t height = 0;
 
 	auto *renderer = graph->renderer;
+
+	for (auto &output : outputs) {
+		if (output.format == OutputFormat::Present) {
+			for (auto &view : graph->renderer->ctx.swapchain.views) {
+				output.views.push_back(*view);
+			}
+			auto format = graph->renderer->ctx.getSwapchainFormat().format;
+			graph->renderer->passes[renderPassIdx].addOutput(format, true);
+		} else {
+			graph->renderer->passes[renderPassIdx].addOutput(
+			    vk::Format(output.format), false);
+		}
+	}
 
 	std::vector<vk::ImageView> views;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -266,62 +286,79 @@ void RenderPassNode::initRenderPass(Graph *graph)
 			views.push_back(outputs[j].views[i]);
 		}
 	}
-	renderer->passes[idx].init(renderer->ctx, width, height, views, depth);
+	renderer->passes[renderPassIdx].init(renderer->ctx, width, height, views, depth);
 }
 
 void RenderPassNode::fillCommandBuffer(Graph *graph, vk::CommandBuffer &cmd, uint32_t i)
 {
-		graph->renderer->passes[idx].beginRenderPass(cmd, i);
-		for (auto assetIdx : assets) {
-			auto &assetNode = graph->assetNodes[assetIdx];
+	graph->renderer->passes[renderPassIdx].beginRenderPass(
+	    cmd, clearSettings, i);
+	for (auto assetIdx : assets) {
+		auto &assetNode = graph->assetNodes[assetIdx];
 
-			std::vector<vk::Buffer> buffers = { assetNode.mesh.posBuffer.buffer.buffer };
-			if (assetNode.mesh.normalBuffer.buffer.buffer)
-				buffers.push_back(assetNode.mesh.normalBuffer.buffer.buffer);
-			if (assetNode.mesh.coordBuffer.buffer.buffer)
-				buffers.push_back(assetNode.mesh.coordBuffer.buffer.buffer);
+		std::vector<vk::Buffer> buffers = {
+		    assetNode.mesh.posBuffer.buffer.buffer};
+		if (assetNode.mesh.normalBuffer.buffer.buffer)
+			buffers.push_back(assetNode.mesh.normalBuffer.buffer.buffer);
+		if (assetNode.mesh.coordBuffer.buffer.buffer)
+			buffers.push_back(assetNode.mesh.coordBuffer.buffer.buffer);
 
-			cmd.bindVertexBuffers(
-				0,
-				buffers,
-				graph->renderer->passes[idx].pipeline.vertexAttributes.offsets);
-			cmd.bindIndexBuffer(assetNode.mesh.indexBuffer.buffer.buffer,
-								0,
-								vk::IndexType::eUint32);
-			cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
-								   *graph->renderer->passes[idx].pipeline.pipelineLayout,
-								   0,
-								   graph->renderer->passes[idx].descriptorSets[i],
-								   {});
+		cmd.bindVertexBuffers(0,
+		                      buffers,
+		                      graph->renderer->passes[renderPassIdx]
+		                          .pipeline.vertexAttributes.offsets);
+		cmd.bindIndexBuffer(assetNode.mesh.indexBuffer.buffer.buffer,
+		                    0,
+		                    vk::IndexType::eUint32);
+		cmd.bindDescriptorSets(
+		    vk::PipelineBindPoint::eGraphics,
+		    *graph->renderer->passes[renderPassIdx].pipeline.pipelineLayout,
+		    0,
+		    graph->renderer->passes[renderPassIdx].descriptorSets[i],
+		    {});
 
-		    if (assetNode.indirectBuffer.buffer.buffer) {
-			    cmd.drawIndexedIndirect(
-			        assetNode.indirectBuffer.buffer.buffer,
-			        0,
-			        assetNode.indirectBuffer.buffer.size /
-			            sizeof(VkDrawIndexedIndirectCommand),
-			        sizeof(VkDrawIndexedIndirectCommand));
-		    } else {
-			    cmd.drawIndexed(
-			        assetNode.mesh.indexBuffer.buffer.size / sizeof(uint32_t),
-			        1,
-			        0,
-			        0,
-			        0);
-		    }
-	    }
-	    cmd.endRenderPass();
+		if (assetNode.indirectBuffer.buffer.buffer) {
+			cmd.drawIndexedIndirect(assetNode.indirectBuffer.buffer.buffer,
+			                        0,
+			                        assetNode.indirectBuffer.buffer.size /
+			                            sizeof(VkDrawIndexedIndirectCommand),
+			                        sizeof(VkDrawIndexedIndirectCommand));
+		} else {
+			cmd.drawIndexed(
+			    assetNode.mesh.indexBuffer.buffer.size / sizeof(uint32_t),
+			    1,
+			    0,
+			    0,
+			    0);
+		}
+	}
+	cmd.endRenderPass();
 }
 
-void RenderPassNode::connectTexture(Renderer *                 renderer,
-                                    std::vector<vk::ImageView> views)
+void RenderPassNode::connectTexture(RenderPassConnection connection)
 {
-	//TODO defer until initialization
-	renderer->passes[idx].addTextureBinding(renderer->ctx, views);
+	connections.push_back(connection);
 }
 
-void RenderPassNode::initAssets(Graph *graph)
+void RenderPassNode::initPreDescriptorSets(Graph *graph)
 {
+	createOutputTextures(graph);
+
+	renderPassIdx = graph->renderer->passes.size();
+	graph->renderer->passes.emplace_back(&graph->renderer->ctx, name);
+	graph->renderer->passes[renderPassIdx].addShader(
+	    vk::ShaderStageFlagBits::eVertex,
+	    graph->shaderNodes[shaderNodeIdx].vertexShader);
+	graph->renderer->passes[renderPassIdx].addShader(
+	    vk::ShaderStageFlagBits::eFragment,
+	    graph->shaderNodes[shaderNodeIdx].fragmentShader);
+
+	for (auto uboNodeIdx : uniformBuffers)  {
+		auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
+		graph->renderer->passes[renderPassIdx].addUniformBufferBinding(
+		    graph->renderer->ctx, ubo.bufferRefs);
+	}
+
 	bool has_vertices = false;
 	bool has_normals  = false;
 	bool has_uvs      = false;
@@ -330,92 +367,59 @@ void RenderPassNode::initAssets(Graph *graph)
 		asset.init(graph);
 
 		if (!asset.albedoViews.empty())
-			graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
+			graph->renderer->passes[renderPassIdx].addTextureBinding(graph->renderer->ctx,
 			                                               asset.albedoViews);
 
 		if (!asset.specularViews.empty())
-			graph->renderer->passes[idx].addTextureBinding(graph->renderer->ctx,
+			graph->renderer->passes[renderPassIdx].addTextureBinding(graph->renderer->ctx,
 			                                               asset.specularViews);
 
 		if (!asset.txIndicesBufferRefs.empty())
-			graph->renderer->passes[idx].addUniformBufferBinding(
+			graph->renderer->passes[renderPassIdx].addUniformBufferBinding(
 			    graph->renderer->ctx, asset.txIndicesBufferRefs);
 
 		if (!has_vertices) {
-			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			graph->renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
 			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
 			has_vertices = true;
 		}
 
 		if (!has_normals && asset.mesh.normalBuffer.buffer.size > 0) {
-			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			graph->renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
 			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
 			has_normals = true;
 		}
 
 		if (!has_uvs && asset.mesh.coordBuffer.buffer.size > 0) {
-			graph->renderer->passes[idx].pipeline.addVertexAttribute(
+			graph->renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
 			    sizeof(glm::vec2), vk::Format::eR32G32Sfloat);
 			has_uvs = true;
 		}
 	}
+
+	for(auto connection : connections) {
+		auto &node = graph->renderPassNodes[connection.node];
+		auto &output = node.outputs[connection.output];
+		graph->renderer->passes[renderPassIdx].addTextureBinding(
+		    graph->renderer->ctx, output.views);
+	}
 }
 
-void RenderPassNode::addOutput(Renderer *  renderer,
-                               std::string name,
-                               uint32_t    width,
-                               uint32_t    height,
-                               vk::Format  format,
-                               bool        present)
+void RenderPassNode::addUniformInput(uint32_t uboNodeIdx)
 {
-	outputs.emplace_back(renderer, idx, name, width, height, format, present);
+	uniformBuffers.push_back(uboNodeIdx);
 }
 
-void RenderPassNode::addUniformInput(Graph *graph, uint32_t uboNodeIdx)
+void RenderPassNode::setShaderNode(uint32_t idx)
 {
-	auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
-	//TODO defer until initialization
-	graph->renderer->passes[idx].addUniformBufferBinding(graph->renderer->ctx,
-	                                                     ubo.bufferRefs);
-}
-
-void RenderPassNode::setShaderNode(Graph *graph, uint32_t shaderNodeIdx)
-{
-	shaderNode = shaderNodeIdx;
-	//TODO defer until initialization
-	graph->renderer->passes[idx].addShader(
-	    vk::ShaderStageFlagBits::eVertex,
-	    graph->shaderNodes[shaderNodeIdx].vertexShader);
-	graph->renderer->passes[idx].addShader(
-	    vk::ShaderStageFlagBits::eFragment,
-	    graph->shaderNodes[shaderNodeIdx].fragmentShader);
+	shaderNodeIdx = idx;
 }
 
 void RenderPassNode::createOutputTextures(Graph *graph)
 {
 	auto offset = graph->imageStore.size();
-	//TODO defer until initialization
-	for (int i = 0; i < graph->renderer->ctx.swapchain.images.size(); ++i) {
-		for (size_t j = 0; j < outputs.size(); ++j) {
-			graph->imageStore.emplace_back(
-			    graph->renderer->ctx.allocator,
-			    *graph->renderer->ctx.dev,
-			    outputs[j].width,
-			    outputs[j].height,
-			    1,
-			    outputs[j].format,
-			    vk::ImageUsageFlagBits::eColorAttachment |
-			        vk::ImageUsageFlagBits::eSampled,
-			    vk::ImageAspectFlagBits::eColor);
-
-			graph->renderer->ctx.setColorImageLayoutTransition(
-			    graph->imageStore.back().image,
-			    1,
-			    vk::ImageLayout::eUndefined,
-			    vk::ImageLayout::eShaderReadOnlyOptimal);
-
-			outputs[j].views.push_back(graph->imageStore.back().view);
-		}
+	for (size_t j = 0; j < outputs.size(); ++j) {
+		outputs[j].createOutputTextures(graph);
 	}
 }
 
@@ -424,8 +428,13 @@ Graph::Graph(Renderer *renderer) :
 {
 }
 
-void Graph::fillCommandBuffers()
+void Graph::configureRenderer()
 {
+	for (auto &ubo : uniformBufferNodes) { ubo.createBuffer(renderer); }
+	for (auto &pass : renderPassNodes) { pass.initPreDescriptorSets(this); }
+	renderer->ctx.setupDescriptorPool();
+
+	for (auto &pass : renderPassNodes) { pass.initPostDescriptorSets(this); }
 	renderer->setupCommandBuffers();
 	auto &mesh = assetNodes[0].mesh;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -435,13 +444,4 @@ void Graph::fillCommandBuffers()
 		}
 		renderer->endRecordCommandBuffer(cmd);
 	}
-}
-
-void Graph::configureRenderer()
-{
-	for (auto &pass : renderPassNodes) { pass.initAssets(this); }
-	renderer->ctx.setupDescriptorPool();
-
-	for (auto &pass : renderPassNodes) { pass.initRenderPass(this); }
-	fillCommandBuffers();
 }

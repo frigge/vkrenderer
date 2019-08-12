@@ -56,7 +56,7 @@ void RenderPass::init(Device &                   device,
 		device.setDepthImageLayoutTransition(depthImage.image);
 }
 
-void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
+void RenderPass::beginRenderPass(vk::CommandBuffer cmd, ClearValues clearSettings, uint32_t i)
 {
 	vk::RenderPassBeginInfo       renderPassInfo;
 	std::vector<vk::ClearValue> clearValues(attachments.size());

@@ -39,7 +39,7 @@ struct RenderPass
 	void setColorImageLayoutTransition(Device &device);
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
-	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
+	void beginRenderPass(vk::CommandBuffer cmd, ClearValues clearSettings, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffer);
@@ -76,8 +76,6 @@ struct RenderPass
 
 	std::vector<size_t> uboBindings;
 	std::vector<size_t> inputImageBindings;
-
-	ClearValues clearSettings;
 
 	int8_t depthAttachmentIdx{-1};
 

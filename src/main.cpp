@@ -266,37 +266,32 @@ void setupRenderGraph(RenderGraph::Graph &graph,
 	graph.assetNodes.emplace_back();
 	graph.assetNodes[0].filepath = scene;
 
-	graph.uniformBufferNodes.emplace_back(graph.renderer, sizeof(UniformBufferObject));
-	graph.renderPassNodes.emplace_back(graph.renderer, "gbuffer");
-	graph.renderPassNodes.emplace_back(graph.renderer, "output");
+	graph.renderPassNodes.emplace_back("gbuffer");
+	graph.renderPassNodes.emplace_back("output");
 
 	auto &gbufferNode = graph.renderPassNodes[0];
 	auto &outputNode  = graph.renderPassNodes[1];
 	outputNode.depth  = false;
-	gbufferNode.addUniformInput(&graph, 0);  // mvp
-	outputNode.addUniformInput(&graph, 0);
+	graph.uniformBufferNodes.emplace_back(sizeof(UniformBufferObject));
+	gbufferNode.addUniformInput(0);  // mvp
+	outputNode.addUniformInput(0);
 
-	gbufferNode.addOutput(graph.renderer, "normal", width, height, vk::Format::eR16G16B16A16Sfloat);
-	gbufferNode.addOutput(graph.renderer, "albedo", width, height, vk::Format::eR8G8B8A8Snorm);
-	gbufferNode.addOutput(graph.renderer, "specular", width, height, vk::Format::eR8G8B8A8Snorm);
-	gbufferNode.createOutputTextures(&graph);
+	gbufferNode.outputs.push_back({"normal", width, height, RenderGraph::OutputFormat::RGBA16});
+	gbufferNode.outputs.push_back({"albedo", width, height, RenderGraph::OutputFormat::RGBA8});
+	gbufferNode.outputs.push_back({"specular", width, height, RenderGraph::OutputFormat::RGBA8});
 
 	graph.shaderNodes.emplace_back();
 	graph.shaderNodes.emplace_back();
 	graph.shaderNodes[0].vertexShader   = "shaders/gbuffer.vert.spv";
 	graph.shaderNodes[0].fragmentShader = "shaders/gbuffer.frag.spv";
-	gbufferNode.setShaderNode(&graph, 0);
+	gbufferNode.setShaderNode(0);
 	graph.shaderNodes[1].vertexShader   = "shaders/deferred.vert.spv";
 	graph.shaderNodes[1].fragmentShader = "shaders/deferred.frag.spv";
-	outputNode.setShaderNode(&graph, 1);
+	outputNode.setShaderNode(1);
 
-	outputNode.addOutput(graph.renderer, "output", width, height, graph.renderer->ctx.getSwapchainFormat().format, true);
-	for (auto &view : graph.renderer->ctx.swapchain.views) {
-		outputNode.outputs[0].views.push_back(*view);
-	}
+	outputNode.outputs.push_back({"output", width, height, RenderGraph::OutputFormat::Present});
 
-	graph.renderer->passes[gbufferNode.idx].clearSettings.color =
-	    glm::vec4(1, 1, 1, 1);
+	gbufferNode.clearSettings.color = glm::vec4(1, 1, 1, 1);
 
 	auto &imagePlaneAsset = graph.assetNodes[1];
 	imagePlaneAsset.objects.meshData.perVertex.positions = {
@@ -310,9 +305,9 @@ void setupRenderGraph(RenderGraph::Graph &graph,
 	imagePlaneAsset.objects.meshData.perVertex.uvs       = {
         {0, 1}, {1, 1}, {1, 0}, {0, 0}};
 
-	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[0].views);
-	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[1].views);
-	outputNode.connectTexture(graph.renderer, gbufferNode.outputs[2].views);
+	outputNode.connectTexture({0, 0});
+	outputNode.connectTexture({0, 1});
+	outputNode.connectTexture({0, 2});
 
 	gbufferNode.assets.push_back(0);
 	outputNode.assets.push_back(1);
