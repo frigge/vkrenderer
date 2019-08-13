@@ -109,14 +109,6 @@ void parse_key_values(std::string_view str, Node &node, size_t &i)
 	}
 }
 
-void setupRenderGraph(Graph &graph, uint32_t width, uint32_t height)
-{
-	auto &outputNode  = graph.renderPassNodes[1];
-
-	// outputNode.connectTexture({0, 0});
-	// outputNode.connectTexture({0, 1});
-	// outputNode.connectTexture({0, 2});
-}
 void parse_asset_settings(const Node &node, AssetNode &asset)
 {
 	for (const auto &kv : node.settings) {
@@ -292,11 +284,12 @@ void parse_renderpass_inputs(
 			size_t i{0};
 			auto   inputs = kv.value;
 			while (i < inputs.size()) {
-				auto     input_node = parse_next_token(inputs, i);
-				auto     output     = parse_next_token(inputs, ++i);
-				uint32_t nodeIdx    = nodeMap.at(input_node);
+				auto input_node = parse_next_token(inputs, i);
+				auto output     = parse_next_token(inputs, ++i);
+				auto nodeIdx    = nodeMap.at(input_node);
 				renderPassNode.connectTexture(
-				    {nodeIdx, outputMap[nodeIdx].at(output)});
+				    {uint32_t(nodeIdx),
+				     uint32_t(outputMap[nodeIdx].at(output))});
 			}
 		}
 	}
@@ -366,6 +359,5 @@ Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 
 	RenderGraph::Graph graph;
 	parse_graph(graph, nodes, width, height);
-	setupRenderGraph(graph, width, height);
 	return graph;
 }
