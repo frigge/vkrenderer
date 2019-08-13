@@ -52,6 +52,7 @@ struct AssetNode
 	std::vector<vk::ImageView> albedoViews;
 	std::vector<vk::ImageView> specularViews;
 
+	std::string                name;
 	std::string                filepath;
 	geometryloader::Scene      objects;
 	VkMesh                     mesh;
@@ -82,6 +83,7 @@ struct RenderPassOutput
 
 struct ShaderNode
 {
+	std::string name;
 	std::string vertexShader;
 	std::string fragmentShader;
 };
@@ -92,6 +94,7 @@ struct UniformBufferNode
 
 	void createBuffer(Renderer *renderer);
 
+	std::string                name;
 	size_t                     byteSize;
 	std::vector<UniformBuffer> buffers;
 	std::vector<BufferRef>     bufferRefs;
@@ -129,6 +132,7 @@ struct RenderPassNode
 	std::vector<uint32_t>             uniformBuffers;
 	uint32_t                          shaderNodeIdx;
 	bool                              depth{true};
+	bool                              imagePlane{false};
 
 	ClearValues clearSettings;
 };
