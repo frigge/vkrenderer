@@ -64,8 +64,7 @@ std::string_view parse_next_token(std::string_view str, size_t &i)
 	size_t cnt = 0;
 	for (; i < str.size() && !is_end_of_token(str[i]); ++i, ++cnt);
 
-	auto ret = std::string_view(token_start, cnt);
-	return ret;
+	return std::string_view(token_start, cnt);
 }
 
 std::string_view strip_end(std::string_view v)
@@ -79,8 +78,7 @@ std::string_view parse_until(std::string_view str, size_t &i, char c)
 	size_t cnt = 0;
 	const char *start = &str[i];
 	for (; i < str.size() && str[i] != c; ++i, ++cnt);
-	auto ret = std::string_view(start, cnt);
-	return ret;
+	return std::string_view(start, cnt);
 }
 
 void parse_key_values(std::string_view str, Node &node, size_t &i)
