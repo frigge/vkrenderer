@@ -405,16 +405,6 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 	}
 }
 
-void RenderPassNode::addUniformInput(uint32_t uboNodeIdx)
-{
-	uniformBuffers.push_back(uboNodeIdx);
-}
-
-void RenderPassNode::setShaderNode(uint32_t idx)
-{
-	shaderNodeIdx = idx;
-}
-
 void RenderPassNode::createOutputTextures(Graph *graph, Renderer *renderer)
 {
 	auto offset = graph->imageStore.size();

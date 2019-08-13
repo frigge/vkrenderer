@@ -67,7 +67,8 @@ enum class OutputFormat
 {
 	Present,
 	RGBA16 = (int)vk::Format::eR16G16B16A16Sfloat,
-	RGBA8 = (int)vk::Format::eR8G8B8A8Snorm
+	RGBA8 = (int)vk::Format::eR8G8B8A8Snorm,
+	None
 };
 
 struct RenderPassOutput
@@ -110,9 +111,7 @@ struct RenderPassNode
 {
 	RenderPassNode(std::string name);
 
-	void addUniformInput(uint32_t uboNodeIdx);
 	void connectTexture(RenderPassConnection connection);
-	void setShaderNode(uint32_t idx);
 
 	void initPreDescriptorSets(Graph *graph, Renderer *renderer);
 	void initPostDescriptorSets(Renderer *renderer);

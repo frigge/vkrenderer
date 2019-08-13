@@ -9,5 +9,4 @@ struct UniformBufferObject
 	glm::mat4 proj;
 };
 
-RenderGraph::Graph setupRenderGraph(uint32_t width, uint32_t height);
-RenderGraph::Graph parseGraph(std::string filename, uint32_t width, uint32_t height);
+RenderGraph::Graph load_graph(std::string filename, uint32_t width, uint32_t height);

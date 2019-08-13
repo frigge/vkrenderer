@@ -276,7 +276,7 @@ int main(int argc, char **argv)
 		auto height = renderer.ctx.swapchain.height;
 
 		{
-			RenderGraph::Graph graph = parseGraph("", width, height);
+			RenderGraph::Graph graph = load_graph("../rendergraphs/basic_deferred.rg", width, height);
 			graph.assetNodes[0].filepath = scene;
 			graph.configureRenderer(&renderer);
 			glfwSetMouseButtonCallback(window, mousePressCallback);
