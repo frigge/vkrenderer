@@ -86,6 +86,9 @@ void parse_key_values(std::string_view str, Node &node, size_t &i)
 	for (; i < str.size() && str[i] != '['; ++i) {
 		consume_whitespace(str, i);
 		if (str[i] == '[' || i >= str.size()) {
+			//step one char back because node headers are identified
+			//by the bracket and the main parser loop advances one
+			//step after this function finished, missing the bracket
 			--i;
 			return;
 		}
