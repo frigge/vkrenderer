@@ -7,3 +7,9 @@
 [submodule "libs/tracy"]
 	path = libs/tracy
 	url = https://bitbucket.org/wolfpld/tracy.git
+[submodule "libs/VulkanMemoryAllocator"]
+	path = libs/VulkanMemoryAllocator
+	url = https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
+[submodule "libs/include/tinyformat"]
+	path = libs/include/tinyformat
+	url = https://github.com/c42f/tinyformat
