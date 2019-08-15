@@ -9,7 +9,6 @@ find_package(assimp REQUIRED)
 set(files
   src/assimploader.cpp
   src/context.cpp
-  src/main.cpp
   src/img_io.cpp
   src/pipeline.cpp
   src/renderer.cpp
@@ -48,23 +47,35 @@ foreach(shader ${shader_src})
   list(APPEND shaders ${shader})
 endforeach(shader)
 
-add_executable(vkrenderer ${files} ${tracy_files} ${shaders})
+add_executable(vkrenderer ${files} src/main.cpp ${tracy_files} ${shaders})
+
+add_library(vkr ${files} ${tracy_files} ${shaders})
+
 set_property(TARGET vkrenderer PROPERTY CXX_STANDARD 17)
+set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
 link_directories(${ASSIMP_LIBRARY_DIRS})
 
 target_link_libraries(vkrenderer PUBLIC
   ${ASSIMP_LIBRARIES}
-  # ${Vulkan_LIBRARY}
   ${Vulkan_LIBRARIES}
   # pthread
   # dl
   glfw)
 
+target_link_libraries(vkr PUBLIC
+  ${ASSIMP_LIBRARIES}
+  ${Vulkan_LIBRARIES})
+
 target_include_directories(vkrenderer PUBLIC
   libs/include
   libs/include/gli
   Vulkan::Vulkan
-  libs/Vookoo/include
+  libs/VulkanMemoryAllocator/src)
+
+target_include_directories(vkr PUBLIC
+  libs/include
+  libs/include/gli
+  Vulkan::Vulkan
   libs/VulkanMemoryAllocator/src)
 
