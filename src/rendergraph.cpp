@@ -413,6 +413,11 @@ void RenderPassNode::createOutputTextures(Graph *graph, Renderer *renderer)
 	}
 }
 
+void Graph::addUniformBuffer(std::string name, size_t size)
+{
+	uniformBufferNodes.emplace_back(size);
+}
+
 void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &ubo : uniformBufferNodes) { ubo.createBuffer(renderer); }

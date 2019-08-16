@@ -145,7 +145,7 @@ std::unordered_map<std::string_view, size_t> parse_ubo_nodes(
 				"UniformBuffers must have a \"size\" field and nothing "
 				"else");
 		size_t size = std::atoi(std::string(node.settings[0].value).data());
-		graph.uniformBufferNodes.emplace_back(size);
+		graph.addUniformBuffer(size, node.name);
 	}
 	return nodeMap;
 }
@@ -258,7 +258,7 @@ parse_renderpass_outputs(
 				auto output_format = parse_next_token(outputs, ++i);
 
 				outputMap.back()[output_name] = renderPassNode.outputs.size();
-				renderPassNode.outputs.push_back({std::string(output_name),
+				renderPassNode.outputs.addOutput({std::string(output_name),
 				                                  width,
 				                                  height,
 				                                  parse_format(output_format)});

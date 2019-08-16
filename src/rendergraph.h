@@ -140,6 +140,11 @@ struct Graph
 {
 	void configureRenderer(Renderer *renderer);
 
+	void addUniformBuffer(std::string name, size_t size);
+
+	std::unordered_map<std::string_view, uint32_t> uboMap;
+	std::unordered_map<std::string_view, uint32_t> outputMap;
+
 	std::vector<Image>             imageStore;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
