@@ -1,17 +1,20 @@
-#include <fstream>
-#include <cctype>
-#include <unordered_map>
 #include "rendergraph_parser.h"
+#include <cctype>
+#include <fstream>
+#include "hashmap.h"
 
 using namespace RenderGraph;
 
-namespace {
-struct KeyValuePair {
+namespace
+{
+struct KeyValuePair
+{
 	std::string_view key;
 	std::string_view value;
 };
 
-enum class NodeType {
+enum class NodeType
+{
 	Asset,
 	RenderPass,
 	UniformBuffer,
@@ -28,14 +31,10 @@ struct Node
 
 NodeType parse_type(std::string_view typestr)
 {
-	if (typestr == "Asset")
-		return NodeType::Asset;
-	if (typestr == "RenderPass")
-		return NodeType::RenderPass;
-	if (typestr == "Shader")
-		return NodeType::Shader;
-	if (typestr == "UniformBuffer")
-		return NodeType::UniformBuffer;
+	if (typestr == "Asset") return NodeType::Asset;
+	if (typestr == "RenderPass") return NodeType::RenderPass;
+	if (typestr == "Shader") return NodeType::Shader;
+	if (typestr == "UniformBuffer") return NodeType::UniformBuffer;
 
 	return NodeType::Error;
 }
@@ -48,47 +47,66 @@ bool parse_bool(std::string_view val)
 
 bool is_end_of_token(char c)
 {
-	return isspace(c) || iscntrl(c) || c == ';' || c == ':' || c == ']' || c == '[';
+	return isspace(c) || iscntrl(c) || c == ';' || c == ':' || c == ']' ||
+	       c == '[';
 };
 
-void consume_whitespace(std::string_view str, size_t &i)
+bool consume_comment(std::string_view str, size_t &i)
 {
-	if (!isspace(str[i]) && !iscntrl(str[i])) return;
-	for (; i < str.size() && isspace(str[i]) || iscntrl(str[i]); ++i);
+	if (str[i] != '#') return false;
+	while (str[i++] != '\n')
+		;
+	return true;
+}
+
+bool consume_whitespace(std::string_view str, size_t &i)
+{
+	if (!isspace(str[i]) && !iscntrl(str[i])) return false;
+	for (; i < str.size() && isspace(str[i]) || iscntrl(str[i]); ++i)
+		;
+	return true;
+}
+
+void consume_all_ignorable(std::string_view str, size_t &i)
+{
+	while (consume_comment(str, i) || consume_whitespace(str, i))
+		;
 }
 
 std::string_view parse_next_token(std::string_view str, size_t &i)
 {
-	consume_whitespace(str, i);
+	consume_all_ignorable(str, i);
 	const char *token_start = &str[i];
-	size_t cnt = 0;
-	for (; i < str.size() && !is_end_of_token(str[i]); ++i, ++cnt);
+	size_t      cnt         = 0;
+	for (; i < str.size() && !is_end_of_token(str[i]); ++i, ++cnt)
+		;
 
 	return std::string_view(token_start, cnt);
 }
 
 std::string_view strip_end(std::string_view v)
 {
-	while(isspace(v[v.size() - 1])) v.remove_suffix(1);
+	while (isspace(v[v.size() - 1])) v.remove_suffix(1);
 	return v;
 }
 
 std::string_view parse_until(std::string_view str, size_t &i, char c)
 {
-	size_t cnt = 0;
+	size_t      cnt   = 0;
 	const char *start = &str[i];
-	for (; i < str.size() && str[i] != c; ++i, ++cnt);
+	for (; i < str.size() && str[i] != c; ++i, ++cnt)
+		;
 	return std::string_view(start, cnt);
 }
 
 void parse_key_values(std::string_view str, Node &node, size_t &i)
 {
 	for (; i < str.size() && str[i] != '['; ++i) {
-		consume_whitespace(str, i);
+		consume_all_ignorable(str, i);
 		if (str[i] == '[' || i >= str.size()) {
-			//step one char back because node headers are identified
-			//by the bracket and the main parser loop advances one
-			//step after this function finished, missing the bracket
+			// step one char back because node headers are identified
+			// by the bracket and the main parser loop advances one
+			// step after this function finished, missing the bracket
 			--i;
 			return;
 		}
@@ -100,13 +118,14 @@ void parse_key_values(std::string_view str, Node &node, size_t &i)
 			std::string err = tfm::format(
 			    "Rendergraph Parser ERROR: Unexpected token; expected '=', "
 			    "but got '%s', (i is at char '%c')",
-			    t, str[i]);
+			    t,
+			    str[i]);
 			throw std::runtime_error(err);
 		}
-		++i; //jump over '='
-		consume_whitespace(str, i);
+		++i;  // jump over '='
+		consume_all_ignorable(str, i);
 		node.settings.back().value = strip_end(parse_until(str, i, ';'));
-		++i; //jump over ';'
+		++i;  // jump over ';'
 	}
 }
 
@@ -124,93 +143,91 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 			    {-1, -1, 0},
 			};
 
-			asset.objects.meshData.perTriangle.indices = {
-			    0, 1, 2, 2, 3, 0};
-			asset.objects.meshData.perVertex.uvs = {
-			    {0, 1}, {1, 1}, {1, 0}, {0, 0}};
+			asset.objects.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
+			asset.objects.meshData.perVertex.uvs       = {
+                {0, 1}, {1, 1}, {1, 0}, {0, 0}};
 		}
 	}
 }
 
-std::unordered_map<std::string_view, size_t> parse_ubo_nodes(
+hashmap<std::string_view, size_t> parse_ubo_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	std::unordered_map<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, size_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::UniformBuffer) continue;
-		nodeMap[node.name] = graph.uniformBufferNodes.size();
+		nodeMap.insert(node.name, graph.uniformBufferNodes.size());
 
 		if (node.settings.size() != 1 || node.settings[0].key != "size")
 			throw std::runtime_error(
-				"UniformBuffers must have a \"size\" field and nothing "
-				"else");
+			    "UniformBuffers must have a \"size\" field and nothing "
+			    "else");
 		size_t size = std::atoi(std::string(node.settings[0].value).data());
-		graph.addUniformBuffer(size, node.name);
+		graph.uniformBufferNodes.push_back(size);
 	}
 	return nodeMap;
 }
 
-std::unordered_map<std::string_view, size_t> parse_asset_nodes(
+hashmap<std::string_view, size_t> parse_asset_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	std::unordered_map<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, size_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::Asset) continue;
-		nodeMap[node.name] = graph.assetNodes.size();
+		nodeMap.insert(node.name, graph.assetNodes.size());
 		graph.assetNodes.emplace_back();
 		parse_asset_settings(node, graph.assetNodes.back());
 	}
 	return nodeMap;
 }
 
-std::unordered_map<std::string_view, size_t> parse_shader_nodes(
+hashmap<std::string_view, size_t> parse_shader_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	std::unordered_map<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, size_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::Shader) continue;
-		nodeMap[node.name] = graph.shaderNodes.size();
+		nodeMap.insert(node.name, graph.shaderNodes.size());
 		graph.shaderNodes.emplace_back();
 		auto &shaderNode = graph.shaderNodes.back();
 		for (const auto &kv : node.settings) {
-			if (kv.key == "vertex")
-				shaderNode.vertexShader = kv.value;
-			if (kv.key == "fragment")
-				shaderNode.fragmentShader = kv.value;
+			if (kv.key == "vertex") shaderNode.vertexShader = kv.value;
+			if (kv.key == "fragment") shaderNode.fragmentShader = kv.value;
 		}
 	}
 	return nodeMap;
 }
 
-std::unordered_map<std::string_view, size_t> parse_renderpass_nodes(
-    Graph &                                            graph,
-    const std::vector<Node> &                          nodes,
-    const std::unordered_map<std::string_view, size_t> assetNodeMap,
-    const std::unordered_map<std::string_view, size_t> uboNodeMap,
-    const std::unordered_map<std::string_view, size_t> shaderNodeMap)
+hashmap<std::string_view, size_t> parse_renderpass_nodes(
+    Graph &                                  graph,
+    const std::vector<Node> &                nodes,
+    const hashmap<std::string_view, size_t> &assetNodeMap,
+    const hashmap<std::string_view, size_t> &uboNodeMap,
+    const hashmap<std::string_view, size_t> &shaderNodeMap)
 {
-	std::unordered_map<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, size_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
-		nodeMap[node.name] = graph.renderPassNodes.size();
+		nodeMap.insert(node.name, graph.renderPassNodes.size());
 		graph.renderPassNodes.emplace_back(std::string(node.name));
 
 		auto &renderpass = graph.renderPassNodes.back();
 		for (const auto &kv : node.settings) {
 			if (kv.key == "asset") {
-				renderpass.assets.emplace_back(assetNodeMap.at(kv.value));
+				uint32_t assetNodeIdx = assetNodeMap[kv.value];
+				renderpass.assets.emplace_back(assetNodeIdx);
 			}
 			if (kv.key == "depth") { renderpass.depth = parse_bool(kv.value); }
 			if (kv.key == "ubo") {
-				renderpass.uniformBuffers.emplace_back(uboNodeMap.at(kv.value));
+				renderpass.uniformBuffers.emplace_back(uboNodeMap[kv.value]);
 			}
 			if (kv.key == "shader") {
-				renderpass.shaderNodeIdx = shaderNodeMap.at(kv.value);
+				renderpass.shaderNodeIdx = shaderNodeMap[kv.value];
 			}
 			if (kv.key == "clearcolor") {
 				glm::vec4 col;
-				size_t i{0}, j{0};
-				auto outputs = kv.value;
+				size_t    i{0}, j{0};
+				auto      outputs = kv.value;
 				while (i < outputs.size()) {
 					col[j++] = std::atof(
 					    std::string(parse_next_token(outputs, i)).data());
@@ -235,30 +252,29 @@ OutputFormat parse_format(std::string_view str)
 	return OutputFormat::None;
 }
 
-std::vector<std::unordered_map<std::string_view, size_t>>
-parse_renderpass_outputs(
-    Graph &                                            graph,
-    const std::vector<Node> &                          nodes,
-    const std::unordered_map<std::string_view, size_t> nodeMap,
-    uint32_t                                           width,
-    uint32_t                                           height)
+std::vector<hashmap<std::string_view, size_t>> parse_renderpass_outputs(
+    Graph &                                 graph,
+    const std::vector<Node> &               nodes,
+    const hashmap<std::string_view, size_t> nodeMap,
+    uint32_t                                width,
+    uint32_t                                height)
 {
-	std::vector<std::unordered_map<std::string_view, size_t>> outputMap;
+	std::vector<hashmap<std::string_view, size_t>> outputMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
-		auto &renderPassNode = graph.renderPassNodes[nodeMap.at(node.name)];
+		auto &renderPassNode = graph.renderPassNodes[nodeMap[node.name]];
 		outputMap.emplace_back();
 		for (const auto &kv : node.settings) {
 			if (kv.key != "outputs") continue;
 
 			size_t i{0};
-			auto outputs = kv.value;
+			auto   outputs = kv.value;
 			while (i < outputs.size()) {
 				auto output_name   = parse_next_token(outputs, i);
 				auto output_format = parse_next_token(outputs, ++i);
 
-				outputMap.back()[output_name] = renderPassNode.outputs.size();
-				renderPassNode.outputs.addOutput({std::string(output_name),
+				outputMap.back().insert(output_name, renderPassNode.outputs.size());
+				renderPassNode.outputs.push_back({std::string(output_name),
 				                                  width,
 				                                  height,
 				                                  parse_format(output_format)});
@@ -269,16 +285,16 @@ parse_renderpass_outputs(
 }
 
 void parse_renderpass_inputs(
-    Graph &                                                         graph,
-    const std::vector<Node> &                                       nodes,
-    const std::unordered_map<std::string_view, size_t>              nodeMap,
-    const std::vector<std::unordered_map<std::string_view, size_t>> outputMap,
-    uint32_t                                                        width,
-    uint32_t                                                        height)
+    Graph &                                              graph,
+    const std::vector<Node> &                            nodes,
+    const hashmap<std::string_view, size_t>              nodeMap,
+    const std::vector<hashmap<std::string_view, size_t>> outputMap,
+    uint32_t                                             width,
+    uint32_t                                             height)
 {
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
-		auto &renderPassNode = graph.renderPassNodes[nodeMap.at(node.name)];
+		auto &renderPassNode = graph.renderPassNodes[nodeMap[node.name]];
 		for (const auto &kv : node.settings) {
 			if (kv.key != "inputs") continue;
 
@@ -287,10 +303,10 @@ void parse_renderpass_inputs(
 			while (i < inputs.size()) {
 				auto input_node = parse_next_token(inputs, i);
 				auto output     = parse_next_token(inputs, ++i);
-				auto nodeIdx    = nodeMap.at(input_node);
+				auto nodeIdx    = nodeMap[input_node];
 				renderPassNode.connectTexture(
 				    {uint32_t(nodeIdx),
-				     uint32_t(outputMap[nodeIdx].at(output))});
+				     uint32_t(outputMap[nodeIdx][output])});
 			}
 		}
 	}
@@ -301,16 +317,16 @@ void parse_graph(Graph &                  graph,
                  uint32_t                 width,
                  uint32_t                 height)
 {
-	std::unordered_map<std::string_view, size_t> assetNodeMap =
+	hashmap<std::string_view, size_t> assetNodeMap =
 	    parse_asset_nodes(graph, nodes);
 
-	std::unordered_map<std::string_view, size_t> uboNodeMap =
+	hashmap<std::string_view, size_t> uboNodeMap =
 	    parse_ubo_nodes(graph, nodes);
 
-	std::unordered_map<std::string_view, size_t> shaderNodeMap =
+	hashmap<std::string_view, size_t> shaderNodeMap =
 	    parse_shader_nodes(graph, nodes);
 
-	std::unordered_map<std::string_view, size_t> renderpassNodeMap =
+	hashmap<std::string_view, size_t> renderpassNodeMap =
 	    parse_renderpass_nodes(
 	        graph, nodes, assetNodeMap, uboNodeMap, shaderNodeMap);
 
@@ -319,14 +335,13 @@ void parse_graph(Graph &                  graph,
 	parse_renderpass_inputs(
 	    graph, nodes, renderpassNodeMap, outputMap, width, height);
 }
-}
+}  // namespace
 
 Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 {
 	std::ifstream graph_file(filename, std::ios_base::ate);
 
-	if (!graph_file)
-		throw std::runtime_error("graph file not found");
+	if (!graph_file) throw std::runtime_error("graph file not found");
 
 	size_t end = graph_file.tellg();
 	graph_file.seekg(0);
@@ -336,14 +351,13 @@ Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 
 	std::string_view str(file_content.data(), file_content.size());
 
-	std::vector<Node> nodes;
-	std::unordered_map<std::string_view, size_t> nodeMap;
+	std::vector<Node>                 nodes;
+	hashmap<std::string_view, size_t> nodeMap;
 
 	for (size_t i = 0; i < str.size(); ++i) {
-		consume_whitespace(str, i);
-		switch(str[i]) {
-		case '[':
-		{
+		consume_all_ignorable(str, i);
+		switch (str[i]) {
+		case '[': {
 			std::string_view node_type = parse_next_token(str, ++i);
 			std::string_view node_name = parse_next_token(str, ++i);
 			nodes.emplace_back();
@@ -353,8 +367,7 @@ Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 			parse_key_values(str, nodes.back(), ++i);
 			break;
 		}
-		default:
-			break;
+		default: break;
 		}
 	}
 

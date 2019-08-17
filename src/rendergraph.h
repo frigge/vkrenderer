@@ -129,7 +129,7 @@ struct RenderPassNode
 	std::vector<RenderPassConnection> connections;
 	std::vector<uint32_t>             assets;
 	std::vector<uint32_t>             uniformBuffers;
-	uint32_t                          shaderNodeIdx;
+	uint32_t                          shaderNodeIdx{~0u};
 	bool                              depth{true};
 	bool                              imagePlane{false};
 
@@ -139,8 +139,6 @@ struct RenderPassNode
 struct Graph
 {
 	void configureRenderer(Renderer *renderer);
-
-	void addUniformBuffer(std::string name, size_t size);
 
 	std::unordered_map<std::string_view, uint32_t> uboMap;
 	std::unordered_map<std::string_view, uint32_t> outputMap;
