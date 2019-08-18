@@ -151,6 +151,7 @@ void RenderPass::addTextureBinding(Device &device, std::vector<vk::ImageView> im
 
 void RenderPass::setupDescriptorSetLayout(Device &device)
 {
+	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
 	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
@@ -184,6 +185,7 @@ void RenderPass::setupDescriptorSetLayout(Device &device)
 
 void RenderPass::setupDescriptorSets(Device &device)
 {
+	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
 	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
 	                                             *descriptorSetLayout);
 
@@ -258,12 +260,10 @@ void RenderPass::setupDescriptorSets(Device &device)
 	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
 }
 
-void RenderPass::addShader(vk::ShaderStageFlags stage, std::string filepath)
+void RenderPass::addShaderByteCode(vk::ShaderStageFlagBits stage,
+                                   std::vector<uint32_t>   byteCode)
 {
-	if (stage & vk::ShaderStageFlagBits::eVertex)
-		vertexShader = filepath;
-	if (stage & vk::ShaderStageFlagBits::eFragment)
-		fragmentShader = filepath;
+	pipeline.addShader(stage, byteCode);
 }
 
 void RenderPass::setupGraphicsPipeline(Device &device, bool depth)
@@ -271,12 +271,11 @@ void RenderPass::setupGraphicsPipeline(Device &device, bool depth)
 	setupDescriptorSetLayout(device);
 	setupDescriptorSets(device);
 	pipeline.init(device.swapchain.details.capabilities, attachmentRefs.size(), depth);
-	pipeline.addShader(vk::ShaderStageFlagBits::eVertex, vertexShader);
-	pipeline.addShader(vk::ShaderStageFlagBits::eFragment, fragmentShader);
 
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
-	pipelineLayoutInfo.setSetLayoutCount(1).setPSetLayouts(
-	    &(*descriptorSetLayout));
+	if (descriptorSetLayout)
+		pipelineLayoutInfo.setSetLayoutCount(1).setPSetLayouts(
+			&(*descriptorSetLayout));
 
 	pipeline.createPipelineLayout(*device.dev, pipelineLayoutInfo);
 	pipeline.createGraphicsPipeline(

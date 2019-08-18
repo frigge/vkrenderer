@@ -30,7 +30,7 @@ struct GraphicsPipeline
 
 	struct ShaderInfo
 	{
-		std::vector<char>      byteCode;
+		std::vector<uint32_t>  byteCode;
 		vk::UniqueShaderModule module;
 	};
 
@@ -50,7 +50,8 @@ struct GraphicsPipeline
 	void initDepthTest(bool depth);
 	void initColorBlendAttachment(int ColorAttachmentCnt);
 	void initDynamicState();
-	void addShader(vk::ShaderStageFlagBits stages, std::string filepath);
+	void addShader(vk::ShaderStageFlagBits stages,
+	               std::vector<uint32_t>   byteCode);
 	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);
 
 	void createPipelineLayout(vk::Device                   device,

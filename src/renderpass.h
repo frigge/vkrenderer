@@ -46,7 +46,8 @@ struct RenderPass
 
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
 
-	void addShader(vk::ShaderStageFlags stage, std::string filepath);
+	void addShaderByteCode(vk::ShaderStageFlagBits stage,
+	                       std::vector<uint32_t>   byteCode);
 
 	//members
 	Device *             device;

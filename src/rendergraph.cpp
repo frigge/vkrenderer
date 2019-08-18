@@ -1,3 +1,4 @@
+#include <fstream>
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -6,6 +7,8 @@ void AssetNode::uploadGeometry(Renderer *            renderer,
                                VkMesh &              mesh,
                                geometryloader::Scene objects)
 {
+	if (objects.meshData.perVertex.positions.empty()) return;
+
 	mesh.posBuffer = VertexBuffer(
 	    renderer->ctx.allocator,
 	    objects.meshData.perVertex.positions.size() * sizeof(glm::vec3));
@@ -226,6 +229,36 @@ void UniformBufferNode::createBuffer(Renderer *renderer)
 	}
 }
 
+std::vector<uint32_t> ShaderNode::readShader(std::string filepath) const
+{
+	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
+	if (!file.is_open()) {
+		throw std::runtime_error(
+		    tfm::format("could not open shader file %s", filepath));
+	}
+
+	uint32_t size = file.tellg();
+	file.seekg(0);
+	std::vector<uint32_t> code(size / sizeof(uint32_t));
+	file.read((char*)code.data(), size);
+
+	return code;
+}
+
+std::vector<uint32_t> ShaderNode::getVertexShaderByteCode()
+{
+	if (!vertexShader.empty())
+		return readShader(vertexShader);
+	return vertexShaderByteCode;
+}
+
+std::vector<uint32_t> ShaderNode::getFragmentShaderByteCode()
+{
+	if (!fragmentShader.empty())
+		return readShader(fragmentShader);
+	return fragmentShaderByteCode;
+}
+
 void RenderPassOutput::createOutputTextures(Graph *graph, Renderer *renderer)
 {
 	if (format == OutputFormat::Present) return;
@@ -346,12 +379,13 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 
 	renderPassIdx = renderer->passes.size();
 	renderer->passes.emplace_back(&renderer->ctx, name);
-	renderer->passes[renderPassIdx].addShader(
-	    vk::ShaderStageFlagBits::eVertex,
-	    graph->shaderNodes[shaderNodeIdx].vertexShader);
-	renderer->passes[renderPassIdx].addShader(
+
+	auto &shaderNode = graph->shaderNodes[shaderNodeIdx];
+	renderer->passes[renderPassIdx].addShaderByteCode(
+	    vk::ShaderStageFlagBits::eVertex, shaderNode.getVertexShaderByteCode());
+	renderer->passes[renderPassIdx].addShaderByteCode(
 	    vk::ShaderStageFlagBits::eFragment,
-	    graph->shaderNodes[shaderNodeIdx].fragmentShader);
+	    shaderNode.getFragmentShaderByteCode());
 
 	for (auto uboNodeIdx : uniformBuffers) {
 		auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
@@ -411,6 +445,16 @@ void RenderPassNode::createOutputTextures(Graph *graph, Renderer *renderer)
 	for (size_t j = 0; j < outputs.size(); ++j) {
 		outputs[j].createOutputTextures(graph, renderer);
 	}
+}
+
+AssetNode& Graph::getAssetNode(std::string_view name)
+{
+	return assetNodes[assetNodeMap[name]];
+}
+
+ShaderNode& Graph::getShaderNode(std::string_view name)
+{
+	return shaderNodes[shaderNodeMap[name]];
 }
 
 void Graph::configureRenderer(Renderer *renderer)

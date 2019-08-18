@@ -150,10 +150,10 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 	}
 }
 
-hashmap<std::string_view, size_t> parse_ubo_nodes(
+hashmap<std::string_view, uint32_t> parse_ubo_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	hashmap<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, uint32_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::UniformBuffer) continue;
 		nodeMap.insert(node.name, graph.uniformBufferNodes.size());
@@ -168,10 +168,10 @@ hashmap<std::string_view, size_t> parse_ubo_nodes(
 	return nodeMap;
 }
 
-hashmap<std::string_view, size_t> parse_asset_nodes(
+hashmap<std::string_view, uint32_t> parse_asset_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	hashmap<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, uint32_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::Asset) continue;
 		nodeMap.insert(node.name, graph.assetNodes.size());
@@ -181,10 +181,10 @@ hashmap<std::string_view, size_t> parse_asset_nodes(
 	return nodeMap;
 }
 
-hashmap<std::string_view, size_t> parse_shader_nodes(
+hashmap<std::string_view, uint32_t> parse_shader_nodes(
     Graph &graph, const std::vector<Node> &nodes)
 {
-	hashmap<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, uint32_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::Shader) continue;
 		nodeMap.insert(node.name, graph.shaderNodes.size());
@@ -198,14 +198,14 @@ hashmap<std::string_view, size_t> parse_shader_nodes(
 	return nodeMap;
 }
 
-hashmap<std::string_view, size_t> parse_renderpass_nodes(
-    Graph &                                  graph,
-    const std::vector<Node> &                nodes,
-    const hashmap<std::string_view, size_t> &assetNodeMap,
-    const hashmap<std::string_view, size_t> &uboNodeMap,
-    const hashmap<std::string_view, size_t> &shaderNodeMap)
+hashmap<std::string_view, uint32_t> parse_renderpass_nodes(
+    Graph &                                    graph,
+    const std::vector<Node> &                  nodes,
+    const hashmap<std::string_view, uint32_t> &assetNodeMap,
+    const hashmap<std::string_view, uint32_t> &uboNodeMap,
+    const hashmap<std::string_view, uint32_t> &shaderNodeMap)
 {
-	hashmap<std::string_view, size_t> nodeMap;
+	hashmap<std::string_view, uint32_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
 		nodeMap.insert(node.name, graph.renderPassNodes.size());
@@ -252,14 +252,14 @@ OutputFormat parse_format(std::string_view str)
 	return OutputFormat::None;
 }
 
-std::vector<hashmap<std::string_view, size_t>> parse_renderpass_outputs(
-    Graph &                                 graph,
-    const std::vector<Node> &               nodes,
-    const hashmap<std::string_view, size_t> nodeMap,
-    uint32_t                                width,
-    uint32_t                                height)
+std::vector<hashmap<std::string_view, uint32_t>> parse_renderpass_outputs(
+    Graph &                                   graph,
+    const std::vector<Node> &                 nodes,
+    const hashmap<std::string_view, uint32_t> nodeMap,
+    uint32_t                                  width,
+    uint32_t                                  height)
 {
-	std::vector<hashmap<std::string_view, size_t>> outputMap;
+	std::vector<hashmap<std::string_view, uint32_t>> outputMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
 		auto &renderPassNode = graph.renderPassNodes[nodeMap[node.name]];
@@ -285,12 +285,12 @@ std::vector<hashmap<std::string_view, size_t>> parse_renderpass_outputs(
 }
 
 void parse_renderpass_inputs(
-    Graph &                                              graph,
-    const std::vector<Node> &                            nodes,
-    const hashmap<std::string_view, size_t>              nodeMap,
-    const std::vector<hashmap<std::string_view, size_t>> outputMap,
-    uint32_t                                             width,
-    uint32_t                                             height)
+    Graph &                                                graph,
+    const std::vector<Node> &                              nodes,
+    const hashmap<std::string_view, uint32_t>              nodeMap,
+    const std::vector<hashmap<std::string_view, uint32_t>> outputMap,
+    uint32_t                                               width,
+    uint32_t                                               height)
 {
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
@@ -317,18 +317,16 @@ void parse_graph(Graph &                  graph,
                  uint32_t                 width,
                  uint32_t                 height)
 {
-	hashmap<std::string_view, size_t> assetNodeMap =
-	    parse_asset_nodes(graph, nodes);
+	graph.assetNodeMap = parse_asset_nodes(graph, nodes);
 
-	hashmap<std::string_view, size_t> uboNodeMap =
+	hashmap<std::string_view, uint32_t> uboNodeMap =
 	    parse_ubo_nodes(graph, nodes);
 
-	hashmap<std::string_view, size_t> shaderNodeMap =
-	    parse_shader_nodes(graph, nodes);
+	graph.shaderNodeMap = parse_shader_nodes(graph, nodes);
 
-	hashmap<std::string_view, size_t> renderpassNodeMap =
+	hashmap<std::string_view, uint32_t> renderpassNodeMap =
 	    parse_renderpass_nodes(
-	        graph, nodes, assetNodeMap, uboNodeMap, shaderNodeMap);
+	        graph, nodes, graph.assetNodeMap, uboNodeMap, graph.shaderNodeMap);
 
 	auto outputMap = parse_renderpass_outputs(
 	    graph, nodes, renderpassNodeMap, width, height);
@@ -351,8 +349,8 @@ Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 
 	std::string_view str(file_content.data(), file_content.size());
 
-	std::vector<Node>                 nodes;
-	hashmap<std::string_view, size_t> nodeMap;
+	std::vector<Node>                   nodes;
+	hashmap<std::string_view, uint32_t> nodeMap;
 
 	for (size_t i = 0; i < str.size(); ++i) {
 		consume_all_ignorable(str, i);

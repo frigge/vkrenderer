@@ -1,6 +1,5 @@
 #include <unordered_map>
 #include <string>
-#include <fstream>
 #include <vector>
 
 #include <vulkan/vulkan.hpp>
@@ -122,27 +121,11 @@ void GraphicsPipeline::createPipelineLayout(
 	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
 }
 
-std::vector<char> GraphicsPipeline::readShader(std::string filepath) const
-{
-	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
-	if (!file.is_open()) {
-		throw std::runtime_error(
-		    tfm::format("could not open shader file %s", filepath));
-	}
-
-	uint32_t size = file.tellg();
-	file.seekg(0);
-	std::vector<char> code(size);
-	file.read(code.data(), size);
-
-	return code;
-}
-
 void GraphicsPipeline::addShader(vk::ShaderStageFlagBits stages,
-                                 std::string             filepath)
+                                 std::vector<uint32_t>   byteCode)
 {
 	ShaderInfo shaderCode;
-	shaderCode.byteCode = readShader(filepath);
+	shaderCode.byteCode = byteCode;
 	shaders[stages]     = std::move(shaderCode);
 }
 
@@ -150,7 +133,7 @@ void GraphicsPipeline::createShaderModule(vk::Device  device,
                                           ShaderInfo &shaderCode)
 {
 	vk::ShaderModuleCreateInfo shaderInfo;
-	shaderInfo.setCodeSize(shaderCode.byteCode.size())
+	shaderInfo.setCodeSize(shaderCode.byteCode.size() * sizeof(uint32_t))
 	    .setPCode(reinterpret_cast<uint32_t *>(shaderCode.byteCode.data()));
 	shaderCode.module = device.createShaderModuleUnique(shaderInfo);
 }

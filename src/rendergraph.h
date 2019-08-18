@@ -5,6 +5,7 @@
 #include "texture.h"
 #include "assimploader.h"
 #include "renderer.h"
+#include "hashmap.h"
 
 namespace RenderGraph
 {
@@ -84,9 +85,15 @@ struct RenderPassOutput
 
 struct ShaderNode
 {
-	std::string name;
-	std::string vertexShader;
-	std::string fragmentShader;
+	std::vector<uint32_t> readShader(std::string filepath) const;
+	std::vector<uint32_t> getVertexShaderByteCode();
+	std::vector<uint32_t> getFragmentShaderByteCode();
+
+	std::string           name;
+	std::string           vertexShader;
+	std::string           fragmentShader;
+	std::vector<uint32_t> vertexShaderByteCode;
+	std::vector<uint32_t> fragmentShaderByteCode;
 };
 
 struct UniformBufferNode
@@ -140,13 +147,19 @@ struct Graph
 {
 	void configureRenderer(Renderer *renderer);
 
-	std::unordered_map<std::string_view, uint32_t> uboMap;
-	std::unordered_map<std::string_view, uint32_t> outputMap;
+	ShaderNode &getShaderNode(std::string_view name);
+	AssetNode & getAssetNode(std::string_view name);
+
+	hashmap<std::string_view, uint32_t> uboMap;
+	hashmap<std::string_view, uint32_t> outputMap;
+	hashmap<std::string_view, uint32_t> shaderNodeMap;
+	hashmap<std::string_view, uint32_t> assetNodeMap;
 
 	std::vector<Image>             imageStore;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
 	std::vector<ShaderNode>        shaderNodes;
 	std::vector<UniformBufferNode> uniformBufferNodes;
+	std::vector<VertexAttribute>   vertexAttributeNodes;
 };
 }
