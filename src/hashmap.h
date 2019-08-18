@@ -2,14 +2,11 @@
 
 #include <functional>
 
-template<typename Key, typename Value, int smallsize_buffer=128>
+template<typename Key, typename Value, int smallsize_buffer = 16>
 class hashmap
 {
 public:
-	hashmap() :
-	    filled_(filled_buffer),
-	    data_(data_buffer),
-	    keys_(keys_buffer)
+	hashmap() : filled_(filled_buffer), data_(data_buffer), keys_(keys_buffer)
 	{
 		std::memset(filled_, 0, capacity_ * sizeof(Status));
 	}
@@ -31,8 +28,7 @@ public:
 			filled_ = (Status *)malloc(capacity_ * sizeof(Status));
 			data_   = (Value *)malloc(capacity_ * sizeof(Value));
 			keys_   = (Key *)malloc(capacity_ * sizeof(Key));
-		}
-		else {
+		} else {
 			filled_ = filled_buffer;
 			data_   = data_buffer;
 			keys_   = keys_buffer;
@@ -67,7 +63,7 @@ public:
 	{
 		~hashmap();
 
-		size_    = other.size_;
+		size_     = other.size_;
 		capacity_ = other.capacity_;
 
 		if (capacity_ > smallsize_buffer) {
@@ -83,15 +79,17 @@ public:
 		std::memcpy(filled_, other.filled_, capacity_ * sizeof(Status));
 		std::memcpy(data_, other.data_, capacity_ * sizeof(Value));
 		std::memcpy(keys_, other.keys_, capacity_ * sizeof(Key));
+
+		return *this;
 	}
 
 	hashmap &operator=(hashmap &&other)
 	{
-		size_         = other.size_;
-		capacity_     = other.capacity_;
-		filled_       = other.filled_;
-		data_         = other.data_;
-		keys_         = other.keys_;
+		size_     = other.size_;
+		capacity_ = other.capacity_;
+		filled_   = other.filled_;
+		data_     = other.data_;
+		keys_     = other.keys_;
 
 		if (capacity_ <= smallsize_buffer) {
 			data_   = data_buffer;
@@ -105,6 +103,8 @@ public:
 		other.data_   = nullptr;
 		other.keys_   = nullptr;
 		other.filled_ = nullptr;
+
+		return *this;
 	}
 
 	void insert(const Key &k, Value v)
@@ -129,8 +129,9 @@ public:
 	{
 		size_t idx = get_idx(k);
 
-		//linear probing
-		while (keys_[idx] != k && filled_[idx] != Status::EMPTY) idx = (++idx) % capacity_;
+		// linear probing
+		while (keys_[idx] != k && filled_[idx] != Status::EMPTY)
+			idx = (++idx) % capacity_;
 		if (keys_[idx] != k) return ~0;
 
 		return idx;
@@ -138,7 +139,7 @@ public:
 
 	void remove(const Key &k)
 	{
-		auto idx = find(k);
+		auto idx     = find(k);
 		filled_[idx] = Status::TOMBSTONE;
 		--size_;
 		if (size_ < capacity_ / 2) {
@@ -148,20 +149,18 @@ public:
 		}
 	}
 
-	Value & operator[](const Key &key)
+	Value &operator[](const Key &key)
 	{
 		auto idx = find(key);
-		if (idx == ~0)
-			throw std::runtime_error("KeyError");
+		if (idx == ~0) throw std::runtime_error("KeyError");
 
 		return data_[idx];
 	}
 
-	const Value & operator[](const Key &key) const
+	const Value &operator[](const Key &key) const
 	{
 		auto idx = find(key);
-		if (idx == ~0)
-			throw std::runtime_error("KeyError");
+		if (idx == ~0) throw std::runtime_error("KeyError");
 
 		return data_[idx];
 	}
@@ -183,7 +182,7 @@ private:
 	{
 		size_t idx = get_idx(k);
 
-		//linear probing
+		// linear probing
 		while (filled_[idx] == Status::FILLED) idx = (++idx) % capacity_;
 
 		return idx;
@@ -225,12 +224,12 @@ private:
 		}
 	}
 
-	size_t size_{0};
-	size_t capacity_{smallsize_buffer};
+	size_t  size_{0};
+	size_t  capacity_{smallsize_buffer};
 	Status *filled_;
 	Value * data_;
 	Key *   keys_;
 	Status  filled_buffer[smallsize_buffer];
-	Value  data_buffer[smallsize_buffer];
-	Key    keys_buffer[smallsize_buffer];
+	Value   data_buffer[smallsize_buffer];
+	Key     keys_buffer[smallsize_buffer];
 };
