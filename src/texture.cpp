@@ -59,7 +59,7 @@ struct TextureUncompressed : public Texture
 	std::vector<uint32_t> mipmapHeight;
 
 	TextureUncompressed(std::string filename) {}
-	TextureUncompressed(int width, int height, VkFormat f)
+	TextureUncompressed(uint32_t width, uint32_t height, VkFormat f)
 	{
 		format = f;
 		size_t s{width * height};
