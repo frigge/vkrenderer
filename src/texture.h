@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
 #include <memory>
 
 namespace Impl
@@ -10,6 +11,7 @@ struct Texture;
 class Texture
 {
 public:
+	Texture(int width, int height, VkFormat format);
 	Texture(std::string filename);
 	~Texture();
 

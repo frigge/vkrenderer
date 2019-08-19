@@ -19,6 +19,13 @@ struct TextureIndices
 
 struct Graph;
 
+struct VertexAttribute
+{
+	std::string  name;
+	vk::Format   format;
+	VertexBuffer buffer;
+};
+
 struct AssetNode
 {
 	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
@@ -53,15 +60,16 @@ struct AssetNode
 	std::vector<vk::ImageView> albedoViews;
 	std::vector<vk::ImageView> specularViews;
 
-	std::string                name;
-	std::string                filepath;
-	geometryloader::Scene      objects;
-	VkMesh                     mesh;
-	GPUBuffer<HostVisible>     indirectBuffer;
-	std::vector<uint32_t>      material_to_object_mapping;
-	TextureIndices             textureIndices;
-	UniformBuffer              txIndicesBuffer;
-	std::vector<BufferRef>     txIndicesBufferRefs;
+	std::vector<VertexAttribute>        vertexAttributes;
+	std::string                         name;
+	std::string                         filepath;
+	geometryloader::Scene               objects;
+	VkMesh                              mesh;
+	GPUBuffer<HostVisible>              indirectBuffer;
+	std::vector<uint32_t>               material_to_object_mapping;
+	TextureIndices                      textureIndices;
+	UniformBuffer                       txIndicesBuffer;
+	std::vector<BufferRef>              txIndicesBufferRefs;
 };
 
 enum class OutputFormat
@@ -154,12 +162,12 @@ struct Graph
 	hashmap<std::string_view, uint32_t> outputMap;
 	hashmap<std::string_view, uint32_t> shaderNodeMap;
 	hashmap<std::string_view, uint32_t> assetNodeMap;
+	hashmap<std::string_view, uint32_t> vertexAttributeMap;
 
 	std::vector<Image>             imageStore;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
 	std::vector<ShaderNode>        shaderNodes;
 	std::vector<UniformBufferNode> uniformBufferNodes;
-	std::vector<VertexAttribute>   vertexAttributeNodes;
 };
 }

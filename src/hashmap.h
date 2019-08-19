@@ -109,12 +109,15 @@ public:
 
 	void insert(const Key &k, Value v)
 	{
-		auto idx = find_empty(k);
-
+		auto idx = find(k);
+		if (idx == ~0ul) {
+			idx = find_empty(k);
+			++size_;
+		}
+		
 		data_[idx]   = v;
 		filled_[idx] = Status::FILLED;
 		keys_[idx]   = k;
-		++size_;
 
 		if (size_ > capacity_ / 2) {
 			auto oldcapacity = capacity_;
@@ -125,16 +128,9 @@ public:
 
 	size_t size() const { return size_; }
 
-	size_t find(const Key &k) const
+	bool contains(const Key &k) const
 	{
-		size_t idx = get_idx(k);
-
-		// linear probing
-		while (keys_[idx] != k && filled_[idx] != Status::EMPTY)
-			idx = (++idx) % capacity_;
-		if (keys_[idx] != k) return ~0;
-
-		return idx;
+		return find(k) != ~0ul;
 	}
 
 	void remove(const Key &k)
@@ -152,7 +148,7 @@ public:
 	Value &operator[](const Key &key)
 	{
 		auto idx = find(key);
-		if (idx == ~0) throw std::runtime_error("KeyError");
+		if (idx == ~0ul) throw std::runtime_error("KeyError");
 
 		return data_[idx];
 	}
@@ -160,7 +156,7 @@ public:
 	const Value &operator[](const Key &key) const
 	{
 		auto idx = find(key);
-		if (idx == ~0) throw std::runtime_error("KeyError");
+		if (idx == ~0ul) throw std::runtime_error("KeyError");
 
 		return data_[idx];
 	}
@@ -172,6 +168,19 @@ private:
 		TOMBSTONE,
 		FILLED
 	};
+
+	size_t find(const Key &k) const
+	{
+		size_t idx = get_idx(k);
+
+		// linear probing
+		while ((keys_[idx] != k && filled_[idx] == Status::FILLED) ||
+		       filled_[idx] == Status::TOMBSTONE)
+			idx = (++idx) % capacity_;
+
+		if (keys_[idx] == k && filled_[idx] == Status::FILLED) return idx;
+		return ~0ul;
+	}
 
 	size_t get_idx(const Key &k) const
 	{

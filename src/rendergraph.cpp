@@ -393,9 +393,7 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 		                                                        ubo.bufferRefs);
 	}
 
-	bool has_vertices = false;
-	bool has_normals  = false;
-	bool has_uvs      = false;
+	hashmap<std::string, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		asset.init(graph, renderer);
@@ -412,22 +410,19 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 			renderer->passes[renderPassIdx].addUniformBufferBinding(
 			    renderer->ctx, asset.txIndicesBufferRefs);
 
-		if (!has_vertices) {
-			renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
-			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
-			has_vertices = true;
-		}
-
-		if (!has_normals && asset.mesh.normalBuffer.buffer.size > 0) {
-			renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
-			    sizeof(glm::vec3), vk::Format::eR32G32B32Sfloat);
-			has_normals = true;
-		}
-
-		if (!has_uvs && asset.mesh.coordBuffer.buffer.size > 0) {
-			renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
-			    sizeof(glm::vec2), vk::Format::eR32G32Sfloat);
-			has_uvs = true;
+		for (const auto &attrib : asset.vertexAttributes) {
+			if (!addedAttributes.contains(attrib.name)) {
+				addedAttributes.insert(attrib.name, true);
+				size_t size{0};
+				if (attrib.format == vk::Format::eR32G32B32Sfloat) {
+					size = sizeof(float) * 3;
+				}
+				else if (attrib.format == vk::Format::eR32G32Sfloat) {
+					size = sizeof(float) * 2;
+				}
+				renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
+				    size, attrib.format);
+			}
 		}
 	}
 

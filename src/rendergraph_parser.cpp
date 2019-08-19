@@ -135,7 +135,7 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 		if (kv.key == "filepath")
 			asset.filepath = kv.value;
 
-		else if (kv.key == "imageplane" && parse_bool(kv.value)) {
+		if (kv.key == "imageplane" && parse_bool(kv.value)) {
 			asset.objects.meshData.perVertex.positions = {
 			    {-1, 1, 0},
 			    {1, 1, 0},
@@ -146,6 +146,23 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 			asset.objects.meshData.perTriangle.indices = {0, 1, 2, 2, 3, 0};
 			asset.objects.meshData.perVertex.uvs       = {
                 {0, 1}, {1, 1}, {1, 0}, {0, 0}};
+		}
+		if (kv.key == "attributes") {
+			auto attributes = kv.value;
+			for (size_t i = 0; i < attributes.size();) {
+				auto name       = parse_next_token(attributes, i);
+				auto format_str = parse_next_token(attributes, ++i);
+
+				vk::Format format;
+				if (format_str == "rgb32")
+					format = vk::Format::eR32G32B32Sfloat;
+				if (format_str == "rg32")
+					format = vk::Format::eR32G32Sfloat;
+				if (format_str == "rgba8")
+					format = vk::Format::eR8G8B8A8Snorm;
+					
+				asset.vertexAttributes.push_back({std::string(name), format});
+			}
 		}
 	}
 }
@@ -168,17 +185,14 @@ hashmap<std::string_view, uint32_t> parse_ubo_nodes(
 	return nodeMap;
 }
 
-hashmap<std::string_view, uint32_t> parse_asset_nodes(
-    Graph &graph, const std::vector<Node> &nodes)
+void parse_asset_nodes(Graph &graph, const std::vector<Node> &nodes)
 {
-	hashmap<std::string_view, uint32_t> nodeMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::Asset) continue;
-		nodeMap.insert(node.name, graph.assetNodes.size());
+		graph.assetNodeMap.insert(node.name, graph.assetNodes.size());
 		graph.assetNodes.emplace_back();
 		parse_asset_settings(node, graph.assetNodes.back());
 	}
-	return nodeMap;
 }
 
 hashmap<std::string_view, uint32_t> parse_shader_nodes(
@@ -317,7 +331,7 @@ void parse_graph(Graph &                  graph,
                  uint32_t                 width,
                  uint32_t                 height)
 {
-	graph.assetNodeMap = parse_asset_nodes(graph, nodes);
+	parse_asset_nodes(graph, nodes);
 
 	hashmap<std::string_view, uint32_t> uboNodeMap =
 	    parse_ubo_nodes(graph, nodes);

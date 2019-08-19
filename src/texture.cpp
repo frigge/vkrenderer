@@ -1,6 +1,7 @@
 #include "texture.h"
 #include "img_io.h"
 #include "gli/gli.hpp"
+#include <vulkan/vulkan.hpp>
 
 namespace Impl
 {
@@ -8,13 +9,13 @@ struct Texture
 {
 	Texture() { }
 	virtual ~Texture() {}
-	virtual uint32_t size(int level) const = 0;
-	virtual uint32_t width(int level) const = 0;
+	virtual uint32_t size(int level) const   = 0;
+	virtual uint32_t width(int level) const  = 0;
 	virtual uint32_t height(int level) const = 0;
+	virtual void *   data()                  = 0;
 
 	int      format;
 	uint32_t levels;
-	void *   data;
 };
 
 struct TextureCompressed : public Texture
@@ -27,7 +28,6 @@ struct TextureCompressed : public Texture
 		format = tx.format();
 
 		levels =  tx.levels();
-		data = tx.data();
 	};
 
 	uint32_t size(int level) const override
@@ -41,41 +41,64 @@ struct TextureCompressed : public Texture
 	uint32_t width(int level) const override
 	{
 		return tx[level].extent().x;
-		// return std::max(tx[level].extent().x,
-		//            gli::block_extent((gli::format)format).x);
 	}
 
 	uint32_t height(int level) const override
 	{
 		return tx[level].extent().y;
-		// return std::max(tx[level].extent().y,
-		//            gli::block_extent((gli::format)format).y);
 	}
+
+	void *data() override { return tx.data(); }
 };
 
 struct TextureUncompressed : public Texture
 {
-	std::vector<uint8_t> data;
+	std::vector<uint8_t>  tx;
+	std::vector<uint32_t> mipmapSizes;
+	std::vector<uint32_t> mipmapWidth;
+	std::vector<uint32_t> mipmapHeight;
 
 	TextureUncompressed(std::string filename) {}
+	TextureUncompressed(int width, int height, VkFormat f)
+	{
+		format = f;
+		size_t s{width * height};
+		if (f == VK_FORMAT_R8G8B8A8_SNORM)
+			s *= sizeof(char) * 4;
+		else if (f == VK_FORMAT_R32G32B32A32_SFLOAT)
+			size_t s = width * height * sizeof(float) * 4;
+		mipmapSizes.emplace_back(s);
+		mipmapWidth.emplace_back(width);
+		mipmapHeight.emplace_back(height);
+		levels = 1;
+	}
 
 	uint32_t size(int level) const override
 	{
-		return 0;
+		if (level == -1)
+			return tx.size();
+		return mipmapSizes[level];
 	}
 
 	uint32_t width(int level) const override
 	{
-		return 0;
+		return mipmapWidth[level];
 	}
 
 	uint32_t height(int level) const override
 	{
-		return 0;
+		return mipmapHeight[level];
 	}
+
+	void *data() override { return tx.data(); }
 };
 
 }  // namespace Impl
+
+Texture::Texture(int width, int height, VkFormat format) :
+	m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, format)}
+{
+}
 
 Texture::Texture(std::string filename)
 {
@@ -116,5 +139,5 @@ int Texture::format() const
 
 void* Texture::data() const
 {
-	return m_pimpl->data;
+	return m_pimpl->data();
 }
