@@ -13,3 +13,6 @@
 [submodule "libs/include/tinyformat"]
 	path = libs/include/tinyformat
 	url = https://github.com/c42f/tinyformat
+[submodule "libs/include/container"]
+	path = libs/include/container
+	url = git@gitlab.com:frigge/container.git
