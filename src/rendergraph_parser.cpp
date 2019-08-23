@@ -19,6 +19,7 @@ enum class NodeType
 	RenderPass,
 	UniformBuffer,
 	Shader,
+	Image,
 	Error
 };
 
@@ -35,6 +36,7 @@ NodeType parse_type(std::string_view typestr)
 	if (typestr == "RenderPass") return NodeType::RenderPass;
 	if (typestr == "Shader") return NodeType::Shader;
 	if (typestr == "UniformBuffer") return NodeType::UniformBuffer;
+	if (typestr == "Image") return NodeType::Image;
 
 	return NodeType::Error;
 }
@@ -129,6 +131,13 @@ void parse_key_values(std::string_view str, Node &node, size_t &i)
 	}
 }
 
+vk::Format parse_format(std::string_view str)
+{
+	if (str == "rgba16") return vk::Format::eR16G16B16A16Sfloat;
+	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
+	return vk::Format(0);
+}
+
 void parse_asset_settings(const Node &node, AssetNode &asset)
 {
 	for (const auto &kv : node.settings) {
@@ -159,7 +168,7 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 				if (format_str == "rg32")
 					format = vk::Format::eR32G32Sfloat;
 				if (format_str == "rgba8")
-					format = vk::Format::eR8G8B8A8Snorm;
+					format = vk::Format::eR8G8B8A8Unorm;
 					
 				asset.vertexAttributes.push_back({std::string(name), format});
 			}
@@ -167,116 +176,115 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 	}
 }
 
-hashmap<std::string_view, uint32_t> parse_ubo_nodes(
-    Graph &graph, const std::vector<Node> &nodes)
+void parse_image_settings(const Node &node, ImageNode &imageNode)
 {
-	hashmap<std::string_view, uint32_t> nodeMap;
-	for (const auto &node : nodes) {
-		if (node.type != NodeType::UniformBuffer) continue;
-		nodeMap.insert(node.name, graph.uniformBufferNodes.size());
-
-		if (node.settings.size() != 1 || node.settings[0].key != "size")
-			throw std::runtime_error(
-			    "UniformBuffers must have a \"size\" field and nothing "
-			    "else");
-		size_t size = std::atoi(std::string(node.settings[0].value).data());
-		graph.uniformBufferNodes.push_back(size);
-	}
-	return nodeMap;
-}
-
-void parse_asset_nodes(Graph &graph, const std::vector<Node> &nodes)
-{
-	for (const auto &node : nodes) {
-		if (node.type != NodeType::Asset) continue;
-		graph.assetNodeMap.insert(node.name, graph.assetNodes.size());
-		graph.assetNodes.emplace_back();
-		parse_asset_settings(node, graph.assetNodes.back());
-	}
-}
-
-hashmap<std::string_view, uint32_t> parse_shader_nodes(
-    Graph &graph, const std::vector<Node> &nodes)
-{
-	hashmap<std::string_view, uint32_t> nodeMap;
-	for (const auto &node : nodes) {
-		if (node.type != NodeType::Shader) continue;
-		nodeMap.insert(node.name, graph.shaderNodes.size());
-		graph.shaderNodes.emplace_back();
-		auto &shaderNode = graph.shaderNodes.back();
-		for (const auto &kv : node.settings) {
-			if (kv.key == "vertex") shaderNode.vertexShader = kv.value;
-			if (kv.key == "fragment") shaderNode.fragmentShader = kv.value;
+	for (const auto &kv : node.settings) {
+		if (kv.key == "format") {
+			imageNode.format = parse_format(kv.value);
 		}
 	}
-	return nodeMap;
 }
 
-hashmap<std::string_view, uint32_t> parse_renderpass_nodes(
-    Graph &                                    graph,
-    const std::vector<Node> &                  nodes,
-    const hashmap<std::string_view, uint32_t> &assetNodeMap,
-    const hashmap<std::string_view, uint32_t> &uboNodeMap,
-    const hashmap<std::string_view, uint32_t> &shaderNodeMap)
+void parse_ubo_node(Graph &graph, const Node &node)
 {
-	hashmap<std::string_view, uint32_t> nodeMap;
-	for (const auto &node : nodes) {
-		if (node.type != NodeType::RenderPass) continue;
-		nodeMap.insert(node.name, graph.renderPassNodes.size());
-		graph.renderPassNodes.emplace_back(std::string(node.name));
+	if (node.type != NodeType::UniformBuffer) return;
+	graph.uboNodeMap.insert(std::string(node.name),
+							graph.uniformBufferNodes.size());
 
-		auto &renderpass = graph.renderPassNodes.back();
-		for (const auto &kv : node.settings) {
-			if (kv.key == "asset") {
-				uint32_t assetNodeIdx = assetNodeMap[kv.value];
-				renderpass.assets.emplace_back(assetNodeIdx);
-			}
-			if (kv.key == "depth") { renderpass.depth = parse_bool(kv.value); }
-			if (kv.key == "ubo") {
-				renderpass.uniformBuffers.emplace_back(uboNodeMap[kv.value]);
-			}
-			if (kv.key == "shader") {
-				renderpass.shaderNodeIdx = shaderNodeMap[kv.value];
-			}
-			if (kv.key == "clearcolor") {
-				glm::vec4 col;
-				size_t    i{0}, j{0};
-				auto      outputs = kv.value;
-				while (i < outputs.size()) {
-					col[j++] = std::atof(
-					    std::string(parse_next_token(outputs, i)).data());
-				}
-				renderpass.clearSettings.color = col;
-			}
+	if (node.settings.size() != 1 || node.settings[0].key != "size")
+		throw std::runtime_error(
+			"UniformBuffers must have a \"size\" field and nothing "
+			"else");
+	size_t size = std::atoi(std::string(node.settings[0].value).data());
+	graph.uniformBufferNodes.push_back(size);
+}
 
-			if (kv.key == "cleardepth") {
-				renderpass.clearSettings.depth =
-				    std::atof(std::string(kv.value).data());
+void parse_image_node(Graph &graph, const Node &node)
+{
+	if (node.type != NodeType::Image) return;
+	graph.imageNodeMap.insert(std::string(node.name),
+								graph.imageNodes.size());
+	graph.imageNodes.emplace_back();
+	graph.imageNodes.back().name = std::string(node.name);
+	parse_image_settings(node, graph.imageNodes.back());
+}
+
+void parse_asset_node(Graph &graph, const Node &node)
+{
+	if (node.type != NodeType::Asset) return;
+	graph.assetNodeMap.insert(std::string(node.name), graph.assetNodes.size());
+	graph.assetNodes.emplace_back();
+	parse_asset_settings(node, graph.assetNodes.back());
+}
+
+void parse_shader_node(Graph &graph, const Node &node)
+{
+	if (node.type != NodeType::Shader) return;
+	graph.shaderNodeMap.insert(std::string(node.name),
+								graph.shaderNodes.size());
+	graph.shaderNodes.emplace_back();
+	auto &shaderNode = graph.shaderNodes.back();
+	for (const auto &kv : node.settings) {
+		if (kv.key == "vertex") shaderNode.vertexShader = kv.value;
+		if (kv.key == "fragment") shaderNode.fragmentShader = kv.value;
+	}
+}
+
+void parse_renderpass_node(Graph &     graph,
+                           const Node &node,
+                           uint32_t    width,
+                           uint32_t    height)
+{
+	if (node.type != NodeType::RenderPass) return;
+	graph.renderPassNodeMap.insert(std::string(node.name),
+	                               graph.renderPassNodes.size());
+	graph.renderPassNodes.emplace_back(std::string(node.name), width, height);
+
+	auto &renderpass = graph.renderPassNodes.back();
+	for (const auto &kv : node.settings) {
+		if (kv.key == "asset") {
+			uint32_t assetNodeIdx = graph.assetNodeMap[std::string(kv.value)];
+			renderpass.assets.emplace_back(assetNodeIdx);
+		}
+		if (kv.key == "depth") { renderpass.depth = parse_bool(kv.value); }
+		if (kv.key == "ubo") {
+			renderpass.uniformBuffers.emplace_back(
+				graph.uboNodeMap[std::string(kv.value)]);
+		}
+		if (kv.key == "shader") {
+			renderpass.shaderNodeIdx =
+				graph.shaderNodeMap[std::string(kv.value)];
+		}
+		if (kv.key == "clearcolor") {
+			glm::vec4 col;
+			size_t    i{0}, j{0};
+			auto      outputs = kv.value;
+			while (i < outputs.size()) {
+				col[j++] = std::atof(
+					std::string(parse_next_token(outputs, i)).data());
 			}
+			renderpass.clearSettings.color = col;
+		}
+
+		if (kv.key == "cleardepth") {
+			renderpass.clearSettings.depth =
+				std::atof(std::string(kv.value).data());
 		}
 	}
-	return nodeMap;
-}
-
-OutputFormat parse_format(std::string_view str)
-{
-	if (str == "rgba16") return OutputFormat::RGBA16;
-	if (str == "rgba8") return OutputFormat::RGBA8;
-	if (str == "present") return OutputFormat::Present;
-	return OutputFormat::None;
 }
 
 std::vector<hashmap<std::string_view, uint32_t>> parse_renderpass_outputs(
-    Graph &                                   graph,
-    const std::vector<Node> &                 nodes,
-    const hashmap<std::string_view, uint32_t> nodeMap,
-    uint32_t                                  width,
-    uint32_t                                  height)
+    Graph &                  graph,
+    const std::vector<Node> &nodes,
+    uint32_t                 width,
+    uint32_t                 height)
 {
 	std::vector<hashmap<std::string_view, uint32_t>> outputMap;
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
-		auto &renderPassNode = graph.renderPassNodes[nodeMap[node.name]];
+		auto &renderPassNode =
+		    graph.renderPassNodes[graph.renderPassNodeMap[std::string(
+		        node.name)]];
 		outputMap.emplace_back();
 		for (const auto &kv : node.settings) {
 			if (kv.key != "outputs") continue;
@@ -284,14 +292,9 @@ std::vector<hashmap<std::string_view, uint32_t>> parse_renderpass_outputs(
 			size_t i{0};
 			auto   outputs = kv.value;
 			while (i < outputs.size()) {
-				auto output_name   = parse_next_token(outputs, i);
-				auto output_format = parse_next_token(outputs, ++i);
-
+				auto output_name = parse_next_token(outputs, i);
 				outputMap.back().insert(output_name, renderPassNode.outputs.size());
-				renderPassNode.outputs.push_back({std::string(output_name),
-				                                  width,
-				                                  height,
-				                                  parse_format(output_format)});
+				renderPassNode.outputs.push_back(graph.imageNodeMap[std::string(output_name)]);
 			}
 		}
 	}
@@ -301,26 +304,24 @@ std::vector<hashmap<std::string_view, uint32_t>> parse_renderpass_outputs(
 void parse_renderpass_inputs(
     Graph &                                                graph,
     const std::vector<Node> &                              nodes,
-    const hashmap<std::string_view, uint32_t>              nodeMap,
     const std::vector<hashmap<std::string_view, uint32_t>> outputMap,
     uint32_t                                               width,
     uint32_t                                               height)
 {
 	for (const auto &node : nodes) {
 		if (node.type != NodeType::RenderPass) continue;
-		auto &renderPassNode = graph.renderPassNodes[nodeMap[node.name]];
+		auto &renderPassNode =
+		    graph.renderPassNodes[graph.renderPassNodeMap[std::string(
+		        node.name)]];
 		for (const auto &kv : node.settings) {
 			if (kv.key != "inputs") continue;
 
 			size_t i{0};
 			auto   inputs = kv.value;
 			while (i < inputs.size()) {
-				auto input_node = parse_next_token(inputs, i);
-				auto output     = parse_next_token(inputs, ++i);
-				auto nodeIdx    = nodeMap[input_node];
-				renderPassNode.connectTexture(
-				    {uint32_t(nodeIdx),
-				     uint32_t(outputMap[nodeIdx][output])});
+				auto input_image = parse_next_token(inputs, i);
+				auto imageIdx = graph.imageNodeMap[std::string(input_image)];
+				renderPassNode.inputs.push_back(imageIdx);
 			}
 		}
 	}
@@ -331,21 +332,16 @@ void parse_graph(Graph &                  graph,
                  uint32_t                 width,
                  uint32_t                 height)
 {
-	parse_asset_nodes(graph, nodes);
+	for (const auto &node : nodes) {
+		parse_asset_node(graph, node);
+		parse_ubo_node(graph, node);
+		parse_image_node(graph, node);
+		parse_shader_node(graph, node);
+		parse_renderpass_node(graph, node, width, height);
+	}
 
-	hashmap<std::string_view, uint32_t> uboNodeMap =
-	    parse_ubo_nodes(graph, nodes);
-
-	graph.shaderNodeMap = parse_shader_nodes(graph, nodes);
-
-	hashmap<std::string_view, uint32_t> renderpassNodeMap =
-	    parse_renderpass_nodes(
-	        graph, nodes, graph.assetNodeMap, uboNodeMap, graph.shaderNodeMap);
-
-	auto outputMap = parse_renderpass_outputs(
-	    graph, nodes, renderpassNodeMap, width, height);
-	parse_renderpass_inputs(
-	    graph, nodes, renderpassNodeMap, outputMap, width, height);
+	auto outputMap = parse_renderpass_outputs(graph, nodes, width, height);
+	parse_renderpass_inputs(graph, nodes, outputMap, width, height);
 }
 }  // namespace
 
@@ -363,9 +359,7 @@ Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 
 	std::string_view str(file_content.data(), file_content.size());
 
-	std::vector<Node>                   nodes;
-	hashmap<std::string_view, uint32_t> nodeMap;
-
+	std::vector<Node> nodes;
 	for (size_t i = 0; i < str.size(); ++i) {
 		consume_all_ignorable(str, i);
 		switch (str[i]) {

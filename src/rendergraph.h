@@ -26,6 +26,19 @@ struct VertexAttribute
 	VertexBuffer buffer;
 };
 
+struct ImageNode
+{
+	void createImage(Graph *   graph,
+	                 Renderer *renderer,
+	                 uint32_t  width,
+	                 uint32_t  height);
+
+	std::string                name;
+	uint32_t                   idx{~0u};
+	std::vector<vk::ImageView> views;
+	vk::Format                 format;
+};
+
 struct AssetNode
 {
 	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
@@ -59,6 +72,7 @@ struct AssetNode
 
 	std::vector<vk::ImageView> albedoViews;
 	std::vector<vk::ImageView> specularViews;
+	std::vector<uint32_t>      images;
 
 	std::vector<VertexAttribute>        vertexAttributes;
 	std::string                         name;
@@ -70,25 +84,6 @@ struct AssetNode
 	TextureIndices                      textureIndices;
 	UniformBuffer                       txIndicesBuffer;
 	std::vector<BufferRef>              txIndicesBufferRefs;
-};
-
-enum class OutputFormat
-{
-	Present,
-	RGBA16 = (int)vk::Format::eR16G16B16A16Sfloat,
-	RGBA8 = (int)vk::Format::eR8G8B8A8Snorm,
-	None
-};
-
-struct RenderPassOutput
-{
-	void createOutputTextures(Graph *graph, Renderer *renderer);
-
-	std::string                name;
-	uint32_t                   width;
-	uint32_t                   height;
-	OutputFormat               format;
-	std::vector<vk::ImageView> views;
 };
 
 struct ShaderNode
@@ -116,58 +111,58 @@ struct UniformBufferNode
 	std::vector<BufferRef>     bufferRefs;
 };
 
-struct RenderPassConnection
-{
-	uint32_t node;
-	uint32_t output;
-};
-
 struct RenderPassNode
 {
-	RenderPassNode(std::string name);
+	RenderPassNode(std::string name, uint32_t width, uint32_t height);
 
-	void connectTexture(RenderPassConnection connection);
+	void connectTexture(uint32_t image);
 
 	void initPreDescriptorSets(Graph *graph, Renderer *renderer);
-	void initPostDescriptorSets(Renderer *renderer);
+	void initPostDescriptorSets(Graph *graph, Renderer *renderer);
 
 	void fillCommandBuffer(Graph *            graph,
 	                       Renderer *         renderer,
 	                       vk::CommandBuffer &cmd,
 	                       uint32_t           i);
 
-	void createOutputTextures(Graph *graph, Renderer *renderer);
+	void initImages(Graph *graph, Renderer *renderer);
 
-	uint32_t                          renderPassIdx{~0u};
-	std::string                       name;
-	std::vector<RenderPassOutput>     outputs;
-	std::vector<RenderPassConnection> connections;
-	std::vector<uint32_t>             assets;
-	std::vector<uint32_t>             uniformBuffers;
-	uint32_t                          shaderNodeIdx{~0u};
-	bool                              depth{true};
-	bool                              imagePlane{false};
+	uint32_t              renderPassIdx{~0u};
+	std::string           name;
+	std::vector<uint32_t> outputs;
+	std::vector<uint32_t> inputs;
+	std::vector<uint32_t> assets;
+	std::vector<uint32_t> uniformBuffers;
+	uint32_t              shaderNodeIdx{~0u};
+	bool                  depth{true};
+	bool                  imagePlane{false};
+
+	uint32_t width;
+	uint32_t height;
 
 	ClearValues clearSettings;
 };
 
 struct Graph
 {
+	Graph();
 	void configureRenderer(Renderer *renderer);
 
-	ShaderNode &getShaderNode(std::string_view name);
-	AssetNode & getAssetNode(std::string_view name);
+	ShaderNode &getShaderNode(std::string name);
+	AssetNode & getAssetNode(std::string name);
+	ImageNode& getImageNode(std::string name);
 
-	hashmap<std::string_view, uint32_t> uboMap;
-	hashmap<std::string_view, uint32_t> outputMap;
-	hashmap<std::string_view, uint32_t> shaderNodeMap;
-	hashmap<std::string_view, uint32_t> assetNodeMap;
-	hashmap<std::string_view, uint32_t> vertexAttributeMap;
+	hashmap<std::string, uint32_t> uboNodeMap;
+	hashmap<std::string, uint32_t> shaderNodeMap;
+	hashmap<std::string, uint32_t> assetNodeMap;
+	hashmap<std::string, uint32_t> imageNodeMap;
+	hashmap<std::string, uint32_t> renderPassNodeMap;
 
 	std::vector<Image>             imageStore;
 	std::vector<AssetNode>         assetNodes;
 	std::vector<RenderPassNode>    renderPassNodes;
 	std::vector<ShaderNode>        shaderNodes;
 	std::vector<UniformBufferNode> uniformBufferNodes;
+	std::vector<ImageNode>         imageNodes;
 };
 }

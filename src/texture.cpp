@@ -65,11 +65,14 @@ struct TextureUncompressed : public Texture
 		size_t s{width * height};
 		if (f == VK_FORMAT_R8G8B8A8_SNORM)
 			s *= sizeof(char) * 4;
+		if (f == VK_FORMAT_R8G8B8A8_UNORM)
+			s *= sizeof(char) * 4;
 		else if (f == VK_FORMAT_R32G32B32A32_SFLOAT)
 			size_t s = width * height * sizeof(float) * 4;
 		mipmapSizes.emplace_back(s);
 		mipmapWidth.emplace_back(width);
 		mipmapHeight.emplace_back(height);
+		tx.resize(s);
 		levels = 1;
 	}
 

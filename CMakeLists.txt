@@ -42,6 +42,7 @@ target_link_libraries(vkr PUBLIC
 
 target_include_directories(vkr PUBLIC
   libs/include
+  libs/include/container
   libs/include/gli
   Vulkan::Vulkan
   libs/VulkanMemoryAllocator/src)

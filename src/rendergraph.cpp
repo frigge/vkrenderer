@@ -3,6 +3,39 @@
 
 using namespace RenderGraph;
 
+void ImageNode::createImage(Graph *   graph,
+                            Renderer *renderer,
+                            uint32_t  width,
+                            uint32_t  height)
+{
+	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		if (name == "swapchain") {
+			format = renderer->ctx.getSwapchainFormat().format;
+			views.push_back(*renderer->ctx.swapchain.views[i]);
+		} else {
+			idx = graph->imageStore.size();
+			graph->imageStore.emplace_back(
+			    renderer->ctx.allocator,
+			    *renderer->ctx.dev,
+			    width,
+			    height,
+			    1,
+			    vk::Format(format),
+			    vk::ImageUsageFlagBits::eColorAttachment |
+			        vk::ImageUsageFlagBits::eSampled,
+			    vk::ImageAspectFlagBits::eColor);
+
+			renderer->ctx.setColorImageLayoutTransition(
+			    graph->imageStore.back().image,
+			    1,
+			    vk::ImageLayout::eUndefined,
+			    vk::ImageLayout::eShaderReadOnlyOptimal);
+
+			views.push_back(graph->imageStore.back().view);
+		}
+	}
+}
+
 void AssetNode::uploadGeometry(Renderer *            renderer,
                                VkMesh &              mesh,
                                geometryloader::Scene objects)
@@ -259,61 +292,24 @@ std::vector<uint32_t> ShaderNode::getFragmentShaderByteCode()
 	return fragmentShaderByteCode;
 }
 
-void RenderPassOutput::createOutputTextures(Graph *graph, Renderer *renderer)
-{
-	if (format == OutputFormat::Present) return;
-
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		graph->imageStore.emplace_back(
-		    renderer->ctx.allocator,
-		    *renderer->ctx.dev,
-		    width,
-		    height,
-		    1,
-		    vk::Format(format),
-		    vk::ImageUsageFlagBits::eColorAttachment |
-		        vk::ImageUsageFlagBits::eSampled,
-		    vk::ImageAspectFlagBits::eColor);
-
-		renderer->ctx.setColorImageLayoutTransition(
-		    graph->imageStore.back().image,
-		    1,
-		    vk::ImageLayout::eUndefined,
-		    vk::ImageLayout::eShaderReadOnlyOptimal);
-
-		views.push_back(graph->imageStore.back().view);
-	}
-}
-
-RenderPassNode::RenderPassNode(std::string name) :
-	name(name)
+RenderPassNode::RenderPassNode(std::string name, uint32_t width, uint32_t height) :
+	name(name), width(width), height(height)
 {
 }
 
-void RenderPassNode::initPostDescriptorSets(Renderer *renderer)
+void RenderPassNode::initPostDescriptorSets(Graph *graph, Renderer *renderer)
 {
-	uint32_t width  = 0;
-	uint32_t height = 0;
-
-	for (auto &output : outputs) {
-		if (output.format == OutputFormat::Present) {
-			for (auto &view : renderer->ctx.swapchain.views) {
-				output.views.push_back(*view);
-			}
-			auto format = renderer->ctx.getSwapchainFormat().format;
-			renderer->passes[renderPassIdx].addOutput(format, true);
-		} else {
-			renderer->passes[renderPassIdx].addOutput(vk::Format(output.format),
-			                                          false);
-		}
+	for (auto &outputIdx : outputs) {
+		auto &output = graph->imageNodes[outputIdx];
+		renderer->passes[renderPassIdx].addOutput(vk::Format(output.format),
+		                                          outputIdx == 0); // idx 0 is swapchain image
 	}
 
 	std::vector<vk::ImageView> views;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
-			width  = std::max(outputs[j].width, width);
-			height = std::max(outputs[j].height, height);
-			views.push_back(outputs[j].views[i]);
+			auto &output = graph->imageNodes[outputs[j]];
+			views.push_back(output.views[i]);
 		}
 	}
 	renderer->passes[renderPassIdx].init(renderer->ctx, width, height, views, depth);
@@ -368,14 +364,19 @@ void RenderPassNode::fillCommandBuffer(Graph *            graph,
 	cmd.endRenderPass();
 }
 
-void RenderPassNode::connectTexture(RenderPassConnection connection)
+void RenderPassNode::initImages(Graph *graph, Renderer *renderer)
 {
-	connections.push_back(connection);
+	for (auto imageIdx : outputs) {
+		auto &imageNode = graph->imageNodes[imageIdx];
+		if (imageNode.views.empty()) {
+			imageNode.createImage(graph, renderer, width, height);
+		}
+	}
 }
 
 void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 {
-	createOutputTextures(graph, renderer);
+	initImages(graph, renderer);
 
 	renderPassIdx = renderer->passes.size();
 	renderer->passes.emplace_back(&renderer->ctx, name);
@@ -426,30 +427,35 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 		}
 	}
 
-	for (auto connection : connections) {
-		auto &node   = graph->renderPassNodes[connection.node];
-		auto &output = node.outputs[connection.output];
+	for (auto imageIdx : inputs) {
+		auto &image = graph->imageNodes[imageIdx];
+		assert(image.views.size());
 		renderer->passes[renderPassIdx].addTextureBinding(renderer->ctx,
-		                                                  output.views);
+		                                                  image.views);
 	}
 }
 
-void RenderPassNode::createOutputTextures(Graph *graph, Renderer *renderer)
-{
-	auto offset = graph->imageStore.size();
-	for (size_t j = 0; j < outputs.size(); ++j) {
-		outputs[j].createOutputTextures(graph, renderer);
-	}
-}
-
-AssetNode& Graph::getAssetNode(std::string_view name)
+AssetNode& Graph::getAssetNode(std::string name)
 {
 	return assetNodes[assetNodeMap[name]];
 }
 
-ShaderNode& Graph::getShaderNode(std::string_view name)
+ShaderNode& Graph::getShaderNode(std::string name)
 {
 	return shaderNodes[shaderNodeMap[name]];
+}
+
+ImageNode& Graph::getImageNode(std::string name)
+{
+	return imageNodes[imageNodeMap[name]];
+}
+
+Graph::Graph()
+{
+	//hardcode swapchaing image
+	imageNodes.emplace_back();
+	imageNodes.back().name = "swapchain";
+	imageNodeMap.insert("swapchain", 0);
 }
 
 void Graph::configureRenderer(Renderer *renderer)
@@ -458,7 +464,7 @@ void Graph::configureRenderer(Renderer *renderer)
 	for (auto &pass : renderPassNodes) { pass.initPreDescriptorSets(this, renderer); }
 	renderer->ctx.setupDescriptorPool();
 
-	for (auto &pass : renderPassNodes) { pass.initPostDescriptorSets(renderer); }
+	for (auto &pass : renderPassNodes) { pass.initPostDescriptorSets(this, renderer); }
 	renderer->setupCommandBuffers();
 	auto &mesh = assetNodes[0].mesh;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
