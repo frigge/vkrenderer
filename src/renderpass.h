@@ -37,12 +37,11 @@ struct RenderPass
 	void setupFramebuffers(Device &device);
 	void setDepthImageLayoutTransition(Device &device);
 	void setColorImageLayoutTransition(Device &device);
-	void setupDescriptorSetLayout(Device &device);
-	void setupDescriptorSets(Device &device);
 	void beginRenderPass(vk::CommandBuffer cmd, ClearValues clearSettings, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffer);
+	void addConstant(uint32_t size);
 
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
 
@@ -65,18 +64,7 @@ struct RenderPass
 	std::vector<vk::UniqueFramebuffer>     framebuffers;
 	vk::AttachmentReference                depthAttachmentRef;
 
-	std::vector<vk::DescriptorSet>    descriptorSets;
-	vk::UniqueDescriptorSetLayout     descriptorSetLayout;
-
-	std::vector<vk::UniqueSampler>        inputSamplers;
-
-	std::vector<vk::ImageView> inputImages;
-	std::vector<BufferRef>  uboBuffers;
-
 	std::string name;
-
-	std::vector<size_t> uboBindings;
-	std::vector<size_t> inputImageBindings;
 
 	int8_t depthAttachmentIdx{-1};
 

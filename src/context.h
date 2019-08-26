@@ -2,7 +2,6 @@
 #include <vulkan/vulkan.hpp>
 #include "assimploader.h"
 #include "buffer.h"
-#include "pipeline.h"
 
 struct Device;
 

@@ -193,10 +193,6 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 void AssetNode::initGeometry(Renderer *renderer)
 {
-	if (!filepath.empty())
-		objects = geometryloader::load(filepath);
-
-	uploadGeometry(renderer, mesh, objects);
 
 	if (objects.object_names.empty())
 		return;
@@ -312,6 +308,9 @@ void RenderPassNode::initPostDescriptorSets(Graph *graph, Renderer *renderer)
 			views.push_back(output.views[i]);
 		}
 	}
+
+	for (uint32_t pc : pushConstants)
+		renderer->passes[renderPassIdx].addConstant(pc);
 	renderer->passes[renderPassIdx].init(renderer->ctx, width, height, views, depth);
 }
 
@@ -324,12 +323,10 @@ void RenderPassNode::fillCommandBuffer(Graph *            graph,
 	for (auto assetIdx : assets) {
 		auto &assetNode = graph->assetNodes[assetIdx];
 
-		std::vector<vk::Buffer> buffers = {
-		    assetNode.mesh.posBuffer.buffer.buffer};
-		if (assetNode.mesh.normalBuffer.buffer.buffer)
-			buffers.push_back(assetNode.mesh.normalBuffer.buffer.buffer);
-		if (assetNode.mesh.coordBuffer.buffer.buffer)
-			buffers.push_back(assetNode.mesh.coordBuffer.buffer.buffer);
+		std::vector<vk::Buffer> buffers;
+		buffers.reserve((assetNode.vertexAttributes.size()));
+		for (auto &attrib : assetNode.vertexAttributes)
+			buffers.push_back(attrib.buffer.buffer.buffer);
 
 		cmd.bindVertexBuffers(
 		    0,
@@ -343,7 +340,7 @@ void RenderPassNode::fillCommandBuffer(Graph *            graph,
 		    vk::PipelineBindPoint::eGraphics,
 		    *renderer->passes[renderPassIdx].pipeline.pipelineLayout,
 		    0,
-		    renderer->passes[renderPassIdx].descriptorSets[i],
+		    renderer->passes[renderPassIdx].pipeline.descriptorSets[i],
 		    {});
 
 		if (assetNode.indirectBuffer.buffer.buffer) {

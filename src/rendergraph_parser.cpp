@@ -170,6 +170,7 @@ void parse_asset_settings(const Node &node, AssetNode &asset)
 				if (format_str == "rgba8")
 					format = vk::Format::eR8G8B8A8Unorm;
 					
+				asset.vertexAttributeMap.insert(std::string(name), asset.vertexAttributes.size());
 				asset.vertexAttributes.push_back({std::string(name), format});
 			}
 		}
@@ -254,6 +255,13 @@ void parse_renderpass_node(Graph &     graph,
 		if (kv.key == "shader") {
 			renderpass.shaderNodeIdx =
 				graph.shaderNodeMap[std::string(kv.value)];
+		}
+		if (kv.key == "pushconstants") {
+			for (size_t i = 0; i < kv.value.size();) {
+				uint32_t size = std::atoi(
+				    std::string(parse_next_token(kv.value, i)).data());
+				renderpass.pushConstants.push_back(size);
+			}
 		}
 		if (kv.key == "clearcolor") {
 			glm::vec4 col;

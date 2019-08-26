@@ -23,10 +23,10 @@ struct BufferRef
 template<class Visibility>
 struct GPUBuffer
 {
-	vk::BufferCreateInfo   info;
-	BufferRef              buffer;
-	VmaAllocator           allocator;
-	VmaAllocation          allocation;
+	vk::BufferCreateInfo info;
+	BufferRef            buffer;
+	VmaAllocator         allocator;
+	VmaAllocation        allocation;
 
 	GPUBuffer() = default;
 

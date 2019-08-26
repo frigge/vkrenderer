@@ -12,15 +12,64 @@
 
 #include "pipeline.h"
 
-void GraphicsPipeline::init(vk::SurfaceCapabilitiesKHR capabilities, int colorAttachmentCnt, bool depth)
+void GraphicsPipeline::init(Device &       device,
+                            vk::RenderPass renderPass,
+                            int            colorAttachmentCnt,
+                            uint32_t       width,
+                            uint32_t       height,
+                            bool           depth)
 {
+	setupDescriptorSetLayout(device);
+	setupDescriptorSets(device);
+
 	initRasterizer();
 	initMultisampling();
 	initDepthTest(depth);
 	initColorBlendAttachment(colorAttachmentCnt);
 	initDynamicState();
-	initViewport(capabilities.currentExtent.width,
-	             capabilities.currentExtent.height);
+	initViewport(width, height);
+
+	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
+	if (descriptorSetLayout)
+		pipelineLayoutInfo.setSetLayoutCount(1).setPSetLayouts(
+		    &(*descriptorSetLayout));
+
+	if (!pushConstants.empty())
+		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
+		    .setPPushConstantRanges(pushConstants.data());
+	createPipelineLayout(*device.dev, pipelineLayoutInfo);
+	createGraphicsPipeline(*device.dev, renderPass, *pipelineLayout);
+}
+
+void GraphicsPipeline::addUniformBufferBinding(
+    Device &device, const std::vector<BufferRef> &buffers)
+{
+	auto ubocnt = buffers.size() / device.swapchain.images.size();
+	device.uboDescriptorCnt += ubocnt;
+	uboBindings.push_back(ubocnt);
+	for (const auto &b : buffers) {
+		uboBuffers.push_back(b);
+	}
+}
+
+void GraphicsPipeline::addTextureBinding(Device &                   device,
+                                         std::vector<vk::ImageView> images)
+{
+	auto imagecnt = images.size() / device.swapchain.images.size();
+	device.combinedImageSamplerDescriptorCnt += imagecnt;
+	inputImageBindings.push_back(imagecnt);
+
+	for (const auto &img : images)
+		inputImages.push_back(img);
+}
+
+void GraphicsPipeline::addConstant(uint32_t size)
+{
+	uint32_t offset{0};
+	if (!pushConstants.empty())
+		offset = pushConstants.back().offset + pushConstants.back().size;
+	pushConstants.push_back(
+	    {vk::ShaderStageFlagBits::eAllGraphics, offset, size});
 }
 
 void GraphicsPipeline::addVertexAttribute(size_t size, vk::Format format)
@@ -60,6 +109,133 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	    .setPViewports(&viewport)
 	    .setScissorCount(1)
 	    .setPScissors(&scissor);
+}
+
+void GraphicsPipeline::setupDescriptorSetLayout(Device &device)
+{
+	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
+	vk::DescriptorSetLayoutBinding uboLayoutBinding;
+
+	std::vector<vk::DescriptorSetLayoutBinding> bindings;
+	int totalDescriptors = 0;
+	for (int i = 0; i < inputImageBindings.size(); ++i) {
+		bindings.emplace_back();
+		bindings.back().setBinding(i)
+			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+			.setDescriptorCount(inputImageBindings[i])
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+
+		totalDescriptors += inputImageBindings[i];
+	}
+
+	for (int i = 0; i < uboBindings.size(); ++i) {
+		bindings.emplace_back();
+		bindings.back().setBinding(i + inputImageBindings.size())
+			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+			.setDescriptorCount(uboBindings[i])
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
+	if (!bindings.empty()) {
+		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
+		descriptorSetLayoutInfo.setBindingCount(bindings.size())
+		    .setPBindings(bindings.data());
+
+		descriptorSetLayout = device.dev->createDescriptorSetLayoutUnique(
+		    descriptorSetLayoutInfo);
+	}
+}
+
+void GraphicsPipeline::setupDescriptorSets(Device &device)
+{
+	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
+	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
+	                                             *descriptorSetLayout);
+
+	vk::DescriptorSetAllocateInfo allocInfo;
+	allocInfo.setDescriptorPool(*device.descriptorPool)
+	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
+	    .setPSetLayouts(layouts.data());
+
+	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
+
+	vk::SamplerCreateInfo samplerInfo;
+	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
+		.setMagFilter(vk::Filter::eLinear)
+		.setMinFilter(vk::Filter::eLinear)
+		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
+		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
+		.setMaxAnisotropy(1.0f)
+		.setMaxLod(12.0f)
+		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
+
+	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
+	auto sampler = *inputSamplers.back();
+
+	unsigned imageOffset           = 0;
+	unsigned descriptorWriteOffset = 0;
+
+	std::vector<vk::WriteDescriptorSet> descriptorWrites(
+		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
+	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+
+	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
+		for (size_t k = 0; k < descriptorSets.size(); ++k) {
+			auto *info = &imageInfos[imageOffset];
+			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
+				imageInfos[imageOffset]
+				    .setSampler(sampler)
+				    .setImageView(inputImages[imageOffset++])
+				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
+			}
+			descriptorWrites[descriptorWriteOffset++]
+			    .setDstBinding(i)
+			    .setDstSet(descriptorSets[k])
+			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+			    .setDescriptorCount(inputImageBindings[i])
+			    .setPImageInfo(info);
+		}
+	}
+
+	std::vector<vk::DescriptorBufferInfo> bufferInfo(uboBuffers.size());
+	unsigned uboOffset = 0;
+	for (size_t i = 0; i < uboBindings.size(); ++i) {
+		for (size_t k = 0; k < descriptorSets.size(); ++k) {
+			auto *info = &bufferInfo[uboOffset];
+			for (size_t j = 0; j < uboBindings[i]; ++j) {
+				bufferInfo[uboOffset].setBuffer(uboBuffers[uboOffset].buffer)
+					.setRange(uboBuffers[uboOffset].size);
+				++uboOffset;
+			}
+			descriptorWrites[descriptorWriteOffset++]
+				.setDstSet(descriptorSets[k])
+				.setDstBinding(inputImageBindings.size() + i)
+				.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+				.setDescriptorCount(uboBindings[i])
+				.setPBufferInfo(info);
+		}
+	}
+	device.dev->updateDescriptorSets(
+	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
+}
+
+void GraphicsPipeline::bind(vk::CommandBuffer cmd,
+                            uint32_t          width,
+                            uint32_t          height)
+{
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
+
+	vk::Rect2D scissor;
+	scissor.setExtent({width, height});
+	vk::Viewport viewport{0,
+	                      0,
+	                      float(width),
+	                      float(height),
+	                      0.0f,
+	                      1.f};
+	cmd.setViewport(0, {viewport});
+	cmd.setScissor(0, {scissor});
 }
 
 void GraphicsPipeline::initRasterizer()

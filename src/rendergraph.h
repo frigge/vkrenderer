@@ -75,6 +75,7 @@ struct AssetNode
 	std::vector<uint32_t>      images;
 
 	std::vector<VertexAttribute>        vertexAttributes;
+	hashmap<std::string, uint32_t>      vertexAttributeMap;
 	std::string                         name;
 	std::string                         filepath;
 	geometryloader::Scene               objects;
@@ -83,6 +84,7 @@ struct AssetNode
 	std::vector<uint32_t>               material_to_object_mapping;
 	TextureIndices                      textureIndices;
 	UniformBuffer                       txIndicesBuffer;
+	IndexBuffer                         meshIndexBuffer;
 	std::vector<BufferRef>              txIndicesBufferRefs;
 };
 
@@ -133,6 +135,7 @@ struct RenderPassNode
 	std::vector<uint32_t> inputs;
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> uniformBuffers;
+	std::vector<uint32_t> pushConstants;
 	uint32_t              shaderNodeIdx{~0u};
 	bool                  depth{true};
 	bool                  imagePlane{false};

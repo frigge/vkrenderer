@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.hpp>
 #include <unordered_map>
+#include "context.h"
 
 struct VertexAttributes
 {
@@ -12,6 +13,55 @@ struct VertexAttributes
 
 struct GraphicsPipeline
 {
+	struct ShaderInfo
+	{
+		std::vector<uint32_t>  byteCode;
+		vk::UniqueShaderModule module;
+	};
+
+	GraphicsPipeline() = default;
+
+	void init(Device &       device,
+	          vk::RenderPass renderPass,
+	          int            colorAttachmentCnt,
+	          uint32_t       width,
+	          uint32_t       height,
+	          bool           depth);
+
+	void initInputAssembly();
+	void initViewport(uint32_t width, uint32_t height);
+	void initRasterizer();
+	void initMultisampling();
+	void initDepthTest(bool depth);
+	void initColorBlendAttachment(int ColorAttachmentCnt);
+	void initDynamicState();
+
+	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);
+
+	void createPipelineLayout(vk::Device                   device,
+	                          vk::PipelineLayoutCreateInfo createInfo);
+
+	std::vector<char> readShader(std::string filepath) const;
+
+	void createGraphicsPipeline(vk::Device         device,
+	                            vk::RenderPass     renderPass,
+	                            vk::PipelineLayout pipelineLayout);
+
+	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
+
+	void addVertexAttribute(size_t size, vk::Format format);
+	void addUniformBufferBinding(Device &                      device,
+	                             const std::vector<BufferRef> &buffers);
+	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
+	void addConstant(uint32_t size);
+
+	void setupDescriptorSetLayout(Device &device);
+	void setupDescriptorSets(Device &device);
+
+	void addShader(vk::ShaderStageFlagBits stages,
+	               std::vector<uint32_t>   byteCode);
+
+	//data member
 	vk::UniquePipeline                                 pipeline;
 	vk::UniquePipelineLayout                           pipelineLayout;
 	vk::PipelineVertexInputStateCreateInfo             vertexInputInfo;
@@ -27,39 +77,18 @@ struct GraphicsPipeline
 	vk::Viewport                                       viewport;
 	vk::Rect2D                                         scissor;
 	std::array<vk::DynamicState, 2>                    dynamicState;
+	std::vector<vk::PushConstantRange>                 pushConstants;
 
-	struct ShaderInfo
-	{
-		std::vector<uint32_t>  byteCode;
-		vk::UniqueShaderModule module;
-	};
+	std::vector<size_t> uboBindings;
+	std::vector<size_t> inputImageBindings;
 
-	void addVertexAttribute(size_t size, vk::Format format);
+	std::vector<vk::DescriptorSet> descriptorSets;
+	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
+
+	std::vector<vk::UniqueSampler>        inputSamplers;
+
+	std::vector<vk::ImageView> inputImages;
+	std::vector<BufferRef>     uboBuffers;
 
 	std::unordered_map<vk::ShaderStageFlagBits, ShaderInfo> shaders;
-
-	GraphicsPipeline() = default;
-
-	void init(vk::SurfaceCapabilitiesKHR capabilities,
-	          int                        colorAttachmentCnt,
-	          bool                       depth);
-	void initInputAssembly();
-	void initViewport(uint32_t width, uint32_t height);
-	void initRasterizer();
-	void initMultisampling();
-	void initDepthTest(bool depth);
-	void initColorBlendAttachment(int ColorAttachmentCnt);
-	void initDynamicState();
-	void addShader(vk::ShaderStageFlagBits stages,
-	               std::vector<uint32_t>   byteCode);
-	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);
-
-	void createPipelineLayout(vk::Device                   device,
-	                          vk::PipelineLayoutCreateInfo createInfo);
-
-	std::vector<char> readShader(std::string filepath) const;
-
-	void createGraphicsPipeline(vk::Device         device,
-	                            vk::RenderPass     renderPass,
-	                            vk::PipelineLayout pipelineLayout);
 };
