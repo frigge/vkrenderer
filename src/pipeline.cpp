@@ -7,7 +7,7 @@
 #include "glm_include.h"
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <tinyformat/tinyformat.h>
+#include <fmt/format.h>
 #include "debug_helper.h"
 
 #include "pipeline.h"

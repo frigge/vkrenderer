@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.10)
 
 project(vkrenderer)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 find_package(Vulkan REQUIRED)
 find_package(assimp REQUIRED)
 
@@ -13,6 +16,7 @@ set(files
   src/renderer.cpp
   src/renderpass.cpp
   src/rendergraph.cpp
+  src/parser_base.cpp
   src/rendergraph_parser.cpp
   src/swapchain.cpp
   src/texture.cpp
@@ -30,6 +34,8 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 
 endif()
 
+add_subdirectory("libs/include/fmt")
+
 add_library(vkr ${files} ${tracy_files})
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
@@ -38,7 +44,8 @@ link_directories(${ASSIMP_LIBRARY_DIRS})
 
 target_link_libraries(vkr PUBLIC
   ${ASSIMP_LIBRARIES}
-  ${Vulkan_LIBRARIES})
+  ${Vulkan_LIBRARIES}
+  fmt::fmt)
 
 target_include_directories(vkr PUBLIC
   libs/include

@@ -36,37 +36,28 @@ void ImageNode::createImage(Graph *   graph,
 	}
 }
 
-void AssetNode::uploadGeometry(Renderer *            renderer,
-                               VkMesh &              mesh,
-                               geometryloader::Scene objects)
+void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
-	if (objects.meshData.perVertex.positions.empty()) return;
+	for (const auto &attribIdx : vertexAttributes) {
+		auto &attrib = graph->vertexAttributeNodes[attribIdx];
+		if (attrib.size > 0 &&! attrib.buffer.buffer.buffer) {
+			attrib.buffer = VertexBuffer(renderer->ctx.allocator, attrib.size);
+		}
+		if (!attrib.data.empty()) {
+			RenderGraph::AssetNode::uploadData(
+			    renderer, attrib.data, attrib.buffer);
+		}
+	}
+}
 
-	mesh.posBuffer = VertexBuffer(
-	    renderer->ctx.allocator,
-	    objects.meshData.perVertex.positions.size() * sizeof(glm::vec3));
-	uploadData(renderer, objects.meshData.perVertex.positions, mesh.posBuffer);
-
+void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
+{
 	mesh.indexBuffer = IndexBuffer(
 	    renderer->ctx.allocator,
 	    objects.meshData.perTriangle.indices.size() * sizeof(uint32_t));
 
-	uploadData(
+	RenderGraph::AssetNode::uploadData(
 	    renderer, objects.meshData.perTriangle.indices, mesh.indexBuffer);
-
-	if (!objects.meshData.perVertex.normals.empty()) {
-		mesh.normalBuffer = VertexBuffer(
-		    renderer->ctx.allocator,
-		    objects.meshData.perVertex.normals.size() * sizeof(glm::vec3));
-		uploadData(
-		    renderer, objects.meshData.perVertex.normals, mesh.normalBuffer);
-	}
-	if (!objects.meshData.perVertex.uvs.empty()) {
-		mesh.coordBuffer = VertexBuffer(
-		    renderer->ctx.allocator,
-		    objects.meshData.perVertex.uvs.size() * sizeof(glm::vec2));
-		uploadData(renderer, objects.meshData.perVertex.uvs, mesh.coordBuffer);
-	}
 }
 
 void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
@@ -191,8 +182,10 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 	}
 }
 
-void AssetNode::initGeometry(Renderer *renderer)
+void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
+	createGeometryBuffers(graph, renderer);
+	uploadGeometry(graph, renderer);
 
 	if (objects.object_names.empty())
 		return;
@@ -241,13 +234,8 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 {
 	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 
-	initGeometry(renderer);
+	initGeometry(graph, renderer);
 	loadTextures(graph, renderer);
-}
-
-UniformBufferNode::UniformBufferNode(size_t size) :
-	byteSize(size)
-{
 }
 
 void UniformBufferNode::createBuffer(Renderer *renderer)
@@ -263,7 +251,7 @@ std::vector<uint32_t> ShaderNode::readShader(std::string filepath) const
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
 		throw std::runtime_error(
-		    tfm::format("could not open shader file %s", filepath));
+		    fmt::format("could not open shader file %s", filepath));
 	}
 
 	uint32_t size = file.tellg();
@@ -325,8 +313,10 @@ void RenderPassNode::fillCommandBuffer(Graph *            graph,
 
 		std::vector<vk::Buffer> buffers;
 		buffers.reserve((assetNode.vertexAttributes.size()));
-		for (auto &attrib : assetNode.vertexAttributes)
+		for (auto &attribIdx : assetNode.vertexAttributes) {
+			auto &attrib = graph->vertexAttributeNodes[attribIdx];
 			buffers.push_back(attrib.buffer.buffer.buffer);
+		}
 
 		cmd.bindVertexBuffers(
 		    0,
@@ -408,18 +398,18 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 			renderer->passes[renderPassIdx].addUniformBufferBinding(
 			    renderer->ctx, asset.txIndicesBufferRefs);
 
-		for (const auto &attrib : asset.vertexAttributes) {
+		for (const auto &attribIdx : asset.vertexAttributes) {
+			auto &attrib = graph->vertexAttributeNodes[attribIdx];
 			if (!addedAttributes.contains(attrib.name)) {
 				addedAttributes.insert(attrib.name, true);
-				size_t size{0};
+				size_t stride{0};
 				if (attrib.format == vk::Format::eR32G32B32Sfloat) {
-					size = sizeof(float) * 3;
-				}
-				else if (attrib.format == vk::Format::eR32G32Sfloat) {
-					size = sizeof(float) * 2;
+					stride = sizeof(float) * 3;
+				} else if (attrib.format == vk::Format::eR32G32Sfloat) {
+					stride = sizeof(float) * 2;
 				}
 				renderer->passes[renderPassIdx].pipeline.addVertexAttribute(
-				    size, attrib.format);
+				    stride, attrib.format);
 			}
 		}
 	}
@@ -432,9 +422,24 @@ void RenderPassNode::initPreDescriptorSets(Graph *graph, Renderer *renderer)
 	}
 }
 
+VertexAttributeNode& Graph::getVertexAttributeNode(std::string name)
+{
+	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
+}
+
 AssetNode& Graph::getAssetNode(std::string name)
 {
 	return assetNodes[assetNodeMap[name]];
+}
+
+RenderPassNode& Graph::getRenderPassNode(std::string name)
+{
+	return renderPassNodes[renderPassNodeMap[name]];
+}
+
+UniformBufferNode& Graph::getUniformBufferNode(std::string name)
+{
+	return uniformBufferNodes[uboNodeMap[name]];
 }
 
 ShaderNode& Graph::getShaderNode(std::string name)
@@ -463,7 +468,6 @@ void Graph::configureRenderer(Renderer *renderer)
 
 	for (auto &pass : renderPassNodes) { pass.initPostDescriptorSets(this, renderer); }
 	renderer->setupCommandBuffers();
-	auto &mesh = assetNodes[0].mesh;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		auto cmd = renderer->beginRecordCommandBuffer(i);
 		for (auto &node : renderPassNodes) {

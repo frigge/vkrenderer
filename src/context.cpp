@@ -1,4 +1,3 @@
-#include <unordered_map>
 #include <string>
 #include <fstream>
 
@@ -21,28 +20,46 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
     const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
     void *                                      pUserData)
 {
-	static std::unordered_map<VkDebugUtilsMessageSeverityFlagBitsEXT,
-	                          std::string>
-	    severityStrings = {
-	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT, "Verbose"},
-	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT, "Info"},
-	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT, "Warning"},
-	        {VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT, "Error"},
-	    };
+	const char *typeString{nullptr};
+	const char *severityString{nullptr};
 
-	static std::unordered_map<VkDebugUtilsMessageTypeFlagsEXT, std::string>
-	    typeStrings = {
-	        {VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT, "General"},
-	        {VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT, "Validation"},
-	        {VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT, "Performance"},
-	    };
+	switch (messageType) {
+	case VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT:
+		typeString = "General";
+		break;
+	case VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT:
+		typeString = "Validation";
+		break;
+	case VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT:
+		typeString = "Performance";
+		break;
+	default:
+		break;
+	}
+
+	switch (messageSeverity) {
+	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT:
+		severityString = "Verbose";
+		break;
+	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT:
+		severityString = "Info";
+		break;
+	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT:
+		severityString = "Warning";
+		break;
+	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT:
+		severityString = "Error";
+		break;
+	default:
+		break;
+	}
 
 	if (messageSeverity >= DEBUG_LEVEL)
-		tfm::printf("[%s %s (%s)]: %s\n",
-		            typeStrings[messageType],
-		            severityStrings[messageSeverity],
-		            pCallbackData->pMessageIdName,
-		            pCallbackData->pMessage);
+		printf("[%s %s (%s)]: %s\n",
+		       typeString,
+		       severityString,
+		       pCallbackData->pMessageIdName,
+		       pCallbackData->pMessage);
 	return VK_FALSE;
 }
 
@@ -55,7 +72,6 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 
 #ifdef DEBUG
 	layers.push_back("VK_LAYER_LUNARG_standard_validation");
-	// layers.push_back("VK_LAYER_RENDERDOC_Capture");
 	extensions.push_back("VK_EXT_debug_utils");
 #endif
 
@@ -142,7 +158,7 @@ uint32_t Device::findSuitableQueueFamily()
 	std::vector<vk::QueueFamilyProperties> queueFamilies =
 	    physicalDevice.getQueueFamilyProperties();
 
-	tfm::printf("found %i QueueFamilies\n", queueFamilies.size());
+	printf("found %lu QueueFamilies\n", queueFamilies.size());
 	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
 		auto fam = queueFamilies[i];
 		if (fam.queueFlags & vk::QueueFlagBits::eGraphics) { return i; }
@@ -185,13 +201,13 @@ bool Device::checkSwapchainSupport()
 	swapchain.details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
 
 	auto formatCnt = swapchain.details.formats.size();
-	tfm::printf("found %i surface formats\n", formatCnt);
+	printf("found %lu surface formats\n", formatCnt);
 
 	swapchain.details.presentModes =
 	    physicalDevice.getSurfacePresentModesKHR(surface);
 
 	auto presentCnt = swapchain.details.presentModes.size();
-	tfm::printf("found %i presentModes\n", presentCnt);
+	printf("found %lu presentModes\n", presentCnt);
 
 	return presentCnt > 0 && formatCnt > 0;
 }
@@ -205,7 +221,7 @@ void Device::setupDevice()
 		throw std::runtime_error("No GPU with Vulkan support available\n");
 	}
 
-	tfm::printf("found %i device(s)\n", devices.size());
+	printf("found %lu device(s)\n", devices.size());
 
 	// only try to find another device if default one is not suitable
 	if (!isDeviceSuitable(devices[defaultDeviceIdx])) {

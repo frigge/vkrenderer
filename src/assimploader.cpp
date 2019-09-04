@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-#include <tinyformat/tinyformat.h>
 #include "debug_helper.h"
 
 #include "assimploader.h"
@@ -74,7 +73,7 @@ private:
 	{
 		for (int i = 0; i < n->mNumMeshes; ++i) {
 			auto*       mesh = scene->mMeshes[n->mMeshes[i]];
-			std::string name = tfm::format("%s_mesh%i", n->mName.C_Str(), i);
+			std::string name = fmt::format("%s_mesh%i", n->mName.C_Str(), i);
 			parseMesh(mesh, worldTrans(n), name);
 		}
 
@@ -205,10 +204,10 @@ private:
 		aiString ainame;
 		aim->Get(AI_MATKEY_NAME, ainame);
 		std::string name(ainame.C_Str());
-		tfm::printf("material name: %s, size: %i, aiString struct size: %i\n",
-		            name,
-		            ainame.length,
-		            sizeof(aiString));
+		// fmt::printf("material name: %s, size: %i, aiString struct size: %i\n",
+		//             name,
+		//             ainame.length,
+		//             sizeof(aiString));
 		impscene.material_names[idx] = name;
 
 		glm::vec3 col(diff[0], diff[1], diff[2]);

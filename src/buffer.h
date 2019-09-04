@@ -74,6 +74,8 @@ struct GPUBuffer
 	GPUBuffer &operator=(const GPUBuffer &other) = delete;
 	GPUBuffer &operator=(GPUBuffer &&other)
 	{
+		if (buffer.buffer) destroy();
+
 		buffer              = other.buffer;
 		other.buffer.buffer = nullptr;
 		info                = other.info;

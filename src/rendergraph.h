@@ -19,11 +19,13 @@ struct TextureIndices
 
 struct Graph;
 
-struct VertexAttribute
+struct VertexAttributeNode
 {
-	std::string  name;
-	vk::Format   format;
-	VertexBuffer buffer;
+	std::string        name;
+	uint32_t           size{0};
+	vk::Format         format{0};
+	VertexBuffer       buffer;
+	std::vector<float> data;
 };
 
 struct ImageNode
@@ -41,12 +43,12 @@ struct ImageNode
 
 struct AssetNode
 {
-	static void uploadGeometry(Renderer *renderer, VkMesh &mesh, geometryloader::Scene objects);
-
-	void initGeometry(Renderer *renderer);
+	void initGeometry(Graph *graph, Renderer *renderer);
 	void loadTextures(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
 
+	void createGeometryBuffers(Graph *graph, Renderer *renderer);
+	void uploadGeometry(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 	vk::ImageView loadTexture(Renderer *          renderer,
@@ -54,7 +56,7 @@ struct AssetNode
 	                          std::vector<Image> &texture_storage);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer *renderer, std::vector<T> &data, Buffer &buffer)
+	static void uploadData(Renderer *renderer, const std::vector<T> &data, Buffer &buffer)
 	{
 		auto device    = *renderer->ctx.dev;
 		auto allocator = renderer->ctx.allocator;
@@ -74,18 +76,17 @@ struct AssetNode
 	std::vector<vk::ImageView> specularViews;
 	std::vector<uint32_t>      images;
 
-	std::vector<VertexAttribute>        vertexAttributes;
-	hashmap<std::string, uint32_t>      vertexAttributeMap;
-	std::string                         name;
-	std::string                         filepath;
-	geometryloader::Scene               objects;
-	VkMesh                              mesh;
-	GPUBuffer<HostVisible>              indirectBuffer;
-	std::vector<uint32_t>               material_to_object_mapping;
-	TextureIndices                      textureIndices;
-	UniformBuffer                       txIndicesBuffer;
-	IndexBuffer                         meshIndexBuffer;
-	std::vector<BufferRef>              txIndicesBufferRefs;
+	std::vector<uint32_t>  vertexAttributes;
+	std::string            name;
+	std::string            filepath;
+	geometryloader::Scene  objects;
+	VkMesh                 mesh;
+	GPUBuffer<HostVisible> indirectBuffer;
+	std::vector<uint32_t>  material_to_object_mapping;
+	TextureIndices         textureIndices;
+	UniformBuffer          txIndicesBuffer;
+	IndexBuffer            meshIndexBuffer;
+	std::vector<BufferRef> txIndicesBufferRefs;
 };
 
 struct ShaderNode
@@ -103,8 +104,6 @@ struct ShaderNode
 
 struct UniformBufferNode
 {
-	UniformBufferNode(size_t size);
-
 	void createBuffer(Renderer *renderer);
 
 	std::string                name;
@@ -151,21 +150,26 @@ struct Graph
 	Graph();
 	void configureRenderer(Renderer *renderer);
 
-	ShaderNode &getShaderNode(std::string name);
-	AssetNode & getAssetNode(std::string name);
-	ImageNode& getImageNode(std::string name);
+	VertexAttributeNode &getVertexAttributeNode(std::string name);
+	AssetNode &          getAssetNode(std::string name);
+	RenderPassNode &     getRenderPassNode(std::string name);
+	UniformBufferNode &  getUniformBufferNode(std::string name);
+	ShaderNode &         getShaderNode(std::string name);
+	ImageNode &          getImageNode(std::string name);
 
+	hashmap<std::string, uint32_t> vertexAttributeNodeMap;
+	hashmap<std::string, uint32_t> assetNodeMap;
+	hashmap<std::string, uint32_t> renderPassNodeMap;
 	hashmap<std::string, uint32_t> uboNodeMap;
 	hashmap<std::string, uint32_t> shaderNodeMap;
-	hashmap<std::string, uint32_t> assetNodeMap;
 	hashmap<std::string, uint32_t> imageNodeMap;
-	hashmap<std::string, uint32_t> renderPassNodeMap;
 
-	std::vector<Image>             imageStore;
-	std::vector<AssetNode>         assetNodes;
-	std::vector<RenderPassNode>    renderPassNodes;
-	std::vector<ShaderNode>        shaderNodes;
-	std::vector<UniformBufferNode> uniformBufferNodes;
-	std::vector<ImageNode>         imageNodes;
+	std::vector<Image>               imageStore;
+	std::vector<VertexAttributeNode> vertexAttributeNodes;
+	std::vector<AssetNode>           assetNodes;
+	std::vector<RenderPassNode>      renderPassNodes;
+	std::vector<UniformBufferNode>   uniformBufferNodes;
+	std::vector<ShaderNode>          shaderNodes;
+	std::vector<ImageNode>           imageNodes;
 };
 }

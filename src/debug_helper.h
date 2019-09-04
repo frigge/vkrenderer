@@ -3,7 +3,7 @@
 
 #include <vector>
 #include "glm_include.h"
-#include <tinyformat/tinyformat.h>
+#include <fmt/core.h>
 #include "iostream"
 
 template<typename T>
@@ -64,15 +64,16 @@ void print_helper(const T &first, const Args&... tail)
 	print_helper(tail...);
 }
 
-#define dbreached tfm::printf("reached %s:%s\n", __PRETTY_FUNCTION__, __LINE__)
+#define dbreached fmt::print("reached {}:{}\n", __PRETTY_FUNCTION__, __LINE__)
 
-#define dbarg(x) tfm::format("%s: %s", #x, x)
+#define dbarg(x) fmt::format("{}: {}", #x, x)
+
 #ifdef DEBUG
 #define dbout(...)                                                     \
 	do {                                                               \
-		std::cout << __PRETTY_FUNCTION__ << ":" << __LINE__ << "\n\t"; \
+		fmt::print("{}:{}\n\t", __PRETTY_FUNCTION__ , __LINE__);	   \
 		print_helper(__VA_ARGS__);                                     \
-		std::cout << std::endl;                                        \
+		fmt::print("\n");	   \
 	} while (0)
 #else
 #define dbout(...) /**/

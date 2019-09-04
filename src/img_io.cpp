@@ -21,7 +21,7 @@ std::vector<uint8_t> loadFloat(
 	auto *data = stbi_loadf(filename.c_str(), w, h, channels, nchannels);
 
 	if (*channels != nchannels || !data || !*w || !*h) {
-		auto msg = tfm::format("Failed to load image %s\n", filename);
+		auto msg = fmt::format("Failed to load image %s\n", filename);
 		throw std::runtime_error(msg);
 	}
 
@@ -39,7 +39,7 @@ std::vector<uint8_t> loadByte(
 {
 	auto *data = stbi_load(filename.c_str(), w, h, channels, nchannels);
 	if (*channels != nchannels || !data || !*w || !*h) {
-		auto msg = tfm::format("Failed to load image %s\n", filename);
+		auto msg = fmt::format("Failed to load image %s\n", filename);
 		throw std::runtime_error(msg);
 	}
 	std::vector<uint8_t> ret(*w * *h * *channels);
