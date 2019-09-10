@@ -20,27 +20,28 @@ struct BufferRef
 	size_t     size;
 };
 
-template<class Visibility>
-struct GPUBuffer
+struct Buffer
 {
 	vk::BufferCreateInfo info;
 	BufferRef            buffer;
 	VmaAllocator         allocator;
 	VmaAllocation        allocation;
 
-	GPUBuffer() = default;
+	Buffer() = default;
 
-	GPUBuffer(VmaAllocator allocator, size_t size, vk::BufferUsageFlags usage) :
+	Buffer(VmaAllocator         allocator,
+	       size_t               size,
+	       vk::BufferUsageFlags usage,
+	       VkFlags              memoryProperties) :
 	    allocator(allocator)
 	{
 		buffer.size = size;
-		info.setSize(size)
-		    .setUsage(usage)
-		    .setSharingMode(vk::SharingMode::eExclusive);
+		info.setSize(size).setUsage(usage).setSharingMode(
+		    vk::SharingMode::eExclusive);
 
 		VmaAllocationCreateInfo allocCreateInfo = {};
-		allocCreateInfo.requiredFlags = Visibility::flags;
-		VmaAllocationInfo allocInfo = {};
+		allocCreateInfo.requiredFlags           = memoryProperties;
+		VmaAllocationInfo allocInfo             = {};
 		vmaCreateBuffer(allocator,
 		                reinterpret_cast<VkBufferCreateInfo *>(&info),
 		                &allocCreateInfo,
@@ -49,18 +50,18 @@ struct GPUBuffer
 		                &allocInfo);
 	}
 
-	GPUBuffer(const GPUBuffer &other) = delete;
+	Buffer(const Buffer &other) = delete;
 
-	GPUBuffer(GPUBuffer &&other) :
-		info(other.info),
-		buffer(other.buffer),
-		allocator(other.allocator),
-		allocation(other.allocation)
+	Buffer(Buffer &&other) :
+	    info(other.info),
+	    buffer(other.buffer),
+	    allocator(other.allocator),
+	    allocation(other.allocation)
 	{
 		other.buffer.buffer = nullptr;
 	}
 
-	~GPUBuffer()
+	~Buffer()
 	{
 		if (buffer.buffer) destroy();
 	}
@@ -71,8 +72,8 @@ struct GPUBuffer
 		buffer.buffer = nullptr;
 	}
 
-	GPUBuffer &operator=(const GPUBuffer &other) = delete;
-	GPUBuffer &operator=(GPUBuffer &&other)
+	Buffer &operator=(const Buffer &other) = delete;
+	Buffer &operator                       =(Buffer &&other)
 	{
 		if (buffer.buffer) destroy();
 
@@ -86,23 +87,26 @@ struct GPUBuffer
 	}
 };
 
-struct StagingBuffer : GPUBuffer<HostVisible>
+struct StagingBuffer : Buffer
 {
-	StagingBuffer(VmaAllocator &allocator, size_t size) :
-	    GPUBuffer(allocator, size, vk::BufferUsageFlagBits::eTransferSrc)
+	StagingBuffer(VmaAllocator &allocator,
+	              size_t        size,
+	              VkFlags       memoryProperties = HostVisible::flags) :
+	    Buffer(allocator,
+	           size,
+	           vk::BufferUsageFlagBits::eTransferSrc,
+	           memoryProperties)
 	{
 	}
 };
 
-using Buffer = GPUBuffer<GPUVisible>;
-
 struct BufferMapper
 {
-	GPUBuffer<HostVisible> &   buffer;
-	vk::Device                 device;
-	void *                     data;
+	Buffer &   buffer;
+	vk::Device device;
+	void *     data;
 
-	BufferMapper(vk::Device device, GPUBuffer<HostVisible> &buffer) :
+	BufferMapper(vk::Device device, Buffer &buffer) :
 	    buffer(buffer),
 	    device(device)
 	{
@@ -119,38 +123,47 @@ struct BufferMapper
 
 struct VertexBuffer : Buffer
 {
-	using Buffer::GPUBuffer;
+	using Buffer::Buffer;
 
-	VertexBuffer(VmaAllocator &allocator, uint32_t size) :
+	VertexBuffer(VmaAllocator &allocator,
+	             uint32_t      size,
+	             VkFlags       memoryProperties = GPUVisible::flags) :
 	    Buffer(allocator,
 	           size,
 	           vk::BufferUsageFlagBits::eTransferDst |
-	               vk::BufferUsageFlagBits::eVertexBuffer)
+	               vk::BufferUsageFlagBits::eVertexBuffer,
+	           memoryProperties)
 	{
 	}
 };
 
 struct IndexBuffer : Buffer
 {
-	using Buffer::GPUBuffer;
+	using Buffer::Buffer;
 
-	IndexBuffer(VmaAllocator &allocator, size_t size) :
-	    Buffer(
-	        allocator,
-	        size,
-	        vk::BufferUsageFlagBits::eTransferDst |
-	            vk::BufferUsageFlagBits::eIndexBuffer)
+	IndexBuffer(VmaAllocator &allocator,
+	            size_t        size,
+	            VkFlags       memoryProperties = GPUVisible::flags) :
+	    Buffer(allocator,
+	           size,
+	           vk::BufferUsageFlagBits::eTransferDst |
+	               vk::BufferUsageFlagBits::eIndexBuffer,
+	           memoryProperties)
 	{
 	}
 };
 
-struct UniformBuffer : GPUBuffer<HostVisible>
+struct UniformBuffer : Buffer
 {
-	using GPUBuffer<HostVisible>::GPUBuffer;
+	using Buffer::Buffer;
 
-	UniformBuffer(VmaAllocator &allocator, size_t size) :
-	    GPUBuffer<HostVisible>(
-	        allocator, size, vk::BufferUsageFlagBits::eUniformBuffer)
+	UniformBuffer(VmaAllocator &allocator,
+	              size_t        size,
+	              VkFlags       memoryProperties = HostVisible::flags) :
+	    Buffer(allocator,
+	           size,
+	           vk::BufferUsageFlagBits::eUniformBuffer,
+	           memoryProperties)
 	{
 	}
 };

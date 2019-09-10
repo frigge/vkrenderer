@@ -48,6 +48,13 @@ void Renderer::endRecordCommandBuffer(vk::CommandBuffer cmd)
 void Renderer::draw(uint32_t imageIndex)
 {
 	ctx.waitForLastFrame();
+	auto cmd = beginRecordCommandBuffer(imageIndex);
+	for (auto &pass : passes) {
+		pass.beginRenderPass(cmd, imageIndex);
+		cmd.executeCommands(*pass.commandBuffers[imageIndex]);
+		cmd.endRenderPass();
+	}
+	endRecordCommandBuffer(cmd);
 	try {
 		vk::SubmitInfo         submitInfo;
 		vk::PipelineStageFlags waitStages =

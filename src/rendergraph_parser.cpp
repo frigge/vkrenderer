@@ -16,6 +16,7 @@ enum NodeType
 	NODETYPE_UniformBuffer,
 	NODETYPE_Shader,
 	NODETYPE_Image,
+	NODETYPE_Pipeline,
 	NODETYPE_Error
 };
 
@@ -27,6 +28,7 @@ NodeType parse_type(std::string_view typestr)
 	if (typestr == "Shader") return NODETYPE_Shader;
 	if (typestr == "UniformBuffer") return NODETYPE_UniformBuffer;
 	if (typestr == "Image") return NODETYPE_Image;
+	if (typestr == "Pipeline") return NODETYPE_Pipeline;
 
 	return NODETYPE_Error;
 }
@@ -97,6 +99,12 @@ vk::Format parse_format(std::string_view str)
 	return vk::Format(0);
 }
 
+vk::IndexType parse_indextype(std::string_view str)
+{
+	if (str == "uint32") return vk::IndexType::eUint32;
+	if (str == "uint16") return vk::IndexType::eUint16;
+}
+
 void parse_ubo_node(Graph &graph, const Node &node)
 {
 	if (node.type != NODETYPE_UniformBuffer) return;
@@ -117,6 +125,19 @@ void parse_image_node(Graph &graph, const Node &node)
 		if (kv.key == "format") {
 			imageNode.format = parse_format(kv.value);
 		}
+		if (kv.key == "transfer_destination") {
+			imageNode.transferDst = parse_bool(kv.value);
+		}
+		if (kv.key == "transfer_destination") {
+			imageNode.transferDst = parse_bool(kv.value);
+		}
+		if (kv.key == "size") {
+			size_t i{0};
+			imageNode.width =
+			    std::atoi(std::string(parse_next_token(kv.value, i)).c_str());
+			imageNode.height =
+			    std::atoi(std::string(parse_next_token(kv.value, i)).c_str());
+		}
 	}
 }
 
@@ -131,25 +152,28 @@ void parse_vertexattribute_node(Graph &graph, const Node &node)
 			vertexAttribute.size = std::atoi(std::string(kv.value).data());
 		}
 		if (kv.key == "format") {
-			vertexAttribute.format = parse_format(kv.value);
-			switch (vertexAttribute.format) {
-			case vk::Format::eR8G8B8A8Unorm: {
-				byteSize = 1 * 4;
-				break;
-			}
-			case vk::Format::eR16G16B16A16Sfloat: {
-				byteSize = 2 * 4;
-				break;
-			}
-			case vk::Format::eR32G32B32Sfloat: {
-				byteSize = 4 * 3;
-				break;
-			}
-			case vk::Format::eR32G32Sfloat: {
-				byteSize = 4 * 2;
-				break;
-			}
-			default: break;
+			for (size_t i = 0; i < kv.value.size();) {
+				auto format = parse_format(parse_next_token(kv.value, i));
+				vertexAttribute.formats.push_back(format);
+				switch (format) {
+				case vk::Format::eR8G8B8A8Unorm: {
+					byteSize += 1 * 4;
+					break;
+				}
+				case vk::Format::eR16G16B16A16Sfloat: {
+					byteSize += 2 * 4;
+					break;
+				}
+				case vk::Format::eR32G32B32Sfloat: {
+					byteSize += 4 * 3;
+					break;
+				}
+				case vk::Format::eR32G32Sfloat: {
+					byteSize += 4 * 2;
+					break;
+				}
+				default: break;
+				}
 			}
 		}
 		if (kv.key == "data") {
@@ -180,6 +204,8 @@ void parse_asset_node(Graph &graph, const Node &node)
 				asset.objects.meshData.perTriangle.indices.push_back(idx);
 			}
 		}
+		if (kv.key == "indextype")
+			asset.indexType = parse_indextype(kv.value);
 		if (kv.key == "attributes") {
 			auto attributes = kv.value;
 			for (size_t i = 0; i < attributes.size();) {
@@ -201,6 +227,36 @@ void parse_shader_node(Graph &graph, const Node &node)
 	}
 }
 
+void parse_pipeline_node(Graph &graph, const Node &node)
+{
+	if (node.type != NODETYPE_Pipeline) return;
+	for (const auto &kv : node.settings) {
+		auto &pipelineNode = graph.getPipelineNode(std::string(node.name));
+		if (kv.key == "assets") {
+			for (size_t i = 0; i < kv.value.size();) {
+				uint32_t assetNodeIdx = graph.assetNodeMap[std::string(
+				    parse_next_token(kv.value, i))];
+				pipelineNode.assets.emplace_back(assetNodeIdx);
+			}
+		}
+		if (kv.key == "ubo") {
+			pipelineNode.uniformBuffers.emplace_back(
+				graph.uboNodeMap[std::string(kv.value)]);
+		}
+		if (kv.key == "shader") {
+			pipelineNode.shaderNodeIdx =
+				graph.shaderNodeMap[std::string(kv.value)];
+		}
+		if (kv.key == "pushconstants") {
+			for (size_t i = 0; i < kv.value.size();) {
+				uint32_t size = std::atoi(
+				    std::string(parse_next_token(kv.value, i)).data());
+				pipelineNode.pushConstants.push_back(size);
+			}
+		}
+	}
+}
+
 void parse_renderpass_node(Graph &     graph,
                            const Node &node,
                            uint32_t    width,
@@ -209,26 +265,7 @@ void parse_renderpass_node(Graph &     graph,
 	if (node.type != NODETYPE_RenderPass) return;
 	auto &renderpass = graph.getRenderPassNode(std::string(node.name));
 	for (const auto &kv : node.settings) {
-		if (kv.key == "asset") {
-			uint32_t assetNodeIdx = graph.assetNodeMap[std::string(kv.value)];
-			renderpass.assets.emplace_back(assetNodeIdx);
-		}
 		if (kv.key == "depth") { renderpass.depth = parse_bool(kv.value); }
-		if (kv.key == "ubo") {
-			renderpass.uniformBuffers.emplace_back(
-				graph.uboNodeMap[std::string(kv.value)]);
-		}
-		if (kv.key == "shader") {
-			renderpass.shaderNodeIdx =
-				graph.shaderNodeMap[std::string(kv.value)];
-		}
-		if (kv.key == "pushconstants") {
-			for (size_t i = 0; i < kv.value.size();) {
-				uint32_t size = std::atoi(
-				    std::string(parse_next_token(kv.value, i)).data());
-				renderpass.pushConstants.push_back(size);
-			}
-		}
 		if (kv.key == "clearcolor") {
 			glm::vec4 col;
 			size_t    i{0}, j{0};
@@ -238,11 +275,21 @@ void parse_renderpass_node(Graph &     graph,
 					std::string(parse_next_token(outputs, i)).data());
 			}
 			renderpass.clearSettings.color = col;
+			renderpass.clearSettings.clear = true;
 		}
 
 		if (kv.key == "cleardepth") {
 			renderpass.clearSettings.depth =
 				std::atof(std::string(kv.value).data());
+			renderpass.clearSettings.clear = true;
+		}
+
+		if (kv.key == "pipelines") {
+			for (size_t i = 0; i < kv.value.size();) {
+				auto pipeline_name = parse_next_token(kv.value, i);
+				auto pipeline_idx = graph.pipelineNodeMap[std::string(kv.value)];
+				renderpass.pipelines.push_back(pipeline_idx);
+			}
 		}
 	}
 }
@@ -277,7 +324,7 @@ std::vector<hashmap<std::string_view, uint32_t>> parse_renderpass_outputs(
 	return outputMap;
 }
 
-void parse_renderpass_inputs(
+void parse_pipeline_inputs(
     Graph &                                                graph,
     const std::vector<Node> &                              nodes,
     const std::vector<hashmap<std::string_view, uint32_t>> outputMap,
@@ -285,10 +332,8 @@ void parse_renderpass_inputs(
     uint32_t                                               height)
 {
 	for (const auto &node : nodes) {
-		if (node.type != NODETYPE_RenderPass) continue;
-		auto &renderPassNode =
-		    graph.renderPassNodes[graph.renderPassNodeMap[std::string(
-		        node.name)]];
+		if (node.type != NODETYPE_Pipeline) continue;
+		auto &pipelineNode = graph.getPipelineNode(std::string(node.name));
 		for (const auto &kv : node.settings) {
 			if (kv.key != "inputs") continue;
 
@@ -297,7 +342,7 @@ void parse_renderpass_inputs(
 			while (i < inputs.size()) {
 				auto input_image = parse_next_token(inputs, i);
 				auto imageIdx = graph.imageNodeMap[std::string(input_image)];
-				renderPassNode.inputs.push_back(imageIdx);
+				pipelineNode.inputs.push_back(imageIdx);
 			}
 		}
 	}
@@ -368,6 +413,11 @@ void parse_graph(Graph &            graph,
 			maybe_create_node(graph.imageNodes, graph.imageNodeMap, node);
 			break;
 		}
+		case NODETYPE_Pipeline:
+		{
+			maybe_create_node(graph.pipelineNodes, graph.pipelineNodeMap, node);
+			break;
+		}
 		}
 
 		parse_vertexattribute_node(graph, node);
@@ -376,10 +426,11 @@ void parse_graph(Graph &            graph,
 		parse_image_node(graph, node);
 		parse_shader_node(graph, node);
 		parse_renderpass_node(graph, node, width, height);
+		parse_pipeline_node(graph, node);
 	}
 
 	auto outputMap = parse_renderpass_outputs(graph, nodes, width, height);
-	parse_renderpass_inputs(graph, nodes, outputMap, width, height);
+	parse_pipeline_inputs(graph, nodes, outputMap, width, height);
 }
 }  // namespace
 

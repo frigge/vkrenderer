@@ -17,6 +17,7 @@ struct ClearValues
 	glm::vec4 color{0};
 	float     depth{1};
 	uint32_t  stencil{0};
+	bool      clear{false};
 };
 
 struct RenderPass
@@ -33,20 +34,12 @@ struct RenderPass
 
 	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
-	void setupGraphicsPipeline(Device &device, bool depth);
 	void setupFramebuffers(Device &device);
 	void setDepthImageLayoutTransition(Device &device);
 	void setColorImageLayoutTransition(Device &device);
-	void beginRenderPass(vk::CommandBuffer cmd, ClearValues clearSettings, uint32_t i);
+	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void addUniformBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffer);
-	void addConstant(uint32_t size);
-
-	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
-
-	void addShaderByteCode(vk::ShaderStageFlagBits stage,
-	                       std::vector<uint32_t>   byteCode);
+	void setupCommandBuffers(Device &device);
 
 	//members
 	Device *             device;
@@ -62,6 +55,7 @@ struct RenderPass
 	std::vector<vk::AttachmentDescription> attachments;
 	std::vector<vk::AttachmentReference>   attachmentRefs;
 	std::vector<vk::UniqueFramebuffer>     framebuffers;
+	std::vector<vk::UniqueCommandBuffer>   commandBuffers;
 	vk::AttachmentReference                depthAttachmentRef;
 
 	std::string name;
@@ -70,4 +64,7 @@ struct RenderPass
 
 	uint32_t width;
 	uint32_t height;
+
+	ClearValues                 clearSettings;
+	std::vector<vk::ClearValue> clearValues;
 };

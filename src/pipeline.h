@@ -8,7 +8,6 @@ struct VertexAttributes
 {
 	std::vector<vk::VertexInputBindingDescription>   bindingDescriptions;
 	std::vector<vk::VertexInputAttributeDescription> attributeDescriptions;
-	std::vector<vk::DeviceSize>                      offsets;
 };
 
 struct GraphicsPipeline
@@ -49,7 +48,8 @@ struct GraphicsPipeline
 
 	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
 
-	void addVertexAttribute(size_t size, vk::Format format);
+	void addVertexBinding(size_t stride);
+	void addVertexAttribute(uint32_t binding, vk::Format format, size_t offset);
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers);
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);

@@ -388,7 +388,8 @@ void Device::copyBufferToImage(vk::Buffer                       buffer,
 void Device::setupCommandPool()
 {
 	vk::CommandPoolCreateInfo poolInfo;
-	poolInfo.setQueueFamilyIndex(queueFamily);
+	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
+	.setQueueFamilyIndex(queueFamily);
 	commandPool = dev->createCommandPoolUnique(poolInfo);
 }
 

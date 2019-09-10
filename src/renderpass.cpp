@@ -51,46 +51,58 @@ void RenderPass::init(Device &                   device,
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);
-	setupGraphicsPipeline(device, depth);
+	setupCommandBuffers(device);
 }
 
-void RenderPass::beginRenderPass(vk::CommandBuffer cmd, ClearValues clearSettings, uint32_t i)
+void RenderPass::setupCommandBuffers(Device &device)
 {
-	vk::RenderPassBeginInfo       renderPassInfo;
-	std::vector<vk::ClearValue> clearValues(attachments.size());
-	auto col = clearSettings.color;
+	vk::CommandBufferAllocateInfo allocInfo;
+	allocInfo.setCommandBufferCount(uint32_t(device.swapchain.images.size()))
+	    .setCommandPool(*device.commandPool)
+	    .setLevel(vk::CommandBufferLevel::eSecondary);
+	commandBuffers = device.dev->allocateCommandBuffersUnique(allocInfo);
+}
+
+void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
+{
+	vk::RenderPassBeginInfo renderPassInfo;
+	auto                    col = clearSettings.color;
 	for (auto &cv : clearValues) {
 		cv.color.setFloat32({col.r, col.g, col.b, col.a});
-		cv.setDepthStencil({clearSettings.depth, clearSettings.stencil});
 	}
+
+	if (depthAttachmentIdx > 0)
+		clearValues[depthAttachmentIdx].setDepthStencil({clearSettings.depth, clearSettings.stencil});
+
 	renderPassInfo.setRenderPass(*renderPass)
 	    .setFramebuffer(*framebuffers[i])
 	    .setRenderArea(vk::Rect2D().setExtent({width, height}))
 	    .setClearValueCount(clearValues.size())
 	    .setPClearValues(clearValues.data());
 
-	cmd.beginRenderPass(renderPassInfo, vk::SubpassContents::eInline);
-	pipeline.bind(cmd, width, height);
+	cmd.beginRenderPass(renderPassInfo,
+	                    vk::SubpassContents::eSecondaryCommandBuffers);
 }
 
 void RenderPass::addOutput(vk::Format format, bool present)
 {
 	vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
-	if (!present)
-		layout = vk::ImageLayout::eShaderReadOnlyOptimal;
+	if (!present) layout = vk::ImageLayout::eShaderReadOnlyOptimal;
 
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-	    .setLoadOp(vk::AttachmentLoadOp::eClear)
+	    .setLoadOp(clearSettings.clear ? vk::AttachmentLoadOp::eClear
+	                                   : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 	    .setFinalLayout(layout)
 	    .setFormat(format);
 
 	vk::AttachmentReference attachmentRef;
-	attachmentRef.setAttachment(attachments.size()).setLayout(
-	    vk::ImageLayout::eColorAttachmentOptimal);
+	attachmentRef.setAttachment(attachments.size())
+	    .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
 
 	attachments.push_back(attachment);
+	if (clearSettings.clear) clearValues.emplace_back();
 	attachmentRefs.push_back(attachmentRef);
 }
 
@@ -98,7 +110,8 @@ void RenderPass::setDepthAttachment()
 {
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-	    .setLoadOp(vk::AttachmentLoadOp::eClear)
+	    .setLoadOp(clearSettings.clear ? vk::AttachmentLoadOp::eClear
+	                                   : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 	    .setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
 	    .setFormat(vk::Format::eD32Sfloat)
@@ -106,38 +119,12 @@ void RenderPass::setDepthAttachment()
 
 	vk::AttachmentReference attachmentRef;
 	depthAttachmentIdx = attachments.size();
-	attachmentRef.setAttachment(depthAttachmentIdx).setLayout(
-	    vk::ImageLayout::eDepthStencilAttachmentOptimal);
+	attachmentRef.setAttachment(depthAttachmentIdx)
+	    .setLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal);
 
 	attachments.push_back(attachment);
+	if (clearSettings.clear) clearValues.emplace_back();
 	depthAttachmentRef = attachmentRef;
-}
-
-void RenderPass::addConstant(uint32_t size)
-{
-	pipeline.addConstant(size);
-}
-
-void RenderPass::addUniformBufferBinding(Device &                      device,
-                                         const std::vector<BufferRef> &buffers)
-{
-	pipeline.addUniformBufferBinding(device, buffers);
-}
-
-void RenderPass::addTextureBinding(Device &device, std::vector<vk::ImageView> images)
-{
-	pipeline.addTextureBinding(device, images);
-}
-
-void RenderPass::addShaderByteCode(vk::ShaderStageFlagBits stage,
-                                   std::vector<uint32_t>   byteCode)
-{
-	pipeline.addShader(stage, byteCode);
-}
-
-void RenderPass::setupGraphicsPipeline(Device &device, bool depth)
-{
-	pipeline.init(device, *renderPass, attachmentRefs.size(), width, height, depth);
 }
 
 void RenderPass::setupFramebuffers(Device &device)

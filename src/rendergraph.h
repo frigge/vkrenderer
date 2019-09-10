@@ -1,7 +1,6 @@
 #pragma once
 
 #include "buffer.h"
-#include "vkmesh.h"
 #include "texture.h"
 #include "assimploader.h"
 #include "renderer.h"
@@ -21,11 +20,11 @@ struct Graph;
 
 struct VertexAttributeNode
 {
-	std::string        name;
-	uint32_t           size{0};
-	vk::Format         format{0};
-	VertexBuffer       buffer;
-	std::vector<float> data;
+	std::string             name;
+	uint32_t                size{0};
+	std::vector<vk::Format> formats;
+	VertexBuffer            buffer;
+	std::vector<float>      data;
 };
 
 struct ImageNode
@@ -36,10 +35,14 @@ struct ImageNode
 	                 uint32_t  height);
 
 	std::string                name;
-	uint32_t                   idx{~0u};
+	uint32_t                   width{0};
+	uint32_t                   height{0};
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
+	bool                       transferDst{false};
 };
+
+struct RenderPassNode;
 
 struct AssetNode
 {
@@ -54,6 +57,11 @@ struct AssetNode
 	vk::ImageView loadTexture(Renderer *          renderer,
 	                          const std::string & filepath,
 	                          std::vector<Image> &texture_storage);
+
+	void bindAttributes(Graph *           graph,
+	                    Renderer *        renderer,
+	                    RenderPassNode *  renderPassNode,
+	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
 	static void uploadData(Renderer *renderer, const std::vector<T> &data, Buffer &buffer)
@@ -80,12 +88,12 @@ struct AssetNode
 	std::string            name;
 	std::string            filepath;
 	geometryloader::Scene  objects;
-	VkMesh                 mesh;
-	GPUBuffer<HostVisible> indirectBuffer;
+	IndexBuffer            indexBuffer;
+	vk::IndexType          indexType{vk::IndexType::eUint32};
+	Buffer                 indirectBuffer;
 	std::vector<uint32_t>  material_to_object_mapping;
 	TextureIndices         textureIndices;
 	UniformBuffer          txIndicesBuffer;
-	IndexBuffer            meshIndexBuffer;
 	std::vector<BufferRef> txIndicesBufferRefs;
 };
 
@@ -112,32 +120,47 @@ struct UniformBufferNode
 	std::vector<BufferRef>     bufferRefs;
 };
 
+struct PipelineNode
+{
+	void init(Graph *graph, Renderer *renderer);
+
+	std::string           name;
+	uint32_t              idx;
+	std::vector<uint32_t> inputs;
+	std::vector<uint32_t> assets;
+	std::vector<uint32_t> uniformBuffers;
+	std::vector<uint32_t> pushConstants;
+	uint32_t              shaderNodeIdx{~0u};
+};
+
 struct RenderPassNode
 {
 	RenderPassNode(std::string name, uint32_t width, uint32_t height);
 
-	void connectTexture(uint32_t image);
+	void init(Graph *graph, Renderer *renderer);
 
-	void initPreDescriptorSets(Graph *graph, Renderer *renderer);
-	void initPostDescriptorSets(Graph *graph, Renderer *renderer);
+	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
+	vk::CommandBuffer beginSubCommandBuffer(Graph *   graph,
+	                                        Renderer *renderer,
+	                                        uint32_t  i);
 
-	void fillCommandBuffer(Graph *            graph,
-	                       Renderer *         renderer,
-	                       vk::CommandBuffer &cmd,
-	                       uint32_t           i);
+	void bindPipelineData(Graph *           graph,
+	                      Renderer *        renderer,
+	                      AssetNode &       assetNode,
+	                      uint32_t          i,
+	                      vk::CommandBuffer cmd);
+
+	void defaultDraw(Graph *graph, Renderer *renderer, uint32_t i);
 
 	void initImages(Graph *graph, Renderer *renderer);
 
 	uint32_t              renderPassIdx{~0u};
 	std::string           name;
 	std::vector<uint32_t> outputs;
-	std::vector<uint32_t> inputs;
-	std::vector<uint32_t> assets;
-	std::vector<uint32_t> uniformBuffers;
-	std::vector<uint32_t> pushConstants;
-	uint32_t              shaderNodeIdx{~0u};
 	bool                  depth{true};
-	bool                  imagePlane{false};
+	std::vector<uint32_t> pipelines;
+
+	std::function<void(Renderer *renderer, uint32_t i)> customDraw;
 
 	uint32_t width;
 	uint32_t height;
@@ -156,6 +179,7 @@ struct Graph
 	UniformBufferNode &  getUniformBufferNode(std::string name);
 	ShaderNode &         getShaderNode(std::string name);
 	ImageNode &          getImageNode(std::string name);
+	PipelineNode &       getPipelineNode(std::string name);
 
 	hashmap<std::string, uint32_t> vertexAttributeNodeMap;
 	hashmap<std::string, uint32_t> assetNodeMap;
@@ -163,6 +187,7 @@ struct Graph
 	hashmap<std::string, uint32_t> uboNodeMap;
 	hashmap<std::string, uint32_t> shaderNodeMap;
 	hashmap<std::string, uint32_t> imageNodeMap;
+	hashmap<std::string, uint32_t> pipelineNodeMap;
 
 	std::vector<Image>               imageStore;
 	std::vector<VertexAttributeNode> vertexAttributeNodes;
@@ -171,5 +196,6 @@ struct Graph
 	std::vector<UniformBufferNode>   uniformBufferNodes;
 	std::vector<ShaderNode>          shaderNodes;
 	std::vector<ImageNode>           imageNodes;
+	std::vector<PipelineNode>        pipelineNodes;
 };
 }

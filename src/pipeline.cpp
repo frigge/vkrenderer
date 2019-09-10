@@ -72,19 +72,23 @@ void GraphicsPipeline::addConstant(uint32_t size)
 	    {vk::ShaderStageFlagBits::eAllGraphics, offset, size});
 }
 
-void GraphicsPipeline::addVertexAttribute(size_t size, vk::Format format)
+void GraphicsPipeline::addVertexBinding(size_t stride)
 {
-	uint32_t binding = vertexAttributes.offsets.size();
-
-	vertexAttributes.bindingDescriptions.emplace_back(0);
-	vertexAttributes.offsets.emplace_back();
-	vertexAttributes.attributeDescriptions.emplace_back();
-
+	uint32_t binding = vertexAttributes.bindingDescriptions.size();
+	vertexAttributes.bindingDescriptions.emplace_back(binding);
 	auto &bindingDesc   = vertexAttributes.bindingDescriptions.back();
-	auto &attributeDesc = vertexAttributes.attributeDescriptions.back();
+	bindingDesc.setStride(stride);
+}
 
-	bindingDesc.setStride(size).setBinding(binding);
-	attributeDesc.setBinding(binding).setLocation(binding).setFormat(format);
+void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, size_t offset)
+{
+	uint32_t location = vertexAttributes.attributeDescriptions.size();
+	vertexAttributes.attributeDescriptions.emplace_back();
+	auto &attributeDesc = vertexAttributes.attributeDescriptions.back();
+	attributeDesc.setBinding(binding)
+	    .setLocation(location)
+	    .setFormat(format)
+	    .setOffset(offset);
 }
 
 void GraphicsPipeline::initInputAssembly()
@@ -240,7 +244,7 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 
 void GraphicsPipeline::initRasterizer()
 {
-	rasterizer.setCullMode(vk::CullModeFlagBits::eBack)
+	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
 	    .setLineWidth(1.f)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
 }
@@ -273,9 +277,9 @@ void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
 		                       vk::ColorComponentFlagBits::eG |
 		                       vk::ColorComponentFlagBits::eB |
 		                       vk::ColorComponentFlagBits::eA)
-		    .setSrcColorBlendFactor(vk::BlendFactor::eOne)
-		    .setDstColorBlendFactor(vk::BlendFactor::eZero)
-		    .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
+		    .setSrcColorBlendFactor(vk::BlendFactor::eSrcAlpha)
+		    .setDstColorBlendFactor(vk::BlendFactor::eOneMinusSrcAlpha)
+		    .setSrcAlphaBlendFactor(vk::BlendFactor::eOneMinusSrcAlpha)
 		    .setDstAlphaBlendFactor(vk::BlendFactor::eZero);
 	}
 
