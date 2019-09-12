@@ -370,6 +370,8 @@ void Device::copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer)
 	vk::BufferCopy copyRegion;
 	vk::DeviceSize size = std::min(srcBuffer.size, dstBuffer.size);
 	copyRegion.setSize(size);
+	assert(srcBuffer.buffer);
+	assert(dstBuffer.buffer);
 	cmd.cmd.copyBuffer(srcBuffer.buffer, dstBuffer.buffer, 1, &copyRegion);
 }
 

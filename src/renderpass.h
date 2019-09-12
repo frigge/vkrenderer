@@ -2,7 +2,6 @@
 #include <vector>
 #include <optional>
 
-#include "pipeline.h"
 #include "context.h"
 #include "buffer.h"
 
@@ -44,7 +43,6 @@ struct RenderPass
 	//members
 	Device *             device;
 	vk::UniqueRenderPass renderPass;
-	GraphicsPipeline     pipeline;
 
 	std::string vertexShader;
 	std::string fragmentShader;

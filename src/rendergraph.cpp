@@ -3,6 +3,30 @@
 
 using namespace RenderGraph;
 
+void DescriptorSetNode::init(Graph *graph,  Renderer *renderer)
+{
+	idx = renderer->descriptorSets.size();
+	renderer->descriptorSets.emplace_back();
+	auto &descriptorSet = renderer->descriptorSets.back();
+
+	for (auto uboNodeIdx : uniformBuffers) {
+		auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
+		descriptorSet.addUniformBufferBinding(renderer->ctx, ubo.bufferRefs);
+	}
+	for (auto imageIdx : textures) {
+		auto &image = graph->imageNodes[imageIdx];
+		assert(image.views.size());
+		descriptorSet.addTextureBinding(renderer->ctx, image.views);
+	}
+
+}
+
+void DescriptorSetNode::create(Renderer *renderer)
+{
+	auto &descriptorSet = renderer->descriptorSets[idx];
+	descriptorSet.init(renderer->ctx);
+}
+
 void ImageNode::createImage(Graph *   graph,
                             Renderer *renderer,
                             uint32_t  width,
@@ -54,7 +78,6 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 
 void AssetNode::bindAttributes(Graph *           graph,
                                Renderer *        renderer,
-                               RenderPassNode *  renderPassNode,
                                vk::CommandBuffer cmd)
 {
 	std::vector<vk::Buffer>     buffers;
@@ -301,32 +324,35 @@ std::vector<uint32_t> ShaderNode::getFragmentShaderByteCode()
 void PipelineNode::init(Graph *   graph,
                         Renderer *renderer)
 {
-	auto &pass = renderer->passes[idx];
+	idx = renderer->pipelines.size();
+
+	renderer->pipelines.emplace_back();
+	auto &pipeline = renderer->pipelines.back();
+
 	auto &shaderNode = graph->shaderNodes[shaderNodeIdx];
-	pass.pipeline.addShader(vk::ShaderStageFlagBits::eVertex,
+	pipeline.addShader(vk::ShaderStageFlagBits::eVertex,
 	                        shaderNode.getVertexShaderByteCode());
-	pass.pipeline.addShader(vk::ShaderStageFlagBits::eFragment,
+	pipeline.addShader(vk::ShaderStageFlagBits::eFragment,
 	                        shaderNode.getFragmentShaderByteCode());
 
-	for (auto uboNodeIdx : uniformBuffers) {
-		auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
-		pass.pipeline.addUniformBufferBinding(renderer->ctx, ubo.bufferRefs);
-	}
-
+	auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
+	auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
 	hashmap<std::string, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		asset.init(graph, renderer);
 
 		if (!asset.albedoViews.empty())
-			pass.pipeline.addTextureBinding(renderer->ctx, asset.albedoViews);
+			descriptorSet.addTextureBinding(renderer->ctx,
+			                                         asset.albedoViews);
 
 		if (!asset.specularViews.empty())
-			pass.pipeline.addTextureBinding(renderer->ctx, asset.specularViews);
+			descriptorSet.addTextureBinding(renderer->ctx,
+			                                         asset.specularViews);
 
 		if (!asset.txIndicesBufferRefs.empty())
-			pass.pipeline.addUniformBufferBinding(renderer->ctx,
-			                                      asset.txIndicesBufferRefs);
+			descriptorSet.addUniformBufferBinding(
+			    renderer->ctx, asset.txIndicesBufferRefs);
 
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes[attribIdx];
@@ -334,7 +360,7 @@ void PipelineNode::init(Graph *   graph,
 				addedAttributes.insert(attrib.name, true);
 				size_t stride{0};
 				uint32_t binding =
-				    pass.pipeline.vertexAttributes.bindingDescriptions.size();
+				    pipeline.vertexAttributes.bindingDescriptions.size();
 				for (auto format : attrib.formats) {
 					size_t size{0};
 					if (format == vk::Format::eR8G8B8A8Unorm) {
@@ -344,19 +370,49 @@ void PipelineNode::init(Graph *   graph,
 					} else if (format == vk::Format::eR32G32Sfloat) {
 						size = sizeof(float) * 2;
 					}
-					pass.pipeline.addVertexAttribute(binding, format, stride);
+					pipeline.addVertexAttribute(binding, format, stride);
 					stride += size;
 				}
-				pass.pipeline.addVertexBinding(stride);
+				pipeline.addVertexBinding(stride);
 			}
 		}
 	}
 
-	for (auto imageIdx : inputs) {
-		auto &image = graph->imageNodes[imageIdx];
-		assert(image.views.size());
-		pass.pipeline.addTextureBinding(renderer->ctx, image.views);
-	}
+	for (uint32_t pc : pushConstants)
+		renderer->pipelines[idx].addConstant(pc);
+
+	pipeline.colorBlendFactors = colorBlendFactors;
+	pipeline.alphaBlendFactors = alphaBlendFactors;
+
+}
+
+void PipelineNode::create(Graph *graph, Renderer *renderer)
+{
+	auto &pass = renderer->passes[renderPassIdx];
+	auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
+	auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
+	auto &pipeline = renderer->pipelines[idx];
+	pipeline.init(renderer->ctx,
+	              *pass.renderPass,
+				  *descriptorSet.descriptorSetLayout,
+	              pass.attachmentRefs.size(),
+	              pass.width,
+	              pass.height,
+	              (bool)pass.depthImage.image);
+}
+
+void PipelineNode::bindData(Graph *           graph,
+                            Renderer *        renderer,
+                            AssetNode &       assetNode,
+                            uint32_t          i,
+                            vk::CommandBuffer cmd)
+{
+	assetNode.bindAttributes(graph, renderer, cmd);
+	cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+	                       *renderer->pipelines[idx].pipelineLayout,
+	                       0,
+	                       renderer->descriptorSets[descriptorSetIdx].descriptorSets[i],
+	                       {});
 }
 
 RenderPassNode::RenderPassNode(std::string name, uint32_t width, uint32_t height) :
@@ -379,15 +435,12 @@ void RenderPassNode::initImages(Graph *graph, Renderer *renderer)
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	renderPassIdx = renderer->passes.size();
+	for (auto &pipelineIdx : pipelines) {
+		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
+		pipelineNode.renderPassIdx =  renderPassIdx;
+	}
 	renderer->passes.emplace_back(&renderer->ctx, name);
 	auto &pass = renderer->passes.back();
-
-	for (auto pipelineIdx : pipelines) {
-		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		// TODO 1 to 1 mapping of renderpass and pipeline, thus index is the
-		// same for now. MIGHT NOT BE TRUE IN THE FUTURE.
-		pipelineNode.idx = renderPassIdx;
-	}
 
 	pass.clearSettings = clearSettings;
 
@@ -404,12 +457,6 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			auto &output = graph->imageNodes[outputs[j]];
 			views.push_back(output.views[i]);
 		}
-	}
-
-	for (uint32_t pipelineIdx : pipelines) {
-		auto &pipeline = graph->pipelineNodes[pipelineIdx];
-		for (uint32_t pc : pipeline.pushConstants)
-			renderer->passes[renderPassIdx].pipeline.addConstant(pc);
 	}
 	renderer->passes[renderPassIdx].init(renderer->ctx, width, height, views, depth);
 }
@@ -437,21 +484,6 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
 	else defaultDraw(graph, renderer, i);
 }
 
-void RenderPassNode::bindPipelineData(Graph *           graph,
-                                      Renderer *        renderer,
-                                      AssetNode &       assetNode,
-                                      uint32_t          i,
-                                      vk::CommandBuffer cmd)
-{
-	assetNode.bindAttributes(graph, renderer, this, cmd);
-	cmd.bindDescriptorSets(
-	    vk::PipelineBindPoint::eGraphics,
-	    *renderer->passes[renderPassIdx].pipeline.pipelineLayout,
-	    0,
-	    renderer->passes[renderPassIdx].pipeline.descriptorSets[i],
-	    {});
-}
-
 void RenderPassNode::defaultDraw(Graph *            graph,
                                  Renderer *         renderer,
                                  uint32_t           i)
@@ -460,10 +492,11 @@ void RenderPassNode::defaultDraw(Graph *            graph,
 	auto &pass = renderer->passes[renderPassIdx];
 	for (uint32_t pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		pass.pipeline.bind(cmd, width, height);
+		auto &pipeline = renderer->pipelines[pipelineNode.idx];
+		pipeline.bind(cmd, width, height);
 		for (auto assetIdx : pipelineNode.assets) {
 			auto &assetNode = graph->assetNodes[assetIdx];
-			bindPipelineData(graph, renderer, assetNode, i, cmd);
+			pipelineNode.bindData(graph, renderer, assetNode, i, cmd);
 
 			if (assetNode.indirectBuffer.buffer.buffer) {
 				cmd.drawIndexedIndirect(
@@ -520,6 +553,11 @@ PipelineNode& Graph::getPipelineNode(std::string name)
 	return pipelineNodes[pipelineNodeMap[name]];
 }
 
+DescriptorSetNode& Graph::getDescriptorSetNode(std::string name)
+{
+	return descriptorSetNodes[descriptorSetNodeMap[name]];
+}
+
 Graph::Graph()
 {
 	//hardcode swapchaing image
@@ -530,20 +568,28 @@ Graph::Graph()
 
 void Graph::configureRenderer(Renderer *renderer)
 {
-	for (auto &ubo : uniformBufferNodes) { ubo.createBuffer(renderer); }
+	for (auto &uboNode : uniformBufferNodes) { uboNode.createBuffer(renderer); }
 
-	for (auto &pass : renderPassNodes) { pass.init(this, renderer); }
+	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
 
-	for (auto &pipeline : pipelineNodes) { pipeline.init(this, renderer); }
+	for (auto &descriptorSetNode : descriptorSetNodes) {
+		descriptorSetNode.init(this, renderer);
+	}
+
+	//TODO: Ugly design. for now pipelines add textures to the
+	//descriptorsets, hence we need to init pipelines as well as
+	//descriptors before creating the descriptor pool and actually
+	//creating the pipelines and the descriptorsets
+	for (auto &pipelineNode : pipelineNodes) {
+		pipelineNode.init(this, renderer);
+	}
 	renderer->ctx.setupDescriptorPool();
-	for (auto &pipeline : pipelineNodes) {
-		auto &pass = renderer->passes[pipeline.idx];
-		pass.pipeline.init(renderer->ctx,
-		                   *pass.renderPass,
-		                   pass.attachmentRefs.size(),
-		                   pass.width,
-		                   pass.height,
-		                   (bool)pass.depthImage.image);
+	for (auto &descriptorSetNode : descriptorSetNodes) {
+		descriptorSetNode.create(renderer);
+	}
+	//Also, pipelines need a discriptorsetlayout during creation
+	for (auto &pipelineNode : pipelineNodes) {
+		pipelineNode.create(this, renderer);
 	}
 
 	renderer->setupCommandBuffers();

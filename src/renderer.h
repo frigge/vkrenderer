@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderpass.h"
+#include "pipeline.h"
 #include "assimploader.h"
 #include "context.h"
 
@@ -19,5 +20,7 @@ struct Renderer
 
 	Device                               ctx;
 	std::vector<RenderPass>              passes;
+	std::vector<GraphicsPipeline>        pipelines;
+	std::vector<DescriptorSet>           descriptorSets;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 };

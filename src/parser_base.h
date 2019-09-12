@@ -12,10 +12,12 @@ struct KeyValuePair
 struct Node
 {
 	std::string               name;
-	uint8_t                   type;
+	std::string               type_string;
+	uint32_t                  type;
 	std::vector<KeyValuePair> settings;
 };
 
+void             parse_file(std::string filename, std::vector<Node> &nodes);
 bool             parse_bool(std::string_view val);
 bool             is_end_of_token(char c);
 bool             consume_comment(std::string_view str, size_t &i);
