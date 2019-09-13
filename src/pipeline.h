@@ -18,6 +18,8 @@ struct BlendFactors
 
 struct DescriptorSet
 {
+	DescriptorSet(Device &device);
+
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers);
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);

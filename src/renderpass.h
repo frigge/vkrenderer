@@ -22,7 +22,7 @@ struct ClearValues
 struct RenderPass
 {
 	RenderPass() = default;
-	RenderPass(Device *device, std::string name);
+	RenderPass(std::string name);
 
 	//methods
 	void init(Device &                   device,
@@ -41,7 +41,6 @@ struct RenderPass
 	void setupCommandBuffers(Device &device);
 
 	//members
-	Device *             device;
 	vk::UniqueRenderPass renderPass;
 
 	std::string vertexShader;

@@ -196,18 +196,18 @@ void parse_descriptorset_nodes(Graph &graph, const std::vector<Node> &nodes)
 		auto &descriptorSetNode =
 		    graph.getDescriptorSetNode(std::string(node.name));
 		for (const auto &kv : node.settings) {
-			if (kv.key == "ubo") {
-				descriptorSetNode.uniformBuffers.emplace_back(
-					graph.uboNodeMap[std::string(kv.value)]);
+			if (kv.key == "ubos") {
+				for (size_t i = 0; i < kv.value.size();) {
+					descriptorSetNode.uniformBuffers.emplace_back(
+					    graph.uboNodeMap[std::string(
+					        parse_next_token(kv.value, i))]);
+				}
 			}
 			if (kv.key == "textures") {
-				size_t i{0};
-				auto   inputs = kv.value;
-				while (i < inputs.size()) {
-					auto input_image = parse_next_token(inputs, i);
-					auto imageIdx =
-					    graph.imageNodeMap[std::string(input_image)];
-					descriptorSetNode.textures.push_back(imageIdx);
+				for (size_t i = 0; i < kv.value.size();) {
+					descriptorSetNode.textures.push_back(
+					    graph.imageNodeMap[std::string(
+					        parse_next_token(kv.value, i))]);
 				}
 			}
 		}

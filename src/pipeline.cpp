@@ -12,6 +12,11 @@
 
 #include "pipeline.h"
 
+DescriptorSet::DescriptorSet(Device &device)
+{
+	device.descriptorSetCnt++;
+}
+
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
 	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;

@@ -1,10 +1,9 @@
 #include "debug_helper.h"
 #include "renderpass.h"
 
-RenderPass::RenderPass(Device *device, std::string name)
-	: device(device), name(name)
+RenderPass::RenderPass(std::string name)
+	: name(name)
 {
-	++device->descriptorSetCnt;
 }
 
 void RenderPass::init(Device &                   device,

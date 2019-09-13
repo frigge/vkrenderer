@@ -6,7 +6,7 @@ using namespace RenderGraph;
 void DescriptorSetNode::init(Graph *graph,  Renderer *renderer)
 {
 	idx = renderer->descriptorSets.size();
-	renderer->descriptorSets.emplace_back();
+	renderer->descriptorSets.emplace_back(renderer->ctx);
 	auto &descriptorSet = renderer->descriptorSets.back();
 
 	for (auto uboNodeIdx : uniformBuffers) {
@@ -439,7 +439,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		pipelineNode.renderPassIdx =  renderPassIdx;
 	}
-	renderer->passes.emplace_back(&renderer->ctx, name);
+	renderer->passes.emplace_back(name);
 	auto &pass = renderer->passes.back();
 
 	pass.clearSettings = clearSettings;
