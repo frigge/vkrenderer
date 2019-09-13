@@ -3,6 +3,8 @@
 #include <string_view>
 #include <vector>
 
+namespace cfg
+{
 struct KeyValuePair
 {
 	std::string key;
@@ -27,3 +29,4 @@ std::string_view parse_next_token(std::string_view str, size_t &i);
 std::string_view strip_end(std::string_view v);
 std::string_view parse_until(std::string_view str, size_t &i, char c);
 void             parse_key_values(std::string_view str, Node &node, size_t &i);
+}

@@ -4,6 +4,8 @@
 #include <fmt/format.h>
 #include "parser_base.h"
 
+namespace cfg
+{
 bool parse_bool(std::string_view val)
 {
 	if (val == "true") return true;
@@ -59,7 +61,6 @@ std::string_view parse_until(std::string_view str, size_t &i, char c)
 	return std::string_view(start, cnt);
 }
 
-void parse_file(std::string filename, std::vector<Node> &nodes);
 void parse_module_node(std::vector<Node> &nodes, const Node &node)
 {
 	const auto &settings = node.settings;
@@ -144,4 +145,5 @@ void parse_key_values(std::string_view str, Node &node, size_t &i)
 		node.settings.back().value = strip_end(parse_until(str, i, ';'));
 		++i;  // jump over ';'
 	}
+}
 }

@@ -5,6 +5,7 @@
 
 using namespace RenderGraph;
 
+using namespace cfg;
 namespace
 {
 enum NodeType
