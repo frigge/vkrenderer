@@ -1,0 +1,221 @@
+#include "renderer.h"
+#include "rendergraph.h"
+#include "texture.h"
+#include "imgui_vkrenderer.h"
+
+void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer)
+{
+    // Setup Dear ImGui context
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO(); (void)io;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;       // Enable Keyboard Controls
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
+
+    ImGui::StyleColorsDark();
+
+	ImGuiStyle &style = ImGui::GetStyle();
+	style.WindowRounding = 0.0f;
+	style.Colors[ImGuiCol_WindowBg].w = 1.0f;
+
+	// Setup Platform/Renderer bindings
+	// Setup back-end capabilities flags
+	io.BackendRendererName = "imgui_impl_vulkan";
+	io.BackendFlags |=
+	    ImGuiBackendFlags_RendererHasVtxOffset;  // We can honor the // ImDrawCmd::VtxOffset field,
+	                                             // allowing for large meshes.
+	io.BackendFlags |=
+	    ImGuiBackendFlags_RendererHasViewports;  // We can create
+	                                             // multi-viewports on the
+	                                             // Renderer side (optional)
+
+	// Upload Fonts
+	unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+	Texture tx(width, height, VK_FORMAT_R8G8B8A8_UNORM);
+	std::memcpy(tx.data(), pixels, tx.size());
+	auto &   imguiAssetNode = graph.getAssetNode("imgui");
+	auto &   fontImageNode  = graph.getImageNode("imguifonts");
+	intptr_t fontDescriptorSetIdx =
+	    graph.getDescriptorSetNode("imgui").idx;
+
+	graph.imageStore.emplace_back(
+	    renderer.ctx.allocator,
+	    *renderer.ctx.dev,
+	    width,
+	    height,
+	    1,
+	    fontImageNode.format,
+	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
+	    vk::ImageAspectFlagBits::eColor);
+
+	renderer.ctx.setColorImageLayoutTransition(
+	    graph.imageStore.back().image,
+	    1,
+	    vk::ImageLayout::eUndefined,
+	    vk::ImageLayout::eShaderReadOnlyOptimal);
+
+	fontImageNode.views.push_back(graph.imageStore.back().view);
+	fontImageNode.views.push_back(graph.imageStore.back().view);
+
+	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
+	imguiAssetNode.uploadTexture(&renderer, tx, graph.imageStore.back());
+
+	auto &posNode = graph.getVertexAttributeNode("vertex");
+
+	posNode.buffer = VertexBuffer(
+		renderer.ctx.allocator, 256 * sizeof(ImDrawVert), HostVisible::flags);
+	imguiAssetNode.indexBuffer =
+		IndexBuffer(renderer.ctx.allocator, 256 * sizeof(ImDrawIdx), HostVisible::flags);
+
+	auto &renderPassNode = graph.getRenderPassNode("imgui");
+
+	renderPassNode.customDraw = [&graph, &renderPassNode](Renderer *,
+	                                                      uint32_t) {};
+	ImGui_ImplGlfw_InitForVulkan(window, true);
+}
+
+template<typename T>
+class Deferred
+{
+public:
+	explicit Deferred(T act) : act_(act) {}
+	~Deferred() { act_(); }
+
+private:
+	T act_;
+};
+
+void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
+{
+	auto &renderPassNode = graph.getRenderPassNode("imgui");
+	auto &pass = renderer.passes[renderPassNode.renderPassIdx];
+	auto &pipelineNode = graph.getPipelineNode("imgui");
+	auto &pipeline = renderer.pipelines[pipelineNode.idx];
+
+	auto cmd = renderPassNode.beginSubCommandBuffer(&graph, &renderer, i);
+	Deferred destroy_cmd([&cmd](){ cmd.end(); });
+
+	ImGui::Render();
+	auto *draw_data = ImGui::GetDrawData();
+	assert(draw_data);
+
+    // Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
+    int fb_width = (int)(draw_data->DisplaySize.x * draw_data->FramebufferScale.x);
+    int fb_height = (int)(draw_data->DisplaySize.y * draw_data->FramebufferScale.y);
+    if (fb_width <= 0 || fb_height <= 0 || draw_data->TotalVtxCount == 0)
+        return;
+
+    // Create or resize the vertex/index buffers
+    size_t vertex_size = draw_data->TotalVtxCount * sizeof(ImDrawVert);
+    size_t index_size = draw_data->TotalIdxCount * sizeof(ImDrawIdx);
+
+	auto &imguiAssetNode = graph.getAssetNode("imgui");
+	auto &posNode        = graph.getVertexAttributeNode("vertex");
+
+	if (posNode.buffer.buffer.size < vertex_size)
+		posNode.buffer = VertexBuffer(
+		    renderer.ctx.allocator, vertex_size, HostVisible::flags);
+
+	if (imguiAssetNode.indexBuffer.buffer.size < index_size)
+		imguiAssetNode.indexBuffer =
+		    IndexBuffer(renderer.ctx.allocator, index_size, HostVisible::flags);
+
+	// Upload vertex/index data into a single contiguous GPU buffer
+    {
+		BufferMapper vertMapper(*renderer.ctx.dev, posNode.buffer);
+		BufferMapper idxMapper(*renderer.ctx.dev, imguiAssetNode.indexBuffer);
+        ImDrawVert* vtx_dst = (ImDrawVert*)vertMapper.data;
+        ImDrawIdx* idx_dst = (ImDrawIdx*)idxMapper.data;
+        for (int n = 0; n < draw_data->CmdListsCount; n++)
+        {
+            const ImDrawList* cmd_list = draw_data->CmdLists[n];
+            memcpy(vertMapper.data, cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.Size * sizeof(ImDrawVert));
+            memcpy(idxMapper.data, cmd_list->IdxBuffer.Data, cmd_list->IdxBuffer.Size * sizeof(ImDrawIdx));
+            vtx_dst += cmd_list->VtxBuffer.Size;
+            idx_dst += cmd_list->IdxBuffer.Size;
+        }
+    }
+
+    // Will project scissor/clipping rectangles into framebuffer space
+    ImVec2 clip_off = draw_data->DisplayPos;         // (0,0) unless using multi-viewports
+    ImVec2 clip_scale = draw_data->FramebufferScale; // (1,1) unless using retina display which are often (2,2)
+
+    // Render command lists
+    // (Because we merged all buffers into a single one, we maintain our own offset into them)
+    int global_vtx_offset = 0;
+    int global_idx_offset = 0;
+
+	float scale[2];
+	scale[0] = 2.0f / draw_data->DisplaySize.x;
+	scale[1] = 2.0f / draw_data->DisplaySize.y;
+	float translate[2];
+	translate[0] = -1.0f - draw_data->DisplayPos.x * scale[0];
+	translate[1] = -1.0f - draw_data->DisplayPos.y * scale[1];
+	cmd.pushConstants(*pipeline.pipelineLayout,
+	                  vk::ShaderStageFlagBits::eAllGraphics,
+	                  sizeof(float) * 0,
+	                  sizeof(float) * 2,
+	                  scale);
+	cmd.pushConstants(*pipeline.pipelineLayout,
+	                  vk::ShaderStageFlagBits::eAllGraphics,
+	                  sizeof(float) * 2,
+	                  sizeof(float) * 2,
+	                  translate);
+
+	pipeline.bind(cmd, fb_width, fb_height);
+	pipelineNode.bindData(&graph, &renderer, imguiAssetNode, i, cmd);
+
+	for (int n = 0; n < draw_data->CmdListsCount; n++) {
+		const ImDrawList *cmd_list = draw_data->CmdLists[n];
+		for (int cmd_i = 0; cmd_i < cmd_list->CmdBuffer.Size; cmd_i++) {
+			const ImDrawCmd *pcmd = &cmd_list->CmdBuffer[cmd_i];
+			// Project scissor/clipping rectangles into framebuffer space
+			ImVec4 clip_rect;
+			clip_rect.x = (pcmd->ClipRect.x - clip_off.x) * clip_scale.x;
+			clip_rect.y = (pcmd->ClipRect.y - clip_off.y) * clip_scale.y;
+			clip_rect.z = (pcmd->ClipRect.z - clip_off.x) * clip_scale.x;
+			clip_rect.w = (pcmd->ClipRect.w - clip_off.y) * clip_scale.y;
+
+			if (clip_rect.x < fb_width && clip_rect.y < fb_height &&
+			    clip_rect.z >= 0.0f && clip_rect.w >= 0.0f) {
+				// Negative offsets are illegal for vkCmdSetScissor
+				if (clip_rect.x < 0.0f) clip_rect.x = 0.0f;
+				if (clip_rect.y < 0.0f) clip_rect.y = 0.0f;
+
+				// Apply scissor/clipping rectangle
+				vk::Rect2D scissor;
+				scissor
+				    .setOffset({(int32_t)(clip_rect.x), (int32_t)(clip_rect.y)})
+				    .setExtent({(uint32_t)(clip_rect.z - clip_rect.x),
+				                (uint32_t)(clip_rect.w - clip_rect.y)});
+				cmd.setScissor(0, 1, &scissor);
+
+				//update descriptorset
+				intptr_t descriptorSetIdx =
+					(intptr_t)pcmd->TextureId;
+				if (descriptorSetIdx > 0 &&
+				    descriptorSetIdx < renderer.descriptorSets.size()) {
+					auto &descriptorSet =
+					    renderer.descriptorSets[descriptorSetIdx];
+					cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+					                       *pipeline.pipelineLayout,
+					                       0,
+					                       descriptorSet.descriptorSets[i],
+					                       {});
+				}
+				// Draw
+				cmd.drawIndexed(pcmd->ElemCount,
+				                1,
+				                pcmd->IdxOffset + global_idx_offset,
+				                pcmd->VtxOffset + global_vtx_offset,
+				                0);
+			}
+		}
+		global_idx_offset += cmd_list->IdxBuffer.Size;
+		global_vtx_offset += cmd_list->VtxBuffer.Size;
+	}
+	renderPassNode.fillCommandBuffer(&graph, &renderer, i);
+}

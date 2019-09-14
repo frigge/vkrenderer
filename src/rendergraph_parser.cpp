@@ -48,6 +48,7 @@ vk::IndexType parse_indextype(std::string_view str)
 {
 	if (str == "uint32") return vk::IndexType::eUint32;
 	if (str == "uint16") return vk::IndexType::eUint16;
+	throw std::runtime_error("Error: Unsupported indextype");
 }
 
 vk::BlendFactor parse_blendfactor(std::string_view str)
@@ -56,6 +57,7 @@ vk::BlendFactor parse_blendfactor(std::string_view str)
 	if (str == "one_minus_src_alpha") return vk::BlendFactor::eOneMinusSrcAlpha;
 	if (str == "zero") return vk::BlendFactor::eZero;
 	if (str == "one") return vk::BlendFactor::eOne;
+	throw std::runtime_error("Error: Unsupported blendfactor");
 }
 
 void parse_ubo_nodes(Graph &graph, const std::vector<Node> &nodes)
