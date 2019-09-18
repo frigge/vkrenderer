@@ -15,10 +15,9 @@ void DescriptorSetNode::init(Graph *graph,  Renderer *renderer)
 	}
 	for (auto imageIdx : textures) {
 		auto &image = graph->imageNodes[imageIdx];
-		assert(image.views.size());
-		descriptorSet.addTextureBinding(renderer->ctx, image.views);
+		if (!image.views.empty())
+			descriptorSet.addTextureBinding(renderer->ctx, image.views);
 	}
-
 }
 
 void DescriptorSetNode::create(Renderer *renderer)
@@ -188,6 +187,7 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 		}
 		++i;
 	}
+	if (albedoViews.empty() && specularViews.empty()) return;
 	auto lastAlbedoView   = albedoViews.back();
 	auto lastSpecularView = specularViews.back();
 

@@ -21,7 +21,7 @@ bool is_end_of_token(char c)
 bool consume_comment(std::string_view str, size_t &i)
 {
 	if (str[i] != '#') return false;
-	while (str[i++] != '\n');
+	while (i < str.size() && str[i++] != '\n');
 	return true;
 }
 
