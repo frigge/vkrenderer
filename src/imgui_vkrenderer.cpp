@@ -102,6 +102,11 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto *draw_data = ImGui::GetDrawData();
 	assert(draw_data);
 
+	intptr_t fontDescriptorSetIdx =
+	    graph.getDescriptorSetNode("imgui").idx;
+
+	auto &fontDescriptorSet = renderer.descriptorSets[fontDescriptorSetIdx];
+
     // Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
     int fb_width = (int)(draw_data->DisplaySize.x * draw_data->FramebufferScale.x);
     int fb_height = (int)(draw_data->DisplaySize.y * draw_data->FramebufferScale.y);
@@ -168,6 +173,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	pipeline.bind(cmd, fb_width, fb_height);
 	pipelineNode.bindData(&graph, &renderer, imguiAssetNode, i, cmd);
 
+	pipelineNode.bindDescriptorSets(&graph, &renderer, i, cmd);
 	for (int n = 0; n < draw_data->CmdListsCount; n++) {
 		const ImDrawList *cmd_list = draw_data->CmdLists[n];
 		for (int cmd_i = 0; cmd_i < cmd_list->CmdBuffer.Size; cmd_i++) {
@@ -212,6 +218,11 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 				                pcmd->IdxOffset + global_idx_offset,
 				                pcmd->VtxOffset + global_vtx_offset,
 				                0);
+				cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
+										*pipeline.pipelineLayout,
+										0,
+										fontDescriptorSet.descriptorSets[i],
+										{});
 			}
 		}
 		global_idx_offset += cmd_list->IdxBuffer.Size;

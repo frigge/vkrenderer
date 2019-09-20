@@ -48,13 +48,13 @@ struct GraphicsPipeline
 
 	GraphicsPipeline() = default;
 
-	void init(Device &                device,
-	          vk::RenderPass          renderPass,
-	          vk::DescriptorSetLayout descriptorSetLayout,
-	          int                     colorAttachmentCnt,
-	          uint32_t                width,
-	          uint32_t                height,
-	          bool                    depth);
+	void init(Device &                             device,
+	          vk::RenderPass                       renderPass,
+	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
+	          int                                  colorAttachmentCnt,
+	          uint32_t                             width,
+	          uint32_t                             height,
+	          bool                                 depth);
 
 	void initInputAssembly();
 	void initViewport(uint32_t width, uint32_t height);

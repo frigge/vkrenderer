@@ -154,13 +154,14 @@ void DescriptorSet::init(Device &device)
 	setupDescriptorSets(device);
 }
 
-void GraphicsPipeline::init(Device &                device,
-                            vk::RenderPass          renderPass,
-                            vk::DescriptorSetLayout descriptorSetLayout,
-                            int                     colorAttachmentCnt,
-                            uint32_t                width,
-                            uint32_t                height,
-                            bool                    depth)
+void GraphicsPipeline::init(
+    Device &                             device,
+    vk::RenderPass                       renderPass,
+    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
+    int                                  colorAttachmentCnt,
+    uint32_t                             width,
+    uint32_t                             height,
+    bool                                 depth)
 {
 	initRasterizer();
 	initMultisampling();
@@ -170,9 +171,9 @@ void GraphicsPipeline::init(Device &                device,
 	initViewport(width, height);
 
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
-	if (descriptorSetLayout)
-		pipelineLayoutInfo.setSetLayoutCount(1).setPSetLayouts(
-		    &descriptorSetLayout);
+	if (!descriptorSetLayouts.empty())
+		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
+		    .setPSetLayouts(descriptorSetLayouts.data());
 
 	if (!pushConstants.empty())
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())

@@ -245,15 +245,21 @@ void parse_pipeline_nodes(Graph &graph, const std::vector<Node> &nodes)
 					graph.shaderNodeMap[std::string(kv.value)];
 			}
 			if (kv.key == "pushconstants") {
+				pipelineNode.pushConstants.clear();
 				for (size_t i = 0; i < kv.value.size();) {
 					uint32_t size = std::atoi(
 						std::string(parse_next_token(kv.value, i)).data());
 					pipelineNode.pushConstants.push_back(size);
 				}
 			}
-			if (kv.key == "descriptorset") {
-				pipelineNode.descriptorSetIdx =
-				    graph.descriptorSetNodeMap[std::string(kv.value)];
+			if (kv.key == "descriptorsets") {
+				pipelineNode.descriptorSets.clear();
+				for (size_t i = 0; i < kv.value.size();) {
+					auto idx = get_node_idx(graph.descriptorSetNodeMap,
+					                        "DescriptorSet",
+					                        parse_next_token(kv.value, i));
+					pipelineNode.descriptorSets.push_back(idx);
+				}
 			}
 		}
 	}

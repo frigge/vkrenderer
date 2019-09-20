@@ -20,6 +20,11 @@ struct Node
 	std::vector<KeyValuePair> settings;
 };
 
+struct ParserInfo {
+	std::vector<Node> nodes;
+	std::string       filename;
+};
+
 void             parse_file(std::string filename, std::vector<Node> &nodes);
 bool             parse_bool(std::string_view val);
 bool             is_end_of_token(char c);

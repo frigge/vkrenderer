@@ -8,9 +8,12 @@
 
 namespace RenderGraph
 {
+uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
+                      const char *                          map_name,
+                      std::string_view                      key);
 
 #define MAX_TEXTURES 256
-struct TextureIndices
+    struct TextureIndices
 {
 	uint32_t albedo[MAX_TEXTURES];
 	uint32_t specular[MAX_TEXTURES];
@@ -141,12 +144,17 @@ struct PipelineNode
 	              uint32_t          i,
 	              vk::CommandBuffer cmd);
 
+	void bindDescriptorSets(Graph *           graph,
+	                        Renderer *        renderer,
+	                        uint32_t          i,
+	                        vk::CommandBuffer cmd);
+
 	std::string           name;
 	uint32_t              idx;
 	uint32_t              renderPassIdx;
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;
-	uint32_t              descriptorSetIdx;
+	std::vector<uint32_t> descriptorSets;
 	uint32_t              shaderNodeIdx{~0u};
 	BlendFactors          colorBlendFactors;
 	BlendFactors          alphaBlendFactors;

@@ -104,8 +104,8 @@ struct Device
 
 	Swapchain swapchain;
 
-	vk::Queue                            graphicsQueue;
-	vk::Queue                            presentQueue;
+	vk::Queue graphicsQueue;
+	vk::Queue presentQueue;
 
 	VmaAllocator allocator;
 
