@@ -20,60 +20,135 @@ struct BufferRef
 	size_t     size;
 };
 
-struct Buffer
+struct CudaAccessibleMemoryAllocatorHelper
 {
-	vk::BufferCreateInfo info;
-	BufferRef            buffer;
-	VmaAllocator         allocator;
-	VmaAllocation        allocation;
+	CudaAccessibleMemoryAllocatorHelper() = default;
 
-	Buffer() = default;
-
-	Buffer(VmaAllocator         allocator,
-	       size_t               size,
-	       vk::BufferUsageFlags usage,
-	       VkFlags              memoryProperties) :
-	    allocator(allocator)
+	CudaAccessibleMemoryAllocatorHelper(vk::Device         dev,
+	                                    vk::PhysicalDevice physicalDevice) :
+	    device(dev),
+	    physicalDevice(physicalDevice)
 	{
-		buffer.size = size;
-		info.setSize(size).setUsage(usage).setSharingMode(
-		    vk::SharingMode::eExclusive);
+	}
 
+	void allocate(vk::BufferCreateInfo &info,
+	              BufferRef &           ref,
+	              VkFlags               memoryProperties)
+	{
+		size = ref.size;
+		ref.buffer = device.createBuffer(info);
+		vk::MemoryAllocateInfo allocInfo;
+		auto memoryRequirements = device.getBufferMemoryRequirements(ref.buffer);
+		auto memProperties = physicalDevice.getMemoryProperties();
+
+		uint32_t memoryTypeIdx{0};
+		for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
+			if (memoryRequirements.memoryTypeBits & (1 << i) &&
+			    (((VkFlags)memProperties.memoryTypes[i].propertyFlags) &
+			     memoryProperties) == memoryProperties) {
+				memoryTypeIdx = i;
+				break;
+			}
+		}
+
+		allocInfo.setAllocationSize(memoryRequirements.size)
+		    .setMemoryTypeIndex(memoryTypeIdx);
+		memory = device.allocateMemory(allocInfo);
+		device.bindBufferMemory(ref.buffer, memory, 0);
+	}
+
+	void destroy(vk::Buffer buffer)
+	{
+		device.freeMemory(memory);
+	}
+
+	void map(void *data)
+	{
+		device.mapMemory(memory, 0, size);
+	}
+
+	void unmap()
+	{
+		device.unmapMemory(memory);
+	}
+
+	size_t             size{0};
+	vk::DeviceMemory   memory;
+	vk::Device         device;
+	vk::PhysicalDevice physicalDevice;
+};
+
+struct VmaAllocatorHelper
+{
+	void allocate(vk::BufferCreateInfo &info,
+	              BufferRef &           ref,
+	              VkFlags               memoryProperties)
+	{
 		VmaAllocationCreateInfo allocCreateInfo = {};
 		allocCreateInfo.requiredFlags           = memoryProperties;
 		VmaAllocationInfo allocInfo             = {};
 		vmaCreateBuffer(allocator,
 		                reinterpret_cast<VkBufferCreateInfo *>(&info),
 		                &allocCreateInfo,
-		                reinterpret_cast<VkBuffer *>(&buffer.buffer),
+		                reinterpret_cast<VkBuffer *>(&ref.buffer),
 		                &allocation,
 		                &allocInfo);
 	}
 
-	Buffer(const Buffer &other) = delete;
+	void destroy(vk::Buffer buffer)
+	{
+		vmaDestroyBuffer(allocator, buffer, allocation);
+	}
 
-	Buffer(Buffer &&other) :
+	void map(void **data) { vmaMapMemory(allocator, allocation, data); }
+
+	void unmap() { vmaUnmapMemory(allocator, allocation); }
+
+	VmaAllocator  allocator{nullptr};
+	VmaAllocation allocation{nullptr};
+};
+
+template<typename Allocator=VmaAllocatorHelper>
+struct BufferT
+{
+	BufferT() = default;
+
+	BufferT(Allocator            alloc,
+	        size_t               size,
+	        vk::BufferUsageFlags usage,
+	        VkFlags              memoryProperties) :
+	    allocator(alloc)
+	{
+		buffer.size = size;
+		info.setSize(size).setUsage(usage).setSharingMode(
+		    vk::SharingMode::eExclusive);
+
+		allocator.allocate(info, buffer, memoryProperties);
+	}
+
+	BufferT(const BufferT &other) = delete;
+
+	BufferT(BufferT &&other) :
 	    info(other.info),
 	    buffer(other.buffer),
-	    allocator(other.allocator),
-	    allocation(other.allocation)
+	    allocator(other.allocator)
 	{
 		other.buffer.buffer = nullptr;
 	}
 
-	~Buffer()
+	~BufferT()
 	{
-		if (buffer.buffer) destroy();
+		destroy();
 	}
 
 	void destroy()
 	{
-		vmaDestroyBuffer(allocator, buffer.buffer, allocation);
+		if (buffer.buffer) allocator.destroy(buffer.buffer);
 		buffer.buffer = nullptr;
 	}
 
-	Buffer &operator=(const Buffer &other) = delete;
-	Buffer &operator                       =(Buffer &&other)
+	BufferT &operator=(const BufferT &other) = delete;
+	BufferT &operator                       =(BufferT &&other)
 	{
 		if (buffer.buffer) destroy();
 
@@ -81,18 +156,24 @@ struct Buffer
 		other.buffer.buffer = nullptr;
 		info                = other.info;
 		allocator           = other.allocator;
-		allocation          = other.allocation;
 
 		return *this;
 	}
+
+	vk::BufferCreateInfo info;
+	BufferRef            buffer;
+
+	Allocator allocator;
 };
+
+using Buffer = BufferT<>;
 
 struct StagingBuffer : Buffer
 {
-	StagingBuffer(VmaAllocator &allocator,
-	              size_t        size,
-	              VkFlags       memoryProperties = HostVisible::flags) :
-	    Buffer(allocator,
+	StagingBuffer(VmaAllocator allocator,
+	              size_t       size,
+	              VkFlags      memoryProperties = HostVisible::flags) :
+	    Buffer({allocator},
 	           size,
 	           vk::BufferUsageFlagBits::eTransferSrc,
 	           memoryProperties)
@@ -110,25 +191,23 @@ struct BufferMapper
 	    buffer(buffer),
 	    device(device)
 	{
-		vmaMapMemory(buffer.allocator,
-		             buffer.allocation,
-		             &data);
+		buffer.allocator.map(&data);
 	}
 
 	~BufferMapper()
 	{
-		vmaUnmapMemory(buffer.allocator, buffer.allocation);
-	}
+		buffer.allocator.unmap();
+    }
 };
 
 struct VertexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	VertexBuffer(VmaAllocator &allocator,
-	             uint32_t      size,
-	             VkFlags       memoryProperties = GPUVisible::flags) :
-	    Buffer(allocator,
+	VertexBuffer(VmaAllocator allocator,
+	             uint32_t     size,
+	             VkFlags      memoryProperties = GPUVisible::flags) :
+	    Buffer({allocator},
 	           size,
 	           vk::BufferUsageFlagBits::eTransferDst |
 	               vk::BufferUsageFlagBits::eVertexBuffer,
@@ -141,10 +220,10 @@ struct IndexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	IndexBuffer(VmaAllocator &allocator,
-	            size_t        size,
-	            VkFlags       memoryProperties = GPUVisible::flags) :
-	    Buffer(allocator,
+	IndexBuffer(VmaAllocator allocator,
+	            size_t       size,
+	            VkFlags      memoryProperties = GPUVisible::flags) :
+	    Buffer({allocator},
 	           size,
 	           vk::BufferUsageFlagBits::eTransferDst |
 	               vk::BufferUsageFlagBits::eIndexBuffer,
@@ -157,10 +236,10 @@ struct UniformBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	UniformBuffer(VmaAllocator &allocator,
-	              size_t        size,
-	              VkFlags       memoryProperties = HostVisible::flags) :
-	    Buffer(allocator,
+	UniformBuffer(VmaAllocator allocator,
+	              size_t       size,
+	              VkFlags      memoryProperties = HostVisible::flags) :
+	    Buffer({allocator},
 	           size,
 	           vk::BufferUsageFlagBits::eUniformBuffer,
 	           memoryProperties)
