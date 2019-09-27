@@ -13,7 +13,7 @@ enum NodeType
 	NODETYPE_VertexAttribute,
 	NODETYPE_Asset,
 	NODETYPE_RenderPass,
-	NODETYPE_UniformBuffer,
+	NODETYPE_Buffer,
 	NODETYPE_Shader,
 	NODETYPE_Image,
 	NODETYPE_Pipeline,
@@ -27,7 +27,7 @@ NodeType parse_type(std::string_view typestr)
 	if (typestr == "Asset") return NODETYPE_Asset;
 	if (typestr == "RenderPass") return NODETYPE_RenderPass;
 	if (typestr == "Shader") return NODETYPE_Shader;
-	if (typestr == "UniformBuffer") return NODETYPE_UniformBuffer;
+	if (typestr == "Buffer") return NODETYPE_Buffer;
 	if (typestr == "Image") return NODETYPE_Image;
 	if (typestr == "Pipeline") return NODETYPE_Pipeline;
 	if (typestr == "DescriptorSet") return NODETYPE_DescriptorSet;
@@ -60,17 +60,35 @@ vk::BlendFactor parse_blendfactor(std::string_view str)
 	throw std::runtime_error("Error: Unsupported blendfactor");
 }
 
-void parse_ubo_nodes(Graph &graph, const std::vector<Node> &nodes)
+PipelineType parse_pipeline_type(std::string_view str)
+{
+	if (str == "graphics") return PipelineType::Graphics;
+	if (str == "compute") return PipelineType::Compute;
+	if (str == "raytracing") return PipelineType::Raytracing;
+}
+
+vk::ShaderStageFlagBits parse_shader_stage(std::string_view str)
+{
+	if (str == "vertex") return vk::ShaderStageFlagBits::eVertex;
+	if (str == "fragment") return vk::ShaderStageFlagBits::eFragment;
+	if (str == "compute") return vk::ShaderStageFlagBits::eCompute;
+	if (str == "raygen") return vk::ShaderStageFlagBits::eRaygenNV;
+	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
+	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
+	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
+}
+
+void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 {
 	for (const auto &node : nodes) {
-		if (node.type != NODETYPE_UniformBuffer) continue;
-		if (node.settings.size() != 1 || node.settings[0].key != "size")
-			throw std::runtime_error(
-				"UniformBuffers must have a \"size\" field and nothing "
-				"else");
-		size_t size = std::atoi(std::string(node.settings[0].value).data());
-		auto &uboNode = graph.getUniformBufferNode(std::string(node.name));
-		uboNode.byteSize = size;
+		if (node.type != NODETYPE_Buffer) continue;
+		for (const auto &kv : node.settings) {
+			if (kv.key == "size") {
+				size_t size      = std::atoi(std::string(kv.value).data());
+				auto & uboNode   = graph.getBufferNode(std::string(node.name));
+				uboNode.byteSize = size;
+			}
+		}
 	}
 }
 
@@ -91,10 +109,10 @@ void parse_image_nodes(Graph &graph, const std::vector<Node> &nodes)
 			}
 			if (kv.key == "size") {
 				size_t i{0};
-				imageNode.width =
-					std::atoi(std::string(parse_next_token(kv.value, i)).c_str());
-				imageNode.height =
-					std::atoi(std::string(parse_next_token(kv.value, i)).c_str());
+				imageNode.width = std::atoi(
+				    std::string(parse_next_token(kv.value, i)).c_str());
+				imageNode.height = std::atoi(
+				    std::string(parse_next_token(kv.value, i)).c_str());
 			}
 		}
 	}
@@ -186,8 +204,7 @@ void parse_shader_nodes(Graph &graph, const std::vector<Node> &nodes)
 		if (node.type != NODETYPE_Shader) continue;
 		auto &shaderNode = graph.getShaderNode(std::string(node.name));
 		for (const auto &kv : node.settings) {
-			if (kv.key == "vertex") shaderNode.vertexShader = kv.value;
-			if (kv.key == "fragment") shaderNode.fragmentShader = kv.value;
+			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value;
 		}
 	}
 }
@@ -201,9 +218,21 @@ void parse_descriptorset_nodes(Graph &graph, const std::vector<Node> &nodes)
 		for (const auto &kv : node.settings) {
 			if (kv.key == "ubos") {
 				for (size_t i = 0; i < kv.value.size();) {
+					std::string bufferNodeName(parse_next_token(kv.value, i));
+					auto &bufferNode = graph.getBufferNode(bufferNodeName);
+					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
 					descriptorSetNode.uniformBuffers.emplace_back(
-					    graph.uboNodeMap[std::string(
-					        parse_next_token(kv.value, i))]);
+					    graph.bufferNodeMap[bufferNodeName]);
+				}
+			}
+
+			if (kv.key == "storagebuffers") {
+				for (size_t i = 0; i < kv.value.size();) {
+					std::string bufferNodeName(parse_next_token(kv.value, i));
+					auto &bufferNode = graph.getBufferNode(bufferNodeName);
+					bufferNode.usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+					descriptorSetNode.storageBuffers.emplace_back(
+					    graph.bufferNodeMap[bufferNodeName]);
 				}
 			}
 			if (kv.key == "textures") {
@@ -240,9 +269,20 @@ void parse_pipeline_nodes(Graph &graph, const std::vector<Node> &nodes)
 				pipelineNode.alphaBlendFactors.src = parse_blendfactor(parse_next_token(kv.value, i));
 				pipelineNode.alphaBlendFactors.dst = parse_blendfactor(parse_next_token(kv.value, i));
 			}
-			if (kv.key == "shader") {
-				pipelineNode.shaderNodeIdx =
-					graph.shaderNodeMap[std::string(kv.value)];
+			if (kv.key == "type") {
+				pipelineNode.type = parse_pipeline_type(kv.value);
+			}
+			if (kv.key == "shaders") {
+				pipelineNode.shaders.clear();
+				for (size_t i = 0; i < kv.value.size();) {
+					auto        idx   = get_node_idx(graph.shaderNodeMap,
+                                            "Shader",
+                                            parse_next_token(kv.value, i));
+					auto stage = parse_next_token(kv.value, ++i);
+					auto entry = parse_next_token(kv.value, ++i);
+					pipelineNode.shaders.push_back(
+					    {idx, parse_shader_stage(stage), std::string(entry)});
+				}
 			}
 			if (kv.key == "pushconstants") {
 				pipelineNode.pushConstants.clear();
@@ -363,9 +403,9 @@ void parse_graph(Graph &            graph,
 			break;
 		}
 
-		case NODETYPE_UniformBuffer:
+		case NODETYPE_Buffer:
 		{
-			maybe_create_node(graph.uniformBufferNodes, graph.uboNodeMap, node);
+			maybe_create_node(graph.bufferNodes, graph.bufferNodeMap, node);
 			break;
 		}
 		
@@ -395,7 +435,7 @@ void parse_graph(Graph &            graph,
 
 	parse_vertexattribute_nodes(graph, nodes);
 	parse_image_nodes(graph, nodes);
-	parse_ubo_nodes(graph, nodes);
+	parse_buffer_nodes(graph, nodes);
 	parse_shader_nodes(graph, nodes);
 
 	parse_asset_nodes(graph, nodes);

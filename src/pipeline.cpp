@@ -51,19 +51,12 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 	}
 }
 
-void DescriptorSet::setupDescriptorSets(Device &device)
+void DescriptorSet::setupCombinedImageSamplerDescriptors(
+    Device &                              device,
+    std::vector<vk::WriteDescriptorSet> & descriptorWrites,
+    std::vector<vk::DescriptorImageInfo> &imageInfos,
+    uint32_t &                            descriptorWriteOffset)
 {
-	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
-	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
-	                                             *descriptorSetLayout);
-
-	vk::DescriptorSetAllocateInfo allocInfo;
-	allocInfo.setDescriptorPool(*device.descriptorPool)
-	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
-	    .setPSetLayouts(layouts.data());
-
-	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
-
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
 		.setMagFilter(vk::Filter::eLinear)
@@ -79,13 +72,7 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
 	auto sampler = *inputSamplers.back();
 
-	unsigned imageOffset           = 0;
-	unsigned descriptorWriteOffset = 0;
-
-	std::vector<vk::WriteDescriptorSet> descriptorWrites(
-		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
-	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
-
+	unsigned imageOffset = 0;
 	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
 			auto *info = &imageInfos[imageOffset];
@@ -103,6 +90,31 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 			    .setPImageInfo(info);
 		}
 	}
+}
+
+void DescriptorSet::setupUniformBufferDescriptors()
+{
+}
+
+void DescriptorSet::setupDescriptorSets(Device &device)
+{
+	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
+	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
+	                                             *descriptorSetLayout);
+
+	vk::DescriptorSetAllocateInfo allocInfo;
+	allocInfo.setDescriptorPool(*device.descriptorPool)
+	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
+	    .setPSetLayouts(layouts.data());
+
+	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
+
+	unsigned descriptorWriteOffset = 0;
+	std::vector<vk::WriteDescriptorSet> descriptorWrites(
+		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
+	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+	setupCombinedImageSamplerDescriptors(device, descriptorWrites, imageInfos, descriptorWriteOffset);
+	setupUniformBufferDescriptors();
 
 	std::vector<vk::DescriptorBufferInfo> bufferInfo(uboBuffers.size());
 	unsigned uboOffset = 0;
@@ -148,10 +160,110 @@ void DescriptorSet::addUniformBufferBinding(
 	}
 }
 
+void DescriptorSet::addStorageBufferBinding(Device &device, BufferRef buffer)
+{
+	++device.storageBufferDescriptorCnt;
+	storageBuffers.push_back(buffer);
+}
+
+void DescriptorSet::addAccelerationStructureBinding(Device &device, vk::AccelerationStructureNV accelStruct)
+{
+	++device.accelerationStructureDescriptorCnt;
+	accelerationStructures.push_back(accelStruct);
+}
+
 void DescriptorSet::init(Device &device)
 {
 	setupDescriptorSetLayout(device);
 	setupDescriptorSets(device);
+}
+
+void ShaderModule::create(vk::Device device)
+{
+	vk::ShaderModuleCreateInfo shaderInfo;
+	shaderInfo.setCodeSize(byteCode.size() * sizeof(uint32_t))
+	    .setPCode(reinterpret_cast<uint32_t *>(byteCode.data()));
+	module = device.createShaderModuleUnique(shaderInfo);
+}
+
+void Pipeline::createPipelineLayout(vk::Device                   device,
+                                    vk::PipelineLayoutCreateInfo createInfo)
+{
+	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
+}
+
+void Pipeline::addShader(ShaderInfo info)
+{
+	shaders.push_back(info);
+}
+
+void Pipeline::init(Device &                             device,
+                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+{
+	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
+	if (!descriptorSetLayouts.empty())
+		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
+		    .setPSetLayouts(descriptorSetLayouts.data());
+
+	if (!pushConstants.empty())
+		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
+		    .setPPushConstantRanges(pushConstants.data());
+
+	createPipelineLayout(*device.dev, pipelineLayoutInfo);
+}
+
+void Pipeline::addConstant(uint32_t size)
+{
+	uint32_t offset{0};
+	if (!pushConstants.empty())
+		offset = pushConstants.back().offset + pushConstants.back().size;
+	pushConstants.push_back(
+	    {vk::ShaderStageFlagBits::eAllGraphics, offset, size});
+}
+
+void ComputePipeline::init(
+    Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+{
+	Pipeline::init(device, descriptorSetLayouts);
+}
+
+void ComputePipeline::bind(vk::CommandBuffer cmd)
+{
+	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pipeline);
+}
+
+void RaytracingPipeline::init(
+    Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+{
+	Pipeline::init(device, descriptorSetLayouts);
+
+	{
+		vk::AccelerationStructureInfoNV accelInfo;
+		accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
+			.setInstanceCount(instanceCount);
+		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
+		//tl
+		topLevelAccelerationStructure =
+		    device.dev->createAccelerationStructureNVUnique(
+		        createInfo, nullptr, device.dldi);
+	}
+
+	//bottom
+	{
+		vk::GeometryDataNV geometryData;
+		vk::GeometryNV geometry;
+		vk::AccelerationStructureInfoNV accelInfo;
+		accelInfo.setType(vk::AccelerationStructureTypeNV::eBottomLevel);
+		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
+		bottomLevelAccelerationStructure =
+		    device.dev->createAccelerationStructureNVUnique(
+		        createInfo, nullptr, device.dldi);
+	}
+}
+
+void RaytracingPipeline::bind(vk::CommandBuffer cmd)
+{
+	cmd.bindPipeline(vk::PipelineBindPoint::eRayTracingNV, *pipeline);
 }
 
 void GraphicsPipeline::init(
@@ -163,6 +275,8 @@ void GraphicsPipeline::init(
     uint32_t                             height,
     bool                                 depth)
 {
+	Pipeline::init(device, descriptorSetLayouts);
+
 	initRasterizer();
 	initMultisampling();
 	initDepthTest(depth);
@@ -170,25 +284,7 @@ void GraphicsPipeline::init(
 	initDynamicState();
 	initViewport(width, height);
 
-	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
-	if (!descriptorSetLayouts.empty())
-		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
-		    .setPSetLayouts(descriptorSetLayouts.data());
-
-	if (!pushConstants.empty())
-		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
-		    .setPPushConstantRanges(pushConstants.data());
-	createPipelineLayout(*device.dev, pipelineLayoutInfo);
 	createGraphicsPipeline(*device.dev, renderPass);
-}
-
-void GraphicsPipeline::addConstant(uint32_t size)
-{
-	uint32_t offset{0};
-	if (!pushConstants.empty())
-		offset = pushConstants.back().offset + pushConstants.back().size;
-	pushConstants.push_back(
-	    {vk::ShaderStageFlagBits::eAllGraphics, offset, size});
 }
 
 void GraphicsPipeline::addVertexBinding(size_t stride)
@@ -242,12 +338,7 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 
 	vk::Rect2D scissor;
 	scissor.setExtent({width, height});
-	vk::Viewport viewport{0,
-	                      0,
-	                      float(width),
-	                      float(height),
-	                      0.0f,
-	                      1.f};
+	vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};
 	cmd.setViewport(0, {viewport});
 	cmd.setScissor(0, {scissor});
 }
@@ -305,41 +396,16 @@ void GraphicsPipeline::initDynamicState()
 	    .setPDynamicStates(dynamicState.data());
 }
 
-void GraphicsPipeline::createPipelineLayout(
-    vk::Device device, vk::PipelineLayoutCreateInfo createInfo)
-{
-	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
-}
-
-void GraphicsPipeline::addShader(vk::ShaderStageFlagBits stages,
-                                 std::vector<uint32_t>   byteCode)
-{
-	ShaderInfo shaderCode;
-	shaderCode.byteCode = byteCode;
-	shaders[stages]     = std::move(shaderCode);
-}
-
-void GraphicsPipeline::createShaderModule(vk::Device  device,
-                                          ShaderInfo &shaderCode)
-{
-	vk::ShaderModuleCreateInfo shaderInfo;
-	shaderInfo.setCodeSize(shaderCode.byteCode.size() * sizeof(uint32_t))
-	    .setPCode(reinterpret_cast<uint32_t *>(shaderCode.byteCode.data()));
-	shaderCode.module = device.createShaderModuleUnique(shaderInfo);
-}
-
 void GraphicsPipeline::createGraphicsPipeline(vk::Device         device,
                                               vk::RenderPass     renderPass)
 {
 	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
 	for (auto &shader : shaders) {
-		if (!shader.second.module) createShaderModule(device, shader.second);
-
 		shaderStages.emplace_back();
 		shaderStages.back()
-		    .setStage(shader.first)
-		    .setModule(*shader.second.module)
-		    .setPName("main");
+		    .setStage(shader.stages)
+		    .setModule(shader.module)
+		    .setPName(shader.entry.data());
 	}
 
 	initInputAssembly();

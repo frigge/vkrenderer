@@ -22,7 +22,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	auto &descriptorSet = renderer->descriptorSets.back();
 
 	for (auto uboNodeIdx : uniformBuffers) {
-		auto &ubo = graph->uniformBufferNodes[uboNodeIdx];
+		auto &ubo = graph->bufferNodes[uboNodeIdx];
 		descriptorSet.addUniformBufferBinding(renderer->ctx, ubo.bufferRefs);
 	}
 	for (auto imageIdx : textures) {
@@ -295,15 +295,33 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 	loadTextures(graph, renderer);
 }
 
-void UniformBufferNode::createBuffer(Renderer *renderer)
+void BufferNode::createBuffer(Renderer *renderer)
 {
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		buffers.push_back(UniformBuffer(renderer->ctx.allocator, byteSize));
+		VkFlags memoryProperties = GPUVisible::flags;
+		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+			memoryProperties = HostVisible::flags;
+		buffers.push_back(Buffer({renderer->ctx.allocator},
+		                         byteSize,
+		                         vk::BufferUsageFlags(usage),
+		                         memoryProperties));
 		bufferRefs.push_back(buffers.back().buffer);
 	}
 }
 
-std::vector<uint32_t> ShaderNode::readShader(std::string filepath) const
+void ShaderNode::init(Renderer *renderer)
+{
+	readShader(byteCodeFileName);
+
+	idx = renderer->shaderModules.size();
+	renderer->shaderModules.emplace_back();
+	auto &module = renderer->shaderModules.back();
+
+	module.byteCode = byteCode;
+	module.create(*renderer->ctx.dev);
+}
+
+void ShaderNode::readShader(std::string filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
@@ -313,39 +331,23 @@ std::vector<uint32_t> ShaderNode::readShader(std::string filepath) const
 
 	uint32_t size = file.tellg();
 	file.seekg(0);
-	std::vector<uint32_t> code(size / sizeof(uint32_t));
-	file.read((char*)code.data(), size);
-
-	return code;
+	byteCode.resize(size / sizeof(uint32_t));
+	file.read((char*)byteCode.data(), size);
 }
 
-std::vector<uint32_t> ShaderNode::getVertexShaderByteCode()
+void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
-	if (!vertexShader.empty())
-		return readShader(vertexShader);
-	return vertexShaderByteCode;
-}
+	idx = renderer->graphicsPipelines.size();
+	renderer->graphicsPipelines.emplace_back();
 
-std::vector<uint32_t> ShaderNode::getFragmentShaderByteCode()
-{
-	if (!fragmentShader.empty())
-		return readShader(fragmentShader);
-	return fragmentShaderByteCode;
-}
+	auto &pipeline = renderer->graphicsPipelines.back();
 
-void PipelineNode::init(Graph *   graph,
-                        Renderer *renderer)
-{
-	idx = renderer->pipelines.size();
+	for (auto &shaderInfo : shaders) {
+		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
+		auto &module = renderer->shaderModules[shaderNode.idx];
 
-	renderer->pipelines.emplace_back();
-	auto &pipeline = renderer->pipelines.back();
-
-	auto &shaderNode = graph->shaderNodes[shaderNodeIdx];
-	pipeline.addShader(vk::ShaderStageFlagBits::eVertex,
-	                        shaderNode.getVertexShaderByteCode());
-	pipeline.addShader(vk::ShaderStageFlagBits::eFragment,
-	                        shaderNode.getFragmentShaderByteCode());
+		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
+	}
 
 	auto descriptorSetIdx = descriptorSets[0];
 	auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
@@ -354,19 +356,6 @@ void PipelineNode::init(Graph *   graph,
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		asset.init(graph, renderer);
-
-		if (!asset.albedoViews.empty())
-			descriptorSet.addTextureBinding(renderer->ctx,
-			                                         asset.albedoViews);
-
-		if (!asset.specularViews.empty())
-			descriptorSet.addTextureBinding(renderer->ctx,
-			                                         asset.specularViews);
-
-		if (!asset.txIndicesBufferRefs.empty())
-			descriptorSet.addUniformBufferBinding(
-			    renderer->ctx, asset.txIndicesBufferRefs);
-
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes[attribIdx];
 			if (!addedAttributes.contains(attrib.name)) {
@@ -392,11 +381,62 @@ void PipelineNode::init(Graph *   graph,
 	}
 
 	for (uint32_t pc : pushConstants)
-		renderer->pipelines[idx].addConstant(pc);
+		renderer->graphicsPipelines[idx].addConstant(pc);
 
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
 
+}
+
+void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
+{
+	idx = renderer->computePipelines.size();
+	renderer->computePipelines.emplace_back();
+
+	auto &pipeline = renderer->computePipelines.back();
+	for (auto &shaderInfo : shaders) {
+		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
+		auto &module = renderer->shaderModules[shaderNode.idx];
+
+		pipeline.addShader(
+		    {*module.module, shaderInfo.stage, shaderInfo.entry});
+	}
+}
+
+void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
+{
+	idx = renderer->raytracingPipelines.size();
+	renderer->raytracingPipelines.emplace_back();
+
+	auto &pipeline = renderer->raytracingPipelines.back();
+	for (auto &shaderInfo : shaders) {
+		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
+		auto &module = renderer->shaderModules[shaderNode.idx];
+
+		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
+	}
+}
+
+void PipelineNode::init(Graph *   graph,
+                        Renderer *renderer)
+{
+	switch (type) {
+	case PipelineType::Graphics:
+	{
+		initAsGraphicsPipeline(graph, renderer);
+		break;
+	}
+	case PipelineType::Compute:
+	{
+		initAsComputePipeline(graph, renderer);
+		break;
+	}
+	case PipelineType::Raytracing:
+	{
+		initAsRaytracingPipeline(graph, renderer);
+		break;
+	}
+	}
 }
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
@@ -406,16 +446,35 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	for (auto descriptorSetIdx : descriptorSets) {
 		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
 		auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
-		descriptorSetLayouts.push_back(*descriptorSet.descriptorSetLayout);
+		if (descriptorSet.descriptorSetLayout)
+			descriptorSetLayouts.push_back(*descriptorSet.descriptorSetLayout);
 	}
-	auto &pipeline = renderer->pipelines[idx];
-	pipeline.init(renderer->ctx,
-	              *pass.renderPass,
-				  descriptorSetLayouts,
-	              pass.attachmentRefs.size(),
-	              pass.width,
-	              pass.height,
-	              (bool)pass.depthImage.image);
+	switch(type) {
+	case PipelineType::Graphics:
+	{
+		auto &pipeline = renderer->graphicsPipelines[idx];
+		pipeline.init(renderer->ctx,
+		              *pass.renderPass,
+		              descriptorSetLayouts,
+		              pass.attachmentRefs.size(),
+		              pass.width,
+		              pass.height,
+		              (bool)pass.depthImage.image);
+		break;
+	}
+	case PipelineType::Compute:
+	{
+		auto &pipeline = renderer->computePipelines[idx];
+		pipeline.init(renderer->ctx, descriptorSetLayouts);
+		break;
+	}
+	case PipelineType::Raytracing:
+	{
+		auto &pipeline = renderer->raytracingPipelines[idx];
+		pipeline.init(renderer->ctx, descriptorSetLayouts);
+		break;
+	}
+	}
 }
 
 void PipelineNode::bindData(Graph *           graph,
@@ -432,14 +491,99 @@ void PipelineNode::bindDescriptorSets(Graph *           graph,
                                       uint32_t          i,
                                       vk::CommandBuffer cmd)
 {
+	vk::PipelineLayout layout;
+	switch (type) {
+	case PipelineType::Graphics:
+	{
+		layout = *renderer->graphicsPipelines[idx].pipelineLayout;
+		break;
+	}
+	case PipelineType::Compute:
+	{
+		layout = *renderer->computePipelines[idx].pipelineLayout;
+		break;
+	}
+	case PipelineType::Raytracing:
+	{
+		layout = *renderer->raytracingPipelines[idx].pipelineLayout;
+		break;
+	}
+	}
 	for (size_t j = 0; j < descriptorSets.size(); ++j) {
 		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSets[j]];
 		cmd.bindDescriptorSets(
-			vk::PipelineBindPoint::eGraphics,
-			*renderer->pipelines[idx].pipelineLayout,
-			j,
-			renderer->descriptorSets[descriptorSetNode.idx].descriptorSets[i],
-			{});
+		    vk::PipelineBindPoint::eGraphics,
+		    layout,
+		    j,
+		    renderer->descriptorSets[descriptorSetNode.idx].descriptorSets[i],
+		    {});
+	}
+}
+
+void PipelineNode::executeGraphics(Graph *           graph,
+                                   Renderer *        renderer,
+                                   uint32_t          i,
+                                   vk::CommandBuffer cmd)
+{
+	bindDescriptorSets(graph, renderer, i, cmd);
+	for (auto assetIdx : assets) {
+		auto &assetNode = graph->assetNodes[assetIdx];
+		bindData(graph, renderer, assetNode, i, cmd);
+
+		if (assetNode.indirectBuffer.buffer.buffer) {
+			cmd.drawIndexedIndirect(assetNode.indirectBuffer.buffer.buffer,
+			                        0,
+			                        assetNode.indirectBuffer.buffer.size /
+			                            sizeof(VkDrawIndexedIndirectCommand),
+			                        sizeof(VkDrawIndexedIndirectCommand));
+		} else {
+			cmd.drawIndexed(
+			    assetNode.indexBuffer.buffer.size / sizeof(uint32_t),
+			    1,
+			    0,
+			    0,
+			    0);
+		}
+	}
+}
+
+void PipelineNode::executeRaytracing(Graph *           graph,
+                                     Renderer *        renderer,
+                                     uint32_t          i,
+                                     vk::CommandBuffer cmd)
+{
+	// cmd.traceRaysNV();
+}
+
+void PipelineNode::execute(Graph *           graph,
+                           Renderer *        renderer,
+                           uint32_t          i,
+                           vk::CommandBuffer cmd,
+                           uint32_t          width,
+                           uint32_t          height)
+{
+	switch (type) {
+	case PipelineType::Graphics:
+	{
+		auto &pipeline = renderer->graphicsPipelines[idx];
+		pipeline.bind(cmd, width, height);
+		executeGraphics(graph, renderer, i, cmd);
+		break;
+	}
+	case PipelineType::Compute:
+	{
+		auto &pipeline = renderer->graphicsPipelines[idx];
+		pipeline.bind(cmd, width, height);
+		executeGraphics(graph, renderer, i, cmd);
+		break;
+	}
+	case PipelineType::Raytracing:
+	{
+		auto &pipeline = renderer->raytracingPipelines[idx];
+		pipeline.bind(cmd);
+		executeRaytracing(graph, renderer, i, cmd);
+		break;
+	}
 	}
 }
 
@@ -499,8 +643,8 @@ vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
 	inheritanceInfo.setRenderPass(*pass.renderPass)
 		.setFramebuffer(*pass.framebuffers[i]);
 	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse |
-	                    vk::CommandBufferUsageFlagBits::eRenderPassContinue,
-	                &inheritanceInfo});
+	               vk::CommandBufferUsageFlagBits::eRenderPassContinue,
+	           &inheritanceInfo});
 	return cmd;
 }
 
@@ -512,37 +656,13 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
 	else defaultDraw(graph, renderer, i);
 }
 
-void RenderPassNode::defaultDraw(Graph *            graph,
-                                 Renderer *         renderer,
-                                 uint32_t           i)
+void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 {
 	auto cmd = beginSubCommandBuffer(graph, renderer, i);
 	auto &pass = renderer->passes[renderPassIdx];
 	for (uint32_t pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		auto &pipeline = renderer->pipelines[pipelineNode.idx];
-		pipeline.bind(cmd, width, height);
-		pipelineNode.bindDescriptorSets(graph, renderer, i, cmd);
-		for (auto assetIdx : pipelineNode.assets) {
-			auto &assetNode = graph->assetNodes[assetIdx];
-			pipelineNode.bindData(graph, renderer, assetNode, i, cmd);
-
-			if (assetNode.indirectBuffer.buffer.buffer) {
-				cmd.drawIndexedIndirect(
-				    assetNode.indirectBuffer.buffer.buffer,
-				    0,
-				    assetNode.indirectBuffer.buffer.size /
-				        sizeof(VkDrawIndexedIndirectCommand),
-				    sizeof(VkDrawIndexedIndirectCommand));
-			} else {
-				cmd.drawIndexed(
-				    assetNode.indexBuffer.buffer.size / sizeof(uint32_t),
-				    1,
-				    0,
-				    0,
-				    0);
-			}
-		}
+		pipelineNode.execute(graph, renderer, i, cmd, width, height);
 	}
 	cmd.end();
 }
@@ -562,10 +682,9 @@ RenderPassNode& Graph::getRenderPassNode(std::string name)
 	return renderPassNodes[renderPassNodeMap[name]];
 }
 
-UniformBufferNode& Graph::getUniformBufferNode(std::string name)
+BufferNode& Graph::getBufferNode(std::string name)
 {
-	return uniformBufferNodes[get_node_idx(
-	    uboNodeMap, "UniformBufferNodes", name)];
+	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
 }
 
 ShaderNode& Graph::getShaderNode(std::string name)
@@ -598,7 +717,9 @@ Graph::Graph()
 
 void Graph::configureRenderer(Renderer *renderer)
 {
-	for (auto &uboNode : uniformBufferNodes) { uboNode.createBuffer(renderer); }
+	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
+
+	for (auto &shaderNode : shaderNodes) { shaderNode.init(renderer); }
 
 	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
 

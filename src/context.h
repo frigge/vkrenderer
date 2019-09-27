@@ -93,6 +93,9 @@ struct Device
 
 	uint32_t uboDescriptorCnt{0};
 	uint32_t combinedImageSamplerDescriptorCnt{0};
+	uint32_t storageBufferDescriptorCnt{0};
+	uint32_t accelerationStructureDescriptorCnt{0};
+
 	uint32_t descriptorSetCnt{0};
 
 	vk::UniqueDescriptorPool descriptorPool;

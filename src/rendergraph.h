@@ -30,6 +30,7 @@ struct DescriptorSetNode
 	std::string           name;
 	std::vector<uint32_t> textures;
 	std::vector<uint32_t> uniformBuffers;
+	std::vector<uint32_t> storageBuffers;
 };
 
 struct VertexAttributeNode
@@ -106,36 +107,71 @@ struct AssetNode
 	Buffer                 indirectBuffer;
 	std::vector<uint32_t>  material_to_object_mapping;
 	TextureIndices         textureIndices;
-	UniformBuffer          txIndicesBuffer;
+	Buffer                 txIndicesBuffer;
 	std::vector<BufferRef> txIndicesBufferRefs;
 };
 
 struct ShaderNode
 {
-	std::vector<uint32_t> readShader(std::string filepath) const;
-	std::vector<uint32_t> getVertexShaderByteCode();
-	std::vector<uint32_t> getFragmentShaderByteCode();
+	void readShader(std::string filepath);
+	void init(Renderer *renderer);
 
-	std::string           name;
-	std::string           vertexShader;
-	std::string           fragmentShader;
-	std::vector<uint32_t> vertexShaderByteCode;
-	std::vector<uint32_t> fragmentShaderByteCode;
+	uint32_t idx{~0u};
+
+	std::string name;
+	std::string byteCodeFileName;
+
+	std::vector<uint32_t> byteCode;
 };
 
-struct UniformBufferNode
+enum class BufferType
+{
+	None,
+	Uniform,
+	Storage
+};
+
+struct BufferNode
 {
 	void createBuffer(Renderer *renderer);
 
-	std::string                name;
-	size_t                     byteSize;
-	std::vector<UniformBuffer> buffers;
-	std::vector<BufferRef>     bufferRefs;
+	std::string            name;
+	size_t                 byteSize;
+	std::vector<Buffer>    buffers;
+	std::vector<BufferRef> bufferRefs;
+	VkBufferUsageFlags     usage;
+};
+
+enum class PipelineType {
+	Graphics,
+	Compute,
+	Raytracing
 };
 
 struct PipelineNode
 {
 	void init(Graph *graph, Renderer *renderer);
+	void execute(Graph *           graph,
+	             Renderer *        renderer,
+	             uint32_t          i,
+	             vk::CommandBuffer cmd,
+	             uint32_t          width,
+	             uint32_t          height);
+
+	void executeGraphics(Graph *           graph,
+	                     Renderer *        renderer,
+	                     uint32_t          i,
+	                     vk::CommandBuffer cmd);
+
+	void executeRaytracing(Graph *           graph,
+	                       Renderer *        renderer,
+	                       uint32_t          i,
+	                       vk::CommandBuffer cmd);
+
+	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
+	void initAsComputePipeline(Graph *graph, Renderer *renderer);
+	void initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
+
 	void create(Graph *graph, Renderer *renderer);
 
 	void bindData(Graph *           graph,
@@ -155,9 +191,17 @@ struct PipelineNode
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;
 	std::vector<uint32_t> descriptorSets;
-	uint32_t              shaderNodeIdx{~0u};
-	BlendFactors          colorBlendFactors;
-	BlendFactors          alphaBlendFactors;
+
+	struct ShaderInfo
+	{
+		uint32_t                idx;
+		vk::ShaderStageFlagBits stage;
+		std::string             entry;
+	};
+	std::vector<ShaderInfo> shaders;
+	BlendFactors            colorBlendFactors;
+	BlendFactors            alphaBlendFactors;
+	PipelineType            type{PipelineType::Graphics};
 };
 
 struct RenderPassNode
@@ -197,7 +241,7 @@ struct Graph
 	VertexAttributeNode &getVertexAttributeNode(std::string name);
 	AssetNode &          getAssetNode(std::string name);
 	RenderPassNode &     getRenderPassNode(std::string name);
-	UniformBufferNode &  getUniformBufferNode(std::string name);
+	BufferNode &         getBufferNode(std::string name);
 	ShaderNode &         getShaderNode(std::string name);
 	ImageNode &          getImageNode(std::string name);
 	PipelineNode &       getPipelineNode(std::string name);
@@ -206,7 +250,7 @@ struct Graph
 	hashmap<std::string, uint32_t> vertexAttributeNodeMap;
 	hashmap<std::string, uint32_t> assetNodeMap;
 	hashmap<std::string, uint32_t> renderPassNodeMap;
-	hashmap<std::string, uint32_t> uboNodeMap;
+	hashmap<std::string, uint32_t> bufferNodeMap;
 	hashmap<std::string, uint32_t> shaderNodeMap;
 	hashmap<std::string, uint32_t> imageNodeMap;
 	hashmap<std::string, uint32_t> pipelineNodeMap;
@@ -216,7 +260,7 @@ struct Graph
 	std::vector<VertexAttributeNode> vertexAttributeNodes;
 	std::vector<AssetNode>           assetNodes;
 	std::vector<RenderPassNode>      renderPassNodes;
-	std::vector<UniformBufferNode>   uniformBufferNodes;
+	std::vector<BufferNode>          bufferNodes;
 	std::vector<ShaderNode>          shaderNodes;
 	std::vector<ImageNode>           imageNodes;
 	std::vector<PipelineNode>        pipelineNodes;

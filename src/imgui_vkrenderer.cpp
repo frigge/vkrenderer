@@ -93,7 +93,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &renderPassNode = graph.getRenderPassNode("imgui");
 	auto &pass = renderer.passes[renderPassNode.renderPassIdx];
 	auto &pipelineNode = graph.getPipelineNode("imgui");
-	auto &pipeline = renderer.pipelines[pipelineNode.idx];
+	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
 	auto cmd = renderPassNode.beginSubCommandBuffer(&graph, &renderer, i);
 	Deferred destroy_cmd([&cmd](){ cmd.end(); });

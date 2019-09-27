@@ -20,7 +20,10 @@ struct Renderer
 
 	Device                               ctx;
 	std::vector<RenderPass>              passes;
-	std::vector<GraphicsPipeline>        pipelines;
+	std::vector<GraphicsPipeline>        graphicsPipelines;
+	std::vector<ComputePipeline>         computePipelines;
+	std::vector<RaytracingPipeline>      raytracingPipelines;
 	std::vector<DescriptorSet>           descriptorSets;
+	std::vector<ShaderModule>            shaderModules;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 };

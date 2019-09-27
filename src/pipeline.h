@@ -24,28 +24,93 @@ struct DescriptorSet
 	                             const std::vector<BufferRef> &buffers);
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
 
+	void addStorageBufferBinding(Device &device, BufferRef buffer);
+	void addAccelerationStructureBinding(
+	    Device &device, vk::AccelerationStructureNV accelStruct);
+
+	void setupCombinedImageSamplerDescriptors(
+	    Device &                              device,
+	    std::vector<vk::WriteDescriptorSet> & descriptorWrites,
+	    std::vector<vk::DescriptorImageInfo> &imageInfos,
+	    uint32_t &                            descriptorWriteOffset);
+
+	void setupUniformBufferDescriptors();
+
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
 	void init(Device &device);
 
-	std::vector<vk::UniqueSampler> inputSamplers;
-	std::vector<vk::ImageView>     inputImages;
-	std::vector<BufferRef>         uboBuffers;
+	std::vector<vk::UniqueSampler>           inputSamplers;
+	std::vector<vk::ImageView>               inputImages;
+	std::vector<BufferRef>                   uboBuffers;
+	std::vector<vk::AccelerationStructureNV> accelerationStructures;
+	std::vector<BufferRef>                   storageBuffers;
 
 	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
 	std::vector<vk::DescriptorSet> descriptorSets;
-	std::vector<size_t>            uboBindings;
-	std::vector<size_t>            inputImageBindings;
+
+	std::vector<size_t> uboBindings;
+	std::vector<size_t> inputImageBindings;
+	std::vector<size_t> accelerationStructureBindings;
+	std::vector<size_t> storageBufferBindings;
 };
 
-struct GraphicsPipeline
+struct ShaderModule
+{
+	void create(vk::Device device);
+
+	std::vector<uint32_t>  byteCode;
+	vk::UniqueShaderModule module;
+};
+
+struct Pipeline
 {
 	struct ShaderInfo
 	{
-		std::vector<uint32_t>  byteCode;
-		vk::UniqueShaderModule module;
+		vk::ShaderModule        module;
+		vk::ShaderStageFlagBits stages;
+		std::string             entry;
 	};
 
+	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+
+	void createPipelineLayout(vk::Device                   device,
+	                          vk::PipelineLayoutCreateInfo createInfo);
+
+	void addShader(ShaderInfo info);
+
+	void addConstant(uint32_t size);
+
+	vk::UniquePipelineLayout           pipelineLayout;
+	vk::UniquePipeline                 pipeline;
+	std::vector<ShaderInfo>            shaders;
+	std::vector<vk::PushConstantRange> pushConstants;
+};
+
+struct ComputePipeline : Pipeline
+{
+	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void bind(vk::CommandBuffer cmd);
+};
+
+struct RaytracingPipeline : Pipeline
+{
+	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void bind(vk::CommandBuffer cmd);
+
+	vk::UniqueHandle<vk::AccelerationStructureNV, vk::DispatchLoaderDynamic>
+	    topLevelAccelerationStructure;
+	vk::UniqueHandle<vk::AccelerationStructureNV, vk::DispatchLoaderDynamic>
+	                        bottomLevelAccelerationStructure;
+
+	uint32_t instanceCount;
+	uint32_t geometryCount;
+
+	vk::GeometryTrianglesNV triangleData;
+};
+
+struct GraphicsPipeline : Pipeline
+{
 	GraphicsPipeline() = default;
 
 	void init(Device &                             device,
@@ -64,29 +129,17 @@ struct GraphicsPipeline
 	void initColorBlendAttachment(int ColorAttachmentCnt);
 	void initDynamicState();
 
-	void createShaderModule(vk::Device device, ShaderInfo &shaderCode);
-
-	void createPipelineLayout(vk::Device                   device,
-	                          vk::PipelineLayoutCreateInfo createInfo);
-
 	std::vector<char> readShader(std::string filepath) const;
 
 	void createGraphicsPipeline(vk::Device         device,
 	                            vk::RenderPass     renderPass);
 
-	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
-
 	void addVertexBinding(size_t stride);
 	void addVertexAttribute(uint32_t binding, vk::Format format, size_t offset);
 
-	void addConstant(uint32_t size);
-
-	void addShader(vk::ShaderStageFlagBits stages,
-	               std::vector<uint32_t>   byteCode);
+	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
 
 	//data member
-	vk::UniquePipeline                                 pipeline;
-	vk::UniquePipelineLayout                           pipelineLayout;
 	vk::PipelineVertexInputStateCreateInfo             vertexInputInfo;
 	VertexAttributes                                   vertexAttributes;
 	vk::PipelineInputAssemblyStateCreateInfo           inputAssembly;
@@ -100,9 +153,6 @@ struct GraphicsPipeline
 	vk::Viewport                                       viewport;
 	vk::Rect2D                                         scissor;
 	std::array<vk::DynamicState, 2>                    dynamicState;
-	std::vector<vk::PushConstantRange>                 pushConstants;
-
-	std::unordered_map<vk::ShaderStageFlagBits, ShaderInfo> shaders;
 
 	BlendFactors colorBlendFactors;
 	BlendFactors alphaBlendFactors;
