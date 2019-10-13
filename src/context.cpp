@@ -85,13 +85,14 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	};
 
 	instance = vk::createInstanceUnique(instanceCreateInfo);
-	dldi     = vk::DispatchLoaderDynamic(*instance, &vkGetInstanceProcAddr);
+
+	setupDevice();
+	dldi = vk::DispatchLoaderDynamic(*instance, *dev);
 
 #ifdef DEBUG
 	setupDebugCallback();
 #endif
 
-	setupDevice();
 	initAllocator();
 	setupCommandPool();
 }
