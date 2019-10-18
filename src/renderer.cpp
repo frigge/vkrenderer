@@ -49,7 +49,8 @@ void Renderer::draw(uint32_t imageIndex)
 {
 	ctx.waitForLastFrame();
 	auto cmd = beginRecordCommandBuffer(imageIndex);
-	for (auto &pass : passes) {
+	for (auto &passIdx : queue) {
+		auto &pass = passes[passIdx];
 		pass.beginRenderPass(cmd, imageIndex);
 		cmd.executeCommands(*pass.commandBuffers[imageIndex]);
 		cmd.endRenderPass();

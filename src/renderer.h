@@ -4,6 +4,7 @@
 #include "pipeline.h"
 #include "assimploader.h"
 #include "context.h"
+#include "list.h"
 
 struct Renderer
 {
@@ -26,4 +27,5 @@ struct Renderer
 	std::vector<DescriptorSet>           descriptorSets;
 	std::vector<ShaderModule>            shaderModules;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
+	Array<uint32_t>                      queue;
 };

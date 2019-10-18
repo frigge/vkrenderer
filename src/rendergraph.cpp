@@ -1,4 +1,7 @@
 #include <fstream>
+#include "list.h"
+#include "stack.h"
+#include "hashmap.h"
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -8,7 +11,7 @@ uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
                                    std::string_view key)
 {
 	std::string k(key);
-	if (!map.contains(std::string(k))) {
+	if (!map.contains(k)) {
 		auto msg = fmt::format("No {} Node named \"{}\" found", map_name, k);
 		throw std::runtime_error(msg);
 	}
@@ -326,7 +329,7 @@ void ShaderNode::readShader(std::string filepath)
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
 		throw std::runtime_error(
-		    fmt::format("could not open shader file %s", filepath));
+		    fmt::format("could not open shader file {}", filepath));
 	}
 
 	uint32_t size = file.tellg();
@@ -715,6 +718,53 @@ Graph::Graph()
 	imageNodeMap.insert("swapchain", 0);
 }
 
+void Graph::computeRenderQueue(Renderer *renderer)
+{
+	Stack<uint32_t, 16> renderPassStack;
+	hashmap<uint32_t, uint32_t, 16> renderPassOutputImages;
+
+	//find output node and map images of renderpass outputs to the
+	//renderpasses in which they're written to
+	for (uint32_t i = 0; i < renderPassNodes.size(); ++i) {
+		auto &node = renderPassNodes[i];
+		for (auto &outputIdx : node.outputs) {
+			if (outputIdx == 0) {
+				renderPassStack.push(i);
+			}
+			else {
+				renderPassOutputImages.insert(outputIdx, i);
+			}
+		}
+	}
+
+	Array<uint32_t, 16> renderQueue;
+	//fill remaining queue recursively
+	while (!renderPassStack.empty()) {
+		auto idx = renderPassStack.pop();
+		renderQueue.add(idx);
+		for (auto pipelineIdx : renderPassNodes[idx].pipelines) {
+			for (auto &descriptorSetIdx : pipelineNodes[pipelineIdx].descriptorSets) {
+				for (auto inputIdx : descriptorSetNodes[descriptorSetIdx].textures) {
+					if (renderPassOutputImages.contains(inputIdx)) {
+						auto renderPassIdx = renderPassOutputImages[inputIdx];
+						renderPassStack.push(renderPassIdx);
+					}
+				}
+			}
+		}
+	}
+
+	hashmap<uint32_t, bool, 16> added;
+	
+	renderer->queue.clear();
+	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
+		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
+		if (added.contains(idx) || !renderPassNodes[idx].enabled) continue;
+		added.insert(idx, true);
+		renderer->queue.add(renderPassNodes[idx].renderPassIdx);
+	}
+}
+
 void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
@@ -752,4 +802,5 @@ void Graph::configureRenderer(Renderer *renderer)
 			node.fillCommandBuffer(this, renderer, i);
 		}
 	}
+	computeRenderQueue(renderer);
 }

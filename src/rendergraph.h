@@ -229,6 +229,7 @@ struct RenderPassNode
 
 	uint32_t width;
 	uint32_t height;
+	bool enabled{true};
 
 	ClearValues clearSettings;
 };
@@ -237,6 +238,7 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
+	void computeRenderQueue(Renderer *renderer);
 
 	VertexAttributeNode &getVertexAttributeNode(std::string name);
 	AssetNode &          getAssetNode(std::string name);

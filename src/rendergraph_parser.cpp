@@ -275,9 +275,10 @@ void parse_pipeline_nodes(Graph &graph, const std::vector<Node> &nodes)
 			if (kv.key == "shaders") {
 				pipelineNode.shaders.clear();
 				for (size_t i = 0; i < kv.value.size();) {
-					auto        idx   = get_node_idx(graph.shaderNodeMap,
-                                            "Shader",
-                                            parse_next_token(kv.value, i));
+					auto idx = get_node_idx(graph.shaderNodeMap,
+					                        "Shader",
+					                        parse_next_token(kv.value, i));
+
 					auto stage = parse_next_token(kv.value, ++i);
 					auto entry = parse_next_token(kv.value, ++i);
 					pipelineNode.shaders.push_back(
@@ -331,6 +332,10 @@ void parse_renderpass_nodes(Graph &                  graph,
 				renderPassNode.clearSettings.depth =
 					std::atof(std::string(kv.value).data());
 				renderPassNode.clearSettings.clear = true;
+			}
+
+			if (kv.key == "enabled") {
+				renderPassNode.enabled = parse_bool(kv.value);
 			}
 
 			if (kv.key == "outputs") {
