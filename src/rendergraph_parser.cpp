@@ -17,22 +17,22 @@ enum NodeType
 	NODETYPE_Shader,
 	NODETYPE_Image,
 	NODETYPE_Pipeline,
-	NODETYPE_DescriptorSet,
-	NODETYPE_Error
+	NODETYPE_DescriptorSet
 };
 
-NodeType parse_type(std::string_view typestr)
+NodeType parse_type(std::string_view str)
 {
-	if (typestr == "VertexAttribute") return NODETYPE_VertexAttribute;
-	if (typestr == "Asset") return NODETYPE_Asset;
-	if (typestr == "RenderPass") return NODETYPE_RenderPass;
-	if (typestr == "Shader") return NODETYPE_Shader;
-	if (typestr == "Buffer") return NODETYPE_Buffer;
-	if (typestr == "Image") return NODETYPE_Image;
-	if (typestr == "Pipeline") return NODETYPE_Pipeline;
-	if (typestr == "DescriptorSet") return NODETYPE_DescriptorSet;
+	if (str == "VertexAttribute") return NODETYPE_VertexAttribute;
+	if (str == "Asset") return NODETYPE_Asset;
+	if (str == "RenderPass") return NODETYPE_RenderPass;
+	if (str == "Shader") return NODETYPE_Shader;
+	if (str == "Buffer") return NODETYPE_Buffer;
+	if (str == "Image") return NODETYPE_Image;
+	if (str == "Pipeline") return NODETYPE_Pipeline;
+	if (str == "DescriptorSet") return NODETYPE_DescriptorSet;
 
-	return NODETYPE_Error;
+	auto msg = fmt::format("Unknown Node Type: {}", str);
+	throw std::runtime_error(msg);
 }
 
 vk::Format parse_format(std::string_view str)
@@ -41,14 +41,18 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rgba16") return vk::Format::eR16G16B16A16Sfloat;
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rg32") return vk::Format::eR32G32Sfloat;
-	return vk::Format(0);
+
+	auto msg = fmt::format("Unknown format: {}", str);
+	throw std::runtime_error(msg);
 }
 
 vk::IndexType parse_indextype(std::string_view str)
 {
 	if (str == "uint32") return vk::IndexType::eUint32;
 	if (str == "uint16") return vk::IndexType::eUint16;
-	throw std::runtime_error("Error: Unsupported indextype");
+
+	auto msg = fmt::format("Unknown index type: {}", str);
+	throw std::runtime_error(msg);
 }
 
 vk::BlendFactor parse_blendfactor(std::string_view str)
@@ -57,7 +61,9 @@ vk::BlendFactor parse_blendfactor(std::string_view str)
 	if (str == "one_minus_src_alpha") return vk::BlendFactor::eOneMinusSrcAlpha;
 	if (str == "zero") return vk::BlendFactor::eZero;
 	if (str == "one") return vk::BlendFactor::eOne;
-	throw std::runtime_error("Error: Unsupported blendfactor");
+
+	auto msg = fmt::format("Unknown blend factor: {}", str);
+	throw std::runtime_error(msg);
 }
 
 PipelineType parse_pipeline_type(std::string_view str)
@@ -65,6 +71,9 @@ PipelineType parse_pipeline_type(std::string_view str)
 	if (str == "graphics") return PipelineType::Graphics;
 	if (str == "compute") return PipelineType::Compute;
 	if (str == "raytracing") return PipelineType::Raytracing;
+
+	auto msg = fmt::format("Unknown Pipeline type: {}", str);
+	throw std::runtime_error(msg);
 }
 
 vk::ShaderStageFlagBits parse_shader_stage(std::string_view str)
@@ -76,6 +85,9 @@ vk::ShaderStageFlagBits parse_shader_stage(std::string_view str)
 	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
+
+	auto msg = fmt::format("Unknown Shader Stage: {}", str);
+	throw std::runtime_error(msg);
 }
 
 void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
