@@ -32,9 +32,16 @@ struct DescriptorSet
 	    Device &                              device,
 	    std::vector<vk::WriteDescriptorSet> & descriptorWrites,
 	    std::vector<vk::DescriptorImageInfo> &imageInfos,
-	    uint32_t &                            descriptorWriteOffset);
+	    uint32_t &                            descriptorWriteOffset,
+	    uint32_t                              bindingOffset);
 
-	void setupUniformBufferDescriptors();
+	void setupBufferDescriptors(
+	    Device &                               device,
+	    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
+	    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+	    uint32_t &                             descriptorWriteOffset,
+	    uint32_t                               bindingOffset,
+	    vk::DescriptorType                     type);
 
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);

@@ -374,8 +374,10 @@ void parse_renderpass_nodes(Graph &                  graph,
 
 			if (kv.key == "pipelines") {
 				for (size_t i = 0; i < kv.value.size();) {
-					auto pipeline_name = parse_next_token(kv.value, i);
-					auto pipeline_idx = graph.pipelineNodeMap[std::string(kv.value)];
+					auto pipeline_idx =
+					    get_node_idx(graph.pipelineNodeMap,
+					                 "PipelinesNode",
+					                 parse_next_token(kv.value, i));
 					renderPassNode.pipelines.push_back(pipeline_idx);
 				}
 			}

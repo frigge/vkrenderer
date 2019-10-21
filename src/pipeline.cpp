@@ -19,14 +19,19 @@ DescriptorSet::DescriptorSet(Device &device)
 
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
-	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
+	if ((inputImageBindings.size() + uboBindings.size() +
+	     storageBufferBindings.size() + accelerationStructureBindings.size()) ==
+	    0)
+		return;
 	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
-	int totalDescriptors = 0;
+
+	int      totalDescriptors = 0;
+	uint32_t bindingOffset    = 0;
 	for (int i = 0; i < inputImageBindings.size(); ++i) {
 		bindings.emplace_back();
-		bindings.back().setBinding(i)
+		bindings.back().setBinding(bindingOffset + i)
 			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
 			.setDescriptorCount(inputImageBindings[i])
 			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
@@ -34,13 +39,28 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 		totalDescriptors += inputImageBindings[i];
 	}
 
+	bindingOffset += inputImageBindings.size();
+
 	for (int i = 0; i < uboBindings.size(); ++i) {
 		bindings.emplace_back();
-		bindings.back().setBinding(i + inputImageBindings.size())
+		bindings.back().setBinding(bindingOffset + i)
 			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
 			.setDescriptorCount(uboBindings[i])
 			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
 	}
+
+	bindingOffset += uboBindings.size();
+
+	for (int i = 0; i < storageBufferBindings.size(); ++i) {
+		bindings.emplace_back();
+		bindings.back().setBinding(bindingOffset + i)
+			.setDescriptorType(vk::DescriptorType::eStorageBuffer)
+			.setDescriptorCount(storageBufferBindings[i])
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
+
+	bindingOffset += storageBufferBindings.size();
+
 	if (!bindings.empty()) {
 		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
 		descriptorSetLayoutInfo.setBindingCount(bindings.size())
@@ -55,7 +75,8 @@ void DescriptorSet::setupCombinedImageSamplerDescriptors(
     Device &                              device,
     std::vector<vk::WriteDescriptorSet> & descriptorWrites,
     std::vector<vk::DescriptorImageInfo> &imageInfos,
-    uint32_t &                            descriptorWriteOffset)
+    uint32_t &                            descriptorWriteOffset,
+    uint32_t                              bindingOffset)
 {
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
@@ -92,8 +113,31 @@ void DescriptorSet::setupCombinedImageSamplerDescriptors(
 	}
 }
 
-void DescriptorSet::setupUniformBufferDescriptors()
+void DescriptorSet::setupBufferDescriptors(
+    Device &                               device,
+    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
+    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+    uint32_t &                             descriptorWriteOffset,
+    uint32_t                               bindingOffset,
+    vk::DescriptorType                     type)
 {
+	unsigned uboOffset = 0;
+	for (size_t i = 0; i < uboBindings.size(); ++i) {
+		for (size_t k = 0; k < descriptorSets.size(); ++k) {
+			auto *info = &bufferInfos[uboOffset];
+			for (size_t j = 0; j < uboBindings[i]; ++j) {
+				bufferInfos[uboOffset].setBuffer(uboBuffers[uboOffset].buffer)
+					.setRange(uboBuffers[uboOffset].size);
+				++uboOffset;
+			}
+			descriptorWrites[descriptorWriteOffset++]
+				.setDstSet(descriptorSets[k])
+				.setDstBinding(inputImageBindings.size() + i)
+				.setDescriptorType(type)
+				.setDescriptorCount(uboBindings[i])
+				.setPBufferInfo(info);
+		}
+	}
 }
 
 void DescriptorSet::setupDescriptorSets(Device &device)
@@ -112,28 +156,36 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	unsigned descriptorWriteOffset = 0;
 	std::vector<vk::WriteDescriptorSet> descriptorWrites(
 		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
-	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
-	setupCombinedImageSamplerDescriptors(device, descriptorWrites, imageInfos, descriptorWriteOffset);
-	setupUniformBufferDescriptors();
 
-	std::vector<vk::DescriptorBufferInfo> bufferInfo(uboBuffers.size());
-	unsigned uboOffset = 0;
-	for (size_t i = 0; i < uboBindings.size(); ++i) {
-		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *info = &bufferInfo[uboOffset];
-			for (size_t j = 0; j < uboBindings[i]; ++j) {
-				bufferInfo[uboOffset].setBuffer(uboBuffers[uboOffset].buffer)
-					.setRange(uboBuffers[uboOffset].size);
-				++uboOffset;
-			}
-			descriptorWrites[descriptorWriteOffset++]
-				.setDstSet(descriptorSets[k])
-				.setDstBinding(inputImageBindings.size() + i)
-				.setDescriptorType(vk::DescriptorType::eUniformBuffer)
-				.setDescriptorCount(uboBindings[i])
-				.setPBufferInfo(info);
-		}
-	}
+	uint32_t bindingOffset = 0;
+	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
+	setupCombinedImageSamplerDescriptors(device,
+	                                     descriptorWrites,
+	                                     imageInfos,
+	                                     descriptorWriteOffset,
+	                                     bindingOffset);
+	bindingOffset += inputImageBindings.size();
+
+	std::vector<vk::DescriptorBufferInfo> uboBufferInfos(uboBuffers.size());
+	setupBufferDescriptors(device,
+	                       descriptorWrites,
+	                       uboBufferInfos,
+	                       descriptorWriteOffset,
+	                       bindingOffset,
+	                       vk::DescriptorType::eUniformBuffer);
+
+	bindingOffset += uboBindings.size();
+
+	std::vector<vk::DescriptorBufferInfo> storageBufferInfos(storageBuffers.size());
+	setupBufferDescriptors(device,
+	                       descriptorWrites,
+	                       storageBufferInfos,
+	                       descriptorWriteOffset,
+	                       bindingOffset,
+	                       vk::DescriptorType::eStorageBuffer);
+
+	bindingOffset += storageBufferBindings.size();
+
 	device.dev->updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
 }
