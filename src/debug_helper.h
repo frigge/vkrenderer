@@ -2,9 +2,45 @@
 #define DEBUGLOG_H_D34UWMN6
 
 #include <vector>
+#include "list.h"
+#include "hashmap.h"
 #include "glm_include.h"
 #include <fmt/core.h>
 #include "iostream"
+
+template<typename Key, typename Value, size_t buffersize>
+std::ostream &operator<<(std::ostream &stream, const hashmap<Key, Value, buffersize> &map)
+{
+	stream << "hashmap of size " << map.size() << " {";
+
+	auto   size = std::min(10ul, map.size());
+	size_t i    = 0;
+
+	for (typename hashmap<Key, Value, buffersize>::iterator it = map.begin();
+	     it != map.end();
+	     ++it, ++i) {
+		auto [key, value] = *it;
+		stream << key << " : " << value;
+		if (i < size - 1) stream << ", "; 
+	}
+	stream << ((map.size() > size) ? ", ... }" : "}");
+
+	return stream;
+}
+
+template<typename T, size_t buffersize>
+std::ostream &operator<<(std::ostream &stream, const Array<T, buffersize> &vec)
+{
+	stream << "Array of size " << vec.size() << " [";
+	auto size = std::min(10ul, vec.size());
+	for (size_t i = 0; i < size; ++i) {
+		stream << vec[i];
+		if (i < size - 1) stream << ", "; 
+	}
+	stream << ((vec.size() > size) ? ", ... ]" : "]");
+
+	return stream;
+}
 
 template<typename T>
 std::ostream &operator<<(std::ostream &stream, const std::vector<T> &vec)
