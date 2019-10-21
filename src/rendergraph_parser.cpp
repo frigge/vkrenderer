@@ -340,6 +340,16 @@ void parse_renderpass_nodes(Graph &                  graph,
 				renderPassNode.clearSettings.clear = true;
 			}
 
+			if (kv.key == "dependencies") {
+				for (size_t i = 0; i < kv.value.size();) {
+					uint32_t depIdx =
+					    get_node_idx(graph.renderPassNodeMap,
+					                 "RenderPass",
+					                 parse_next_token(kv.value, i));
+					renderPassNode.dependencies.add(depIdx);
+				}
+			}
+
 			if (kv.key == "cleardepth") {
 				renderPassNode.clearSettings.depth =
 					std::atof(std::string(kv.value).data());

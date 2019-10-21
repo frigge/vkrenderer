@@ -5,6 +5,8 @@
 #include "assimploader.h"
 #include "renderer.h"
 #include "hashmap.h"
+#include "list.h"
+#include "stack.h"
 
 namespace RenderGraph
 {
@@ -219,11 +221,16 @@ struct RenderPassNode
 
 	void initImages(Graph *graph, Renderer *renderer);
 
+	void buildDependencyList(
+	    Graph *                                graph,
+	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
+
 	uint32_t              renderPassIdx{~0u};
 	std::string           name;
 	std::vector<uint32_t> outputs;
 	bool                  depth{true};
 	std::vector<uint32_t> pipelines;
+	Array<uint32_t>       dependencies;
 
 	std::function<void(Renderer *renderer, uint32_t i)> customDraw;
 
@@ -238,7 +245,13 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void computeRenderQueue(Renderer *renderer);
+
+	void updateRenderPassStack(
+	    Stack<uint32_t, 16> &            renderPassStack,
+	    hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
+
+	void applyRenderPassQueue(Renderer *           renderer,
+	                          Stack<uint32_t, 16> &renderPassStack);
 
 	VertexAttributeNode &getVertexAttributeNode(std::string name);
 	AssetNode &          getAssetNode(std::string name);

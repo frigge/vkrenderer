@@ -1,7 +1,4 @@
 #include <fstream>
-#include "list.h"
-#include "stack.h"
-#include "hashmap.h"
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -607,6 +604,21 @@ void RenderPassNode::initImages(Graph *graph, Renderer *renderer)
 	}
 }
 
+void RenderPassNode::buildDependencyList(
+    Graph *graph, const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages)
+{
+	for (auto pipelineIdx : pipelines) {
+		for (auto &descriptorSetIdx : graph->pipelineNodes[pipelineIdx].descriptorSets) {
+			for (auto inputIdx : graph->descriptorSetNodes[descriptorSetIdx].textures) {
+				if (renderPassOutputImages.contains(inputIdx)) {
+					auto renderPassIdx = renderPassOutputImages[inputIdx];
+					dependencies.add(renderPassIdx);
+				}
+			}
+		}
+	}
+}
+
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	renderPassIdx = renderer->passes.size();
@@ -718,16 +730,15 @@ Graph::Graph()
 	imageNodeMap.insert("swapchain", 0);
 }
 
-void Graph::computeRenderQueue(Renderer *renderer)
+void Graph::updateRenderPassStack(
+    Stack<uint32_t, 16> &            renderPassStack,
+    hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages)
 {
-	Stack<uint32_t, 16> renderPassStack;
-	hashmap<uint32_t, uint32_t, 16> renderPassOutputImages;
-
 	//find output node and map images of renderpass outputs to the
 	//renderpasses in which they're written to
 	for (uint32_t i = 0; i < renderPassNodes.size(); ++i) {
 		auto &node = renderPassNodes[i];
-		for (auto &outputIdx : node.outputs) {
+		for (uint32_t outputIdx : node.outputs) {
 			if (outputIdx == 0) {
 				renderPassStack.push(i);
 			}
@@ -736,26 +747,22 @@ void Graph::computeRenderQueue(Renderer *renderer)
 			}
 		}
 	}
+}
 
-	Array<uint32_t, 16> renderQueue;
+void Graph::applyRenderPassQueue(Renderer *           renderer,
+                                 Stack<uint32_t, 16> &renderPassStack)
+{
+	Array<uint32_t> renderQueue;
 	//fill remaining queue recursively
 	while (!renderPassStack.empty()) {
 		auto idx = renderPassStack.pop();
 		renderQueue.add(idx);
-		for (auto pipelineIdx : renderPassNodes[idx].pipelines) {
-			for (auto &descriptorSetIdx : pipelineNodes[pipelineIdx].descriptorSets) {
-				for (auto inputIdx : descriptorSetNodes[descriptorSetIdx].textures) {
-					if (renderPassOutputImages.contains(inputIdx)) {
-						auto renderPassIdx = renderPassOutputImages[inputIdx];
-						renderPassStack.push(renderPassIdx);
-					}
-				}
-			}
+		for (uint32_t depIdx : renderPassNodes[idx].dependencies) {
+			renderPassStack.push(depIdx);
 		}
 	}
 
 	hashmap<uint32_t, bool, 16> added;
-	
 	renderer->queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
@@ -772,6 +779,14 @@ void Graph::configureRenderer(Renderer *renderer)
 	for (auto &shaderNode : shaderNodes) { shaderNode.init(renderer); }
 
 	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
+
+	Stack<uint32_t, 16>             renderPassStack;
+	hashmap<uint32_t, uint32_t, 16> renderPassOutputImages;
+	updateRenderPassStack(renderPassStack, renderPassOutputImages);
+
+	for (auto &passNode : renderPassNodes) {
+		passNode.buildDependencyList(this, renderPassOutputImages);
+	}
 
 	for (auto &descriptorSetNode : descriptorSetNodes) {
 		descriptorSetNode.init(this, renderer);
@@ -802,5 +817,6 @@ void Graph::configureRenderer(Renderer *renderer)
 			node.fillCommandBuffer(this, renderer, i);
 		}
 	}
-	computeRenderQueue(renderer);
+
+	applyRenderPassQueue(renderer, renderPassStack);
 }
