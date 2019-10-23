@@ -15,15 +15,75 @@ uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
 	return map[k];
 }
 
+void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
+{
+	//create bottom level acceleration structure
+	{
+		VertexBuffer vertexBuffer;
+		IndexBuffer indexBuffer;
+		vk::GeometryNV geometry;
+		geometry.geometry.triangles.setVertexData(vertexBuffer.ref.vkbuffer)
+			.setVertexCount(vertexBuffer.ref.size / sizeof(glm::vec3))
+			.setIndexData(indexBuffer.ref.vkbuffer)
+			.setIndexCount(indexBuffer.ref.size / sizeof(uint32_t))
+			.setIndexType(vk::IndexType::eUint32);
+
+		vk::AccelerationStructureInfoNV accelInfo;
+		accelInfo.setGeometryCount(1).setPGeometries(&geometry).setType(
+		    vk::AccelerationStructureTypeNV::eBottomLevel);
+
+		bottomLevelAccelerationStructure =
+		    AccelerationStructure({&renderer->ctx.custom_allocator}, accelInfo);
+
+		// build bottom level acceleration structure
+		OneShotCommandBuffer cmd{*renderer->ctx.dev,
+		                         *renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+		cmd.cmd.buildAccelerationStructureNV(
+			accelInfo,
+		    nullptr,
+		    0,
+		    VK_FALSE,
+		    bottomLevelAccelerationStructure.structure,
+			nullptr,
+		    scratchBuffer.ref.vkbuffer,
+		    0,
+			renderer->ctx.dldi);
+	}
+
+	//create top level acceleration structure
+	{
+		vk::AccelerationStructureInfoNV accelInfo;
+		accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
+			.setInstanceCount(1);
+		//tl
+		topLevelAccelerationStructure =
+		    AccelerationStructure({&renderer->ctx.custom_allocator}, accelInfo);
+
+		// build top level acceleration structure
+		// cmd.cmd.buildAccelerationStructureNV(
+		//     nullptr,
+		//     0,
+		//     VK_FALSE,
+		//     *bottomLevelAccelerationStructure,
+		//     pipeline.scratchBuffer.ref.vkbuffer,
+		//     0);
+	}
+}
+
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->descriptorSets.size();
 	renderer->descriptorSets.emplace_back(renderer->ctx);
 	auto &descriptorSet = renderer->descriptorSets.back();
 
-	for (auto uboNodeIdx : uniformBuffers) {
-		auto &ubo = graph->bufferNodes[uboNodeIdx];
-		descriptorSet.addUniformBufferBinding(renderer->ctx, ubo.bufferRefs);
+	for (auto idx : uniformBuffers) {
+		auto &bufferNode = graph->bufferNodes[idx];
+		descriptorSet.addUniformBufferBinding(renderer->ctx, bufferNode.bufferRefs);
+	}
+	for (auto idx : storageBuffers) {
+		auto &bufferNode = graph->bufferNodes[idx];
+		descriptorSet.addStorageBufferBinding(renderer->ctx, bufferNode.bufferRefs);
 	}
 	for (auto imageIdx : textures) {
 		auto &image = graph->imageNodes[imageIdx];
@@ -77,7 +137,7 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
-		if (attrib.size > 0 &&! attrib.buffer.buffer.buffer) {
+		if (attrib.size > 0 &&! attrib.buffer.ref.vkbuffer) {
 			attrib.buffer = VertexBuffer(renderer->ctx.allocator, attrib.size);
 		}
 		if (!attrib.data.empty()) {
@@ -96,12 +156,12 @@ void AssetNode::bindAttributes(Graph *           graph,
 	buffers.reserve((vertexAttributes.size()));
 	for (auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
-		buffers.push_back(attrib.buffer.buffer.buffer);
+		buffers.push_back(attrib.buffer.ref.vkbuffer);
 		offsets.push_back(0);
 	}
 
 	cmd.bindVertexBuffers(0, buffers, offsets);
-	cmd.bindIndexBuffer(indexBuffer.buffer.buffer, 0, indexType);
+	cmd.bindIndexBuffer(indexBuffer.ref.vkbuffer, 0, indexType);
 }
 
 void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
@@ -148,7 +208,7 @@ void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	}
 
 	renderer->ctx.copyBufferToImage(
-	    stagingBuffer.buffer.buffer, img.image, copyRegions);
+	    stagingBuffer.ref.vkbuffer, img.image, copyRegions);
 
 	renderer->ctx.setColorImageLayoutTransition(
 	    img.image,
@@ -227,7 +287,7 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 		for (size_t i = 0; i < renderer->ctx.swapchain.images.size();
 		     ++i) {
-			txIndicesBufferRefs.push_back(txIndicesBuffer.buffer);
+			txIndicesBufferRefs.push_back(txIndicesBuffer.ref);
 		}
 	}
 
@@ -305,7 +365,7 @@ void BufferNode::createBuffer(Renderer *renderer)
 		                         byteSize,
 		                         vk::BufferUsageFlags(usage),
 		                         memoryProperties));
-		bufferRefs.push_back(buffers.back().buffer);
+		bufferRefs.push_back(buffers.back().ref);
 	}
 }
 
@@ -530,15 +590,15 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		auto &assetNode = graph->assetNodes[assetIdx];
 		bindData(graph, renderer, assetNode, i, cmd);
 
-		if (assetNode.indirectBuffer.buffer.buffer) {
-			cmd.drawIndexedIndirect(assetNode.indirectBuffer.buffer.buffer,
+		if (assetNode.indirectBuffer.ref.vkbuffer) {
+			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
 			                        0,
-			                        assetNode.indirectBuffer.buffer.size /
+			                        assetNode.indirectBuffer.ref.size /
 			                            sizeof(VkDrawIndexedIndirectCommand),
 			                        sizeof(VkDrawIndexedIndirectCommand));
 		} else {
 			cmd.drawIndexed(
-			    assetNode.indexBuffer.buffer.size / sizeof(uint32_t),
+			    assetNode.indexBuffer.ref.size / sizeof(uint32_t),
 			    1,
 			    0,
 			    0,
@@ -722,6 +782,11 @@ DescriptorSetNode& Graph::getDescriptorSetNode(std::string name)
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
 }
 
+AccelerationStructureNode& Graph::getAccelerationStructureNode(std::string name)
+{
+	return accelerationStructureNodes[accelerationStructureNodeMap[name]];
+}
+
 Graph::Graph()
 {
 	//hardcode swapchaing image
@@ -775,9 +840,10 @@ void Graph::applyRenderPassQueue(Renderer *           renderer,
 void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
-
+	for (auto &accelerationStructureNode : accelerationStructureNodes) {
+		accelerationStructureNode.init(this, renderer);
+	}
 	for (auto &shaderNode : shaderNodes) { shaderNode.init(renderer); }
-
 	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
 
 	Stack<uint32_t, 16>             renderPassStack;

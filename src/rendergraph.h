@@ -23,6 +23,21 @@ uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
 
 struct Graph;
 
+struct AccelerationStructureNode
+{
+	void init(Graph *graph, Renderer *renderer);
+	void buildAccelerationStructure(Renderer *renderer);
+
+	std::string name;
+
+	AccelerationStructure topLevelAccelerationStructure;
+	AccelerationStructure bottomLevelAccelerationStructure;
+
+	Buffer    scratchBuffer;
+	BufferRef vertexBuffer;
+	BufferRef indexBuffer;
+};
+
 struct DescriptorSetNode
 {
 	void init(Graph *graph,  Renderer *renderer);
@@ -33,6 +48,7 @@ struct DescriptorSetNode
 	std::vector<uint32_t> textures;
 	std::vector<uint32_t> uniformBuffers;
 	std::vector<uint32_t> storageBuffers;
+	std::vector<uint32_t> accelerationStructures;
 };
 
 struct VertexAttributeNode
@@ -93,7 +109,7 @@ struct AssetNode
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
-		renderer->ctx.copyBuffer(stagingBuffer.buffer, buffer.buffer);
+		renderer->ctx.copyBuffer(stagingBuffer.ref, buffer.ref);
 	}
 
 	std::vector<vk::ImageView> albedoViews;
@@ -253,14 +269,15 @@ struct Graph
 	void applyRenderPassQueue(Renderer *           renderer,
 	                          Stack<uint32_t, 16> &renderPassStack);
 
-	VertexAttributeNode &getVertexAttributeNode(std::string name);
-	AssetNode &          getAssetNode(std::string name);
-	RenderPassNode &     getRenderPassNode(std::string name);
-	BufferNode &         getBufferNode(std::string name);
-	ShaderNode &         getShaderNode(std::string name);
-	ImageNode &          getImageNode(std::string name);
-	PipelineNode &       getPipelineNode(std::string name);
-	DescriptorSetNode &  getDescriptorSetNode(std::string name);
+	VertexAttributeNode &      getVertexAttributeNode(std::string name);
+	AssetNode &                getAssetNode(std::string name);
+	RenderPassNode &           getRenderPassNode(std::string name);
+	BufferNode &               getBufferNode(std::string name);
+	ShaderNode &               getShaderNode(std::string name);
+	ImageNode &                getImageNode(std::string name);
+	PipelineNode &             getPipelineNode(std::string name);
+	DescriptorSetNode &        getDescriptorSetNode(std::string name);
+	AccelerationStructureNode &getAccelerationStructureNode(std::string name);
 
 	hashmap<std::string, uint32_t> vertexAttributeNodeMap;
 	hashmap<std::string, uint32_t> assetNodeMap;
@@ -270,15 +287,17 @@ struct Graph
 	hashmap<std::string, uint32_t> imageNodeMap;
 	hashmap<std::string, uint32_t> pipelineNodeMap;
 	hashmap<std::string, uint32_t> descriptorSetNodeMap;
+	hashmap<std::string, uint32_t> accelerationStructureNodeMap;
 
-	std::vector<Image>               imageStore;
-	std::vector<VertexAttributeNode> vertexAttributeNodes;
-	std::vector<AssetNode>           assetNodes;
-	std::vector<RenderPassNode>      renderPassNodes;
-	std::vector<BufferNode>          bufferNodes;
-	std::vector<ShaderNode>          shaderNodes;
-	std::vector<ImageNode>           imageNodes;
-	std::vector<PipelineNode>        pipelineNodes;
-	std::vector<DescriptorSetNode>   descriptorSetNodes;
+	std::vector<Image>                     imageStore;
+	std::vector<VertexAttributeNode>       vertexAttributeNodes;
+	std::vector<AssetNode>                 assetNodes;
+	std::vector<RenderPassNode>            renderPassNodes;
+	std::vector<BufferNode>                bufferNodes;
+	std::vector<ShaderNode>                shaderNodes;
+	std::vector<ImageNode>                 imageNodes;
+	std::vector<PipelineNode>              pipelineNodes;
+	std::vector<DescriptorSetNode>         descriptorSetNodes;
+	std::vector<AccelerationStructureNode> accelerationStructureNodes;
 };
 }

@@ -24,7 +24,8 @@ struct DescriptorSet
 	                             const std::vector<BufferRef> &buffers);
 	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
 
-	void addStorageBufferBinding(Device &device, BufferRef buffer);
+	void addStorageBufferBinding(Device &                      device,
+	                             const std::vector<BufferRef> &buffers);
 	void addAccelerationStructureBinding(
 	    Device &device, vk::AccelerationStructureNV accelStruct);
 
@@ -39,6 +40,8 @@ struct DescriptorSet
 	    Device &                               device,
 	    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
 	    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+	    std::vector<BufferRef> &               buffers,
+	    std::vector<size_t> &                  bindings,
 	    uint32_t &                             descriptorWriteOffset,
 	    uint32_t                               bindingOffset,
 	    vk::DescriptorType                     type);
@@ -96,24 +99,20 @@ struct Pipeline
 
 struct ComputePipeline : Pipeline
 {
-	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Device &                             device,
+	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 	void bind(vk::CommandBuffer cmd);
+};
+
+struct VkGeometryInstanceNV
+{
 };
 
 struct RaytracingPipeline : Pipeline
 {
-	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Device &                             device,
+	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 	void bind(vk::CommandBuffer cmd);
-
-	vk::UniqueHandle<vk::AccelerationStructureNV, vk::DispatchLoaderDynamic>
-	    topLevelAccelerationStructure;
-	vk::UniqueHandle<vk::AccelerationStructureNV, vk::DispatchLoaderDynamic>
-	                        bottomLevelAccelerationStructure;
-
-	uint32_t instanceCount;
-	uint32_t geometryCount;
-
-	vk::GeometryTrianglesNV triangleData;
 };
 
 struct GraphicsPipeline : Pipeline

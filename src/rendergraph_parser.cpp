@@ -17,7 +17,8 @@ enum NodeType
 	NODETYPE_Shader,
 	NODETYPE_Image,
 	NODETYPE_Pipeline,
-	NODETYPE_DescriptorSet
+	NODETYPE_DescriptorSet,
+	NODETYPE_AccelerationStructure
 };
 
 NodeType parse_type(std::string_view str)
@@ -30,6 +31,7 @@ NodeType parse_type(std::string_view str)
 	if (str == "Image") return NODETYPE_Image;
 	if (str == "Pipeline") return NODETYPE_Pipeline;
 	if (str == "DescriptorSet") return NODETYPE_DescriptorSet;
+	if (str == "AccelerationStructure") return NODETYPE_AccelerationStructure;
 
 	auto msg = fmt::format("Unknown Node Type: {}", str);
 	throw std::runtime_error(msg);
@@ -99,6 +101,17 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 				size_t size      = std::atoi(std::string(kv.value).data());
 				auto & uboNode   = graph.getBufferNode(std::string(node.name));
 				uboNode.byteSize = size;
+			}
+		}
+	}
+}
+
+void parse_acceleration_structure_nodes(Graph &graph, const std::vector<Node> &nodes)
+{
+	for (const auto &node : nodes) {
+		if (node.type != NODETYPE_AccelerationStructure) continue;
+		for (const auto &kv : node.settings) {
+			if (kv.key == "scratchbuffer") {
 			}
 		}
 	}
@@ -252,6 +265,14 @@ void parse_descriptorset_nodes(Graph &graph, const std::vector<Node> &nodes)
 					descriptorSetNode.textures.push_back(
 					    graph.imageNodeMap[std::string(
 					        parse_next_token(kv.value, i))]);
+				}
+			}
+			if (kv.key == "accelerationstructures") {
+				for (size_t i = 0; i < kv.value.size();) {
+					descriptorSetNode.accelerationStructures.push_back(
+					    get_node_idx(graph.accelerationStructureNodeMap,
+					                 "AccelerationStructureNode",
+					                 parse_next_token(kv.value, i)));
 				}
 			}
 		}
@@ -458,6 +479,13 @@ void parse_graph(Graph &            graph,
 			maybe_create_node(graph.descriptorSetNodes, graph.descriptorSetNodeMap, node);
 			break;
 		}
+		case NODETYPE_AccelerationStructure:
+		{
+			maybe_create_node(graph.accelerationStructureNodes,
+			                  graph.accelerationStructureNodeMap,
+			                  node);
+			break;
+		}
 		}
 
 	}
@@ -468,6 +496,7 @@ void parse_graph(Graph &            graph,
 	parse_shader_nodes(graph, nodes);
 
 	parse_asset_nodes(graph, nodes);
+	parse_acceleration_structure_nodes(graph, nodes);
 	parse_pipeline_nodes(graph, nodes);
 	parse_descriptorset_nodes(graph, nodes);
 

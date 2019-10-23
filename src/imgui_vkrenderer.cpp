@@ -120,11 +120,11 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &imguiAssetNode = graph.getAssetNode("imgui");
 	auto &posNode        = graph.getVertexAttributeNode("vertex");
 
-	if (posNode.buffer.buffer.size < vertex_size)
+	if (posNode.buffer.ref.size < vertex_size)
 		posNode.buffer = VertexBuffer(
 		    renderer.ctx.allocator, vertex_size, HostVisible::flags);
 
-	if (imguiAssetNode.indexBuffer.buffer.size < index_size)
+	if (imguiAssetNode.indexBuffer.ref.size < index_size)
 		imguiAssetNode.indexBuffer =
 		    IndexBuffer(renderer.ctx.allocator, index_size, HostVisible::flags);
 

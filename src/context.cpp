@@ -125,6 +125,10 @@ void Device::initAllocator()
 	allocatorInfo.physicalDevice         = physicalDevice;
 	allocatorInfo.device                 = *dev;
 	vmaCreateAllocator(&allocatorInfo, &allocator);
+
+	custom_allocator.device         = *dev;
+	custom_allocator.physicalDevice = physicalDevice;
+	custom_allocator.dldi           = dldi;
 }
 
 void Device::setupDebugCallback()
@@ -298,6 +302,22 @@ void Device::setupDescriptorPool()
 	            uint32_t(uboDescriptorCnt * swapchain.images.size()));
     }
 
+	if (storageBufferDescriptorCnt > 0) {
+		poolSize.emplace_back();
+		poolSize.back()
+		    .setType(vk::DescriptorType::eStorageBuffer)
+		    .setDescriptorCount(
+		        uint32_t(storageBufferDescriptorCnt * swapchain.images.size()));
+	}
+
+	if (accelerationStructureDescriptorCnt > 0) {
+		poolSize.emplace_back();
+	    poolSize.back()
+	        .setType(vk::DescriptorType::eAccelerationStructureNV)
+	        .setDescriptorCount(
+	            uint32_t(accelerationStructureDescriptorCnt * swapchain.images.size()));
+    }
+
 	if (combinedImageSamplerDescriptorCnt > 0) {
 		poolSize.emplace_back();
 		poolSize.back()
@@ -371,9 +391,9 @@ void Device::copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer)
 	vk::BufferCopy copyRegion;
 	vk::DeviceSize size = std::min(srcBuffer.size, dstBuffer.size);
 	copyRegion.setSize(size);
-	assert(srcBuffer.buffer);
-	assert(dstBuffer.buffer);
-	cmd.cmd.copyBuffer(srcBuffer.buffer, dstBuffer.buffer, 1, &copyRegion);
+	assert(srcBuffer.vkbuffer);
+	assert(dstBuffer.vkbuffer);
+	cmd.cmd.copyBuffer(srcBuffer.vkbuffer, dstBuffer.vkbuffer, 1, &copyRegion);
 }
 
 void Device::copyBufferToImage(vk::Buffer                       buffer,

@@ -20,6 +20,7 @@ set(files
   src/rendergraph_parser.cpp
   src/swapchain.cpp
   src/texture.cpp
+  src/vkallocator.cpp
   )
 
 option(BUILD_TEST_APP "build test application" OFF)

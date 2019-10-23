@@ -110,6 +110,7 @@ struct Device
 	vk::Queue graphicsQueue;
 	vk::Queue presentQueue;
 
+	VkAllocator  custom_allocator;
 	VmaAllocator allocator;
 
 	uint32_t queueFamily;

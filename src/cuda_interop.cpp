@@ -33,7 +33,7 @@ struct CudaVkMemoryMapper
 		auto size = elementCnt * sizeof(T);
 		cudaExtMemHandleDesc.size = size;
 
-		checkCudaErrors(cudaImportExternalMemory(&buffer.buffer,
+		checkCudaErrors(cudaImportExternalMemory(&buffer.ref,
 		                                         &cudaExtMemHandleDesc));
 
 		cudaExternalMemoryBufferDesc cudaExtBufferDesc;
@@ -42,7 +42,7 @@ struct CudaVkMemoryMapper
 		cudaExtBufferDesc.flags  = 0;
 
 		checkCudaErrors(cudaExternalMemoryGetMappedBuffer(
-		    &ptr_, buffer.buffer, &cudaExtBufferDesc));
+		    &ptr_, buffer.ref, &cudaExtBufferDesc));
 	}
 
 	T *ptr_;

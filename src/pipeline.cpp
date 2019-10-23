@@ -12,6 +12,12 @@
 
 #include "pipeline.h"
 
+size_t totalDescriptorSetBindings(const DescriptorSet *set)
+{
+	return set->inputImageBindings.size() + set->uboBindings.size() +
+	       set->storageBufferBindings.size();
+}
+
 DescriptorSet::DescriptorSet(Device &device)
 {
 	device.descriptorSetCnt++;
@@ -19,10 +25,7 @@ DescriptorSet::DescriptorSet(Device &device)
 
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
-	if ((inputImageBindings.size() + uboBindings.size() +
-	     storageBufferBindings.size() + accelerationStructureBindings.size()) ==
-	    0)
-		return;
+	if (totalDescriptorSetBindings(this) == 0) return;
 	vk::DescriptorSetLayoutBinding uboLayoutBinding;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
@@ -117,24 +120,27 @@ void DescriptorSet::setupBufferDescriptors(
     Device &                               device,
     std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
     std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+    std::vector<BufferRef> &               buffers,
+    std::vector<size_t> &                  bindings,
     uint32_t &                             descriptorWriteOffset,
     uint32_t                               bindingOffset,
     vk::DescriptorType                     type)
 {
-	unsigned uboOffset = 0;
-	for (size_t i = 0; i < uboBindings.size(); ++i) {
+	unsigned bufferOffset = 0;
+	for (size_t i = 0; i < bindings.size(); ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *info = &bufferInfos[uboOffset];
-			for (size_t j = 0; j < uboBindings[i]; ++j) {
-				bufferInfos[uboOffset].setBuffer(uboBuffers[uboOffset].buffer)
-					.setRange(uboBuffers[uboOffset].size);
-				++uboOffset;
+			auto *info = &bufferInfos[bufferOffset];
+			for (size_t j = 0; j < bindings[i]; ++j) {
+				bufferInfos[bufferOffset]
+				    .setBuffer(buffers[bufferOffset].vkbuffer)
+				    .setRange(buffers[bufferOffset].size);
+				++bufferOffset;
 			}
 			descriptorWrites[descriptorWriteOffset++]
 				.setDstSet(descriptorSets[k])
-				.setDstBinding(inputImageBindings.size() + i)
+				.setDstBinding(bindingOffset + i)
 				.setDescriptorType(type)
-				.setDescriptorCount(uboBindings[i])
+				.setDescriptorCount(bindings[i])
 				.setPBufferInfo(info);
 		}
 	}
@@ -142,7 +148,8 @@ void DescriptorSet::setupBufferDescriptors(
 
 void DescriptorSet::setupDescriptorSets(Device &device)
 {
-	if ((inputImageBindings.size() + uboBindings.size()) == 0) return;
+	if (totalDescriptorSetBindings(this) == 0)
+		return;
 	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
 	                                             *descriptorSetLayout);
 
@@ -155,7 +162,9 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 
 	unsigned descriptorWriteOffset = 0;
 	std::vector<vk::WriteDescriptorSet> descriptorWrites(
-		(uboBindings.size() + inputImageBindings.size()) * descriptorSets.size());
+	    (uboBindings.size() + inputImageBindings.size() +
+	     storageBufferBindings.size() + accelerationStructureBindings.size()) *
+	    descriptorSets.size());
 
 	uint32_t bindingOffset = 0;
 	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
@@ -170,6 +179,8 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	setupBufferDescriptors(device,
 	                       descriptorWrites,
 	                       uboBufferInfos,
+						   uboBuffers,
+						   uboBindings,
 	                       descriptorWriteOffset,
 	                       bindingOffset,
 	                       vk::DescriptorType::eUniformBuffer);
@@ -180,6 +191,8 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	setupBufferDescriptors(device,
 	                       descriptorWrites,
 	                       storageBufferInfos,
+						   storageBuffers,
+						   storageBufferBindings,
 	                       descriptorWriteOffset,
 	                       bindingOffset,
 	                       vk::DescriptorType::eStorageBuffer);
@@ -204,7 +217,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 void DescriptorSet::addUniformBufferBinding(
     Device &device, const std::vector<BufferRef> &buffers)
 {
-	auto ubocnt = buffers.size() / device.swapchain.images.size();
+	size_t ubocnt = buffers.size() / device.swapchain.images.size();
 	device.uboDescriptorCnt += ubocnt;
 	uboBindings.push_back(ubocnt);
 	for (const auto &b : buffers) {
@@ -212,13 +225,19 @@ void DescriptorSet::addUniformBufferBinding(
 	}
 }
 
-void DescriptorSet::addStorageBufferBinding(Device &device, BufferRef buffer)
+void DescriptorSet::addStorageBufferBinding(
+    Device &device, const std::vector<BufferRef> &buffers)
 {
-	++device.storageBufferDescriptorCnt;
-	storageBuffers.push_back(buffer);
+	size_t cnt = buffers.size() / device.swapchain.images.size();
+	device.storageBufferDescriptorCnt += cnt;
+	storageBufferBindings.push_back(cnt);
+	for (const auto &b : buffers) {
+		storageBuffers.push_back(b);
+	}
 }
 
-void DescriptorSet::addAccelerationStructureBinding(Device &device, vk::AccelerationStructureNV accelStruct)
+void DescriptorSet::addAccelerationStructureBinding(
+    Device &device, vk::AccelerationStructureNV accelStruct)
 {
 	++device.accelerationStructureDescriptorCnt;
 	accelerationStructures.push_back(accelStruct);
@@ -288,29 +307,6 @@ void RaytracingPipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	Pipeline::init(device, descriptorSetLayouts);
-
-	{
-		vk::AccelerationStructureInfoNV accelInfo;
-		accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
-			.setInstanceCount(instanceCount);
-		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
-		//tl
-		topLevelAccelerationStructure =
-		    device.dev->createAccelerationStructureNVUnique(
-		        createInfo, nullptr, device.dldi);
-	}
-
-	//bottom
-	{
-		vk::GeometryDataNV geometryData;
-		vk::GeometryNV geometry;
-		vk::AccelerationStructureInfoNV accelInfo;
-		accelInfo.setType(vk::AccelerationStructureTypeNV::eBottomLevel);
-		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
-		bottomLevelAccelerationStructure =
-		    device.dev->createAccelerationStructureNVUnique(
-		        createInfo, nullptr, device.dldi);
-	}
 }
 
 void RaytracingPipeline::bind(vk::CommandBuffer cmd)

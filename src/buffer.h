@@ -1,6 +1,6 @@
 #pragma once
 #include <vulkan/vulkan.hpp>
-#include <vk_mem_alloc.h>
+#include "vkallocator.h"
 #include "debug_helper.h"
 
 struct HostVisible
@@ -16,96 +16,8 @@ struct GPUVisible
 
 struct BufferRef
 {
-	vk::Buffer buffer;
+	vk::Buffer vkbuffer;
 	size_t     size;
-};
-
-struct CudaAccessibleMemoryAllocatorHelper
-{
-	CudaAccessibleMemoryAllocatorHelper() = default;
-
-	CudaAccessibleMemoryAllocatorHelper(vk::Device         dev,
-	                                    vk::PhysicalDevice physicalDevice) :
-	    device(dev),
-	    physicalDevice(physicalDevice)
-	{
-	}
-
-	void allocate(vk::BufferCreateInfo &info,
-	              BufferRef &           ref,
-	              VkFlags               memoryProperties)
-	{
-		size = ref.size;
-		ref.buffer = device.createBuffer(info);
-		vk::MemoryAllocateInfo allocInfo;
-		auto memoryRequirements = device.getBufferMemoryRequirements(ref.buffer);
-		auto memProperties = physicalDevice.getMemoryProperties();
-
-		uint32_t memoryTypeIdx{0};
-		for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
-			if (memoryRequirements.memoryTypeBits & (1 << i) &&
-			    (((VkFlags)memProperties.memoryTypes[i].propertyFlags) &
-			     memoryProperties) == memoryProperties) {
-				memoryTypeIdx = i;
-				break;
-			}
-		}
-
-		allocInfo.setAllocationSize(memoryRequirements.size)
-		    .setMemoryTypeIndex(memoryTypeIdx);
-		memory = device.allocateMemory(allocInfo);
-		device.bindBufferMemory(ref.buffer, memory, 0);
-	}
-
-	void destroy(vk::Buffer buffer)
-	{
-		device.freeMemory(memory);
-	}
-
-	void map(void *data)
-	{
-		device.mapMemory(memory, 0, size);
-	}
-
-	void unmap()
-	{
-		device.unmapMemory(memory);
-	}
-
-	size_t             size{0};
-	vk::DeviceMemory   memory;
-	vk::Device         device;
-	vk::PhysicalDevice physicalDevice;
-};
-
-struct VmaAllocatorHelper
-{
-	void allocate(vk::BufferCreateInfo &info,
-	              BufferRef &           ref,
-	              VkFlags               memoryProperties)
-	{
-		VmaAllocationCreateInfo allocCreateInfo = {};
-		allocCreateInfo.requiredFlags           = memoryProperties;
-		VmaAllocationInfo allocInfo             = {};
-		vmaCreateBuffer(allocator,
-		                reinterpret_cast<VkBufferCreateInfo *>(&info),
-		                &allocCreateInfo,
-		                reinterpret_cast<VkBuffer *>(&ref.buffer),
-		                &allocation,
-		                &allocInfo);
-	}
-
-	void destroy(vk::Buffer buffer)
-	{
-		vmaDestroyBuffer(allocator, buffer, allocation);
-	}
-
-	void map(void **data) { vmaMapMemory(allocator, allocation, data); }
-
-	void unmap() { vmaUnmapMemory(allocator, allocation); }
-
-	VmaAllocator  allocator{nullptr};
-	VmaAllocation allocation{nullptr};
 };
 
 template<typename Allocator=VmaAllocatorHelper>
@@ -119,21 +31,21 @@ struct BufferT
 	        VkFlags              memoryProperties) :
 	    allocator(alloc)
 	{
-		buffer.size = size;
+		ref.size = size;
 		info.setSize(size).setUsage(usage).setSharingMode(
 		    vk::SharingMode::eExclusive);
 
-		allocator.allocate(info, buffer, memoryProperties);
+		allocator.allocate(info, &ref.vkbuffer, ref.size, memoryProperties);
 	}
 
 	BufferT(const BufferT &other) = delete;
 
 	BufferT(BufferT &&other) :
 	    info(other.info),
-	    buffer(other.buffer),
+	    ref(other.ref),
 	    allocator(other.allocator)
 	{
-		other.buffer.buffer = nullptr;
+		other.ref.vkbuffer = nullptr;
 	}
 
 	~BufferT()
@@ -143,25 +55,25 @@ struct BufferT
 
 	void destroy()
 	{
-		if (buffer.buffer) allocator.destroy(buffer.buffer);
-		buffer.buffer = nullptr;
+		if (ref.vkbuffer) allocator.destroy(ref.vkbuffer);
+		ref.vkbuffer = nullptr;
 	}
 
 	BufferT &operator=(const BufferT &other) = delete;
 	BufferT &operator                       =(BufferT &&other)
 	{
-		if (buffer.buffer) destroy();
+		if (ref.vkbuffer) destroy();
 
-		buffer              = other.buffer;
-		other.buffer.buffer = nullptr;
-		info                = other.info;
-		allocator           = other.allocator;
+		ref                = other.ref;
+		other.ref.vkbuffer = nullptr;
+		info               = other.info;
+		allocator          = other.allocator;
 
 		return *this;
 	}
 
 	vk::BufferCreateInfo info;
-	BufferRef            buffer;
+	BufferRef            ref;
 
 	Allocator allocator;
 };
@@ -371,6 +283,44 @@ struct DepthImage : Image
 	          vk::ImageAspectFlagBits::eDepth)
 	{
 	}
+};
+
+struct AccelerationStructure
+{
+	AccelerationStructure() = default;
+	AccelerationStructure(AccelerationStructureAllocatorHelper allocator,
+	                      vk::AccelerationStructureInfoNV      accelInfo) :
+	    allocator(allocator)
+	{
+		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
+		VkFlags memoryProperties = GPUVisible::flags;
+		allocator.allocate(createInfo, &structure, memoryProperties);
+	}
+
+	AccelerationStructure(const AccelerationStructure &other) = delete;
+	AccelerationStructure(AccelerationStructure &&other) :
+	    allocator(other.allocator),
+	    structure(other.structure)
+	{
+		other.structure = nullptr;
+	}
+
+	~AccelerationStructure()
+	{
+		if (structure) allocator.destroy(structure);
+	}
+
+	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
+
+	AccelerationStructure &operator=(AccelerationStructure &&other)
+	{
+		allocator       = other.allocator;
+		structure       = other.structure;
+		other.structure = nullptr;
+	}
+
+	AccelerationStructureAllocatorHelper allocator;
+	vk::AccelerationStructureNV          structure;
 };
 
 struct OneShotCommandBuffer
