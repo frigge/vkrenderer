@@ -20,12 +20,12 @@ struct BufferRef
 	size_t     size;
 };
 
-template<typename Allocator=VmaAllocatorHelper>
+template<typename AllocatorHelper=VmaAllocatorHelper>
 struct BufferT
 {
 	BufferT() = default;
 
-	BufferT(Allocator            alloc,
+	BufferT(AllocatorHelper      alloc,
 	        size_t               size,
 	        vk::BufferUsageFlags usage,
 	        VkFlags              memoryProperties) :
@@ -35,6 +35,7 @@ struct BufferT
 		info.setSize(size).setUsage(usage).setSharingMode(
 		    vk::SharingMode::eExclusive);
 
+		assert(usage);
 		allocator.allocate(info, &ref.vkbuffer, ref.size, memoryProperties);
 	}
 
@@ -75,7 +76,7 @@ struct BufferT
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
-	Allocator allocator;
+	AllocatorHelper allocator;
 };
 
 using Buffer = BufferT<>;
@@ -290,9 +291,10 @@ struct AccelerationStructure
 	AccelerationStructure() = default;
 	AccelerationStructure(AccelerationStructureAllocatorHelper allocator,
 	                      vk::AccelerationStructureInfoNV      accelInfo) :
-	    allocator(allocator)
+	    allocator(allocator),
+		info(accelInfo)
 	{
-		vk::AccelerationStructureCreateInfoNV createInfo(0, accelInfo);
+		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
 		VkFlags memoryProperties = GPUVisible::flags;
 		allocator.allocate(createInfo, &structure, memoryProperties);
 	}
@@ -310,6 +312,20 @@ struct AccelerationStructure
 		if (structure) allocator.destroy(structure);
 	}
 
+	size_t getScratchMemorySize()
+	{
+		vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
+		accMemInfo.setAccelerationStructure(structure);
+		accMemInfo.setType(
+		    vk::AccelerationStructureMemoryRequirementsTypeNV::eBuildScratch);
+
+		vk::MemoryRequirements2 memoryRequirements2 =
+		    allocator.allocator->device.getAccelerationStructureMemoryRequirementsNV(
+		        accMemInfo, allocator.allocator->dldi);
+
+		return memoryRequirements2.memoryRequirements.size;
+	}
+
 	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
 
 	AccelerationStructure &operator=(AccelerationStructure &&other)
@@ -321,6 +337,7 @@ struct AccelerationStructure
 
 	AccelerationStructureAllocatorHelper allocator;
 	vk::AccelerationStructureNV          structure;
+	vk::AccelerationStructureInfoNV      info;
 };
 
 struct OneShotCommandBuffer

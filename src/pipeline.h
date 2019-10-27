@@ -27,7 +27,8 @@ struct DescriptorSet
 	void addStorageBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers);
 	void addAccelerationStructureBinding(
-	    Device &device, vk::AccelerationStructureNV accelStruct);
+	    Device &                                        device,
+	    const std::vector<vk::AccelerationStructureNV> &accelStructs);
 
 	void setupCombinedImageSamplerDescriptors(
 	    Device &                              device,
@@ -46,6 +47,15 @@ struct DescriptorSet
 	    uint32_t                               bindingOffset,
 	    vk::DescriptorType                     type);
 
+	void setupAccelerationStructureDescriptors(
+	    Device &                             device,
+	    std::vector<vk::WriteDescriptorSet> &descriptorWrites,
+	    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos,
+	    std::vector<vk::AccelerationStructureNV> &accelerationStructures,
+	    std::vector<size_t> &                     bindings,
+	    uint32_t &                                descriptorWriteOffset,
+	    uint32_t                                  bindingOffset);
+
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
 	void init(Device &device);
@@ -59,6 +69,7 @@ struct DescriptorSet
 	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
 	std::vector<vk::DescriptorSet> descriptorSets;
 
+	//array sizes
 	std::vector<size_t> uboBindings;
 	std::vector<size_t> inputImageBindings;
 	std::vector<size_t> accelerationStructureBindings;

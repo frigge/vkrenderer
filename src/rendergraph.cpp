@@ -15,59 +15,107 @@ uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
 	return map[k];
 }
 
+void AccelerationStructureNode::create(Graph *graph, Renderer *renderer)
+{
+	size_t totalScratchBufferSize = 0;
+	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		createBottomLevel(graph, renderer);
+		totalScratchBufferSize = std::max(
+		    bottomLevel.back().getScratchMemorySize(), totalScratchBufferSize);
+	}
+	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		createTopLevel(renderer);
+		totalScratchBufferSize = std::max(
+		    topLevel.back().getScratchMemorySize(), totalScratchBufferSize);
+	}
+
+	scratchBuffer = Buffer({renderer->ctx.allocator},
+	                       totalScratchBufferSize,
+	                       vk::BufferUsageFlagBits::eRayTracingNV,
+	                       GPUVisible::flags);
+}
+
+void AccelerationStructureNode::createBottomLevel(Graph *   graph,
+                                                  Renderer *renderer)
+{
+	auto &assetNode = graph->assetNodes[asset];
+
+	//hardcode first vertex attribute of asset for position for now
+	//TODO find nicer way to map vertex position buffer
+	auto &vertexAttributeNode =
+	    graph->vertexAttributeNodes[assetNode.vertexAttributes[0]];
+
+	BufferRef vertex = vertexAttributeNode.buffer.ref;
+	BufferRef index  = assetNode.indexBuffer.ref;
+
+	//create bottom level acceleration structure
+	vk::GeometryNV geometry;
+	geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque);
+	geometry.geometry.triangles.setVertexData(vertex.vkbuffer)
+		.setVertexCount(vertex.size / sizeof(glm::vec3))
+		.setIndexData(index.vkbuffer)
+		.setIndexCount(index.size / sizeof(uint32_t))
+		.setIndexType(vk::IndexType::eUint32);
+
+	vk::AccelerationStructureInfoNV accelInfo;
+	accelInfo.setGeometryCount(1)
+	    .setPGeometries(&geometry)
+	    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
+	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace);
+
+	bottomLevel.emplace_back(
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator),
+	    accelInfo);
+
+	bottomLevelRefs.push_back(bottomLevel.back().structure);
+}
+
+void AccelerationStructureNode::createTopLevel(Renderer *renderer)
+{
+	vk::AccelerationStructureInfoNV accelInfo;
+	accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
+		.setInstanceCount(1);
+
+	topLevel.emplace_back(
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator),
+	    accelInfo);
+	topLevelRefs.push_back(topLevel.back().structure);
+}
+
 void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 {
-	//create bottom level acceleration structure
-	{
-		VertexBuffer vertexBuffer;
-		IndexBuffer indexBuffer;
-		vk::GeometryNV geometry;
-		geometry.geometry.triangles.setVertexData(vertexBuffer.ref.vkbuffer)
-			.setVertexCount(vertexBuffer.ref.size / sizeof(glm::vec3))
-			.setIndexData(indexBuffer.ref.vkbuffer)
-			.setIndexCount(indexBuffer.ref.size / sizeof(uint32_t))
-			.setIndexType(vk::IndexType::eUint32);
+	if (asset == ~0u) return;
 
-		vk::AccelerationStructureInfoNV accelInfo;
-		accelInfo.setGeometryCount(1).setPGeometries(&geometry).setType(
-		    vk::AccelerationStructureTypeNV::eBottomLevel);
+	create(graph, renderer);
 
-		bottomLevelAccelerationStructure =
-		    AccelerationStructure({&renderer->ctx.custom_allocator}, accelInfo);
-
-		// build bottom level acceleration structure
-		OneShotCommandBuffer cmd{*renderer->ctx.dev,
-		                         *renderer->ctx.commandPool,
-		                         renderer->ctx.graphicsQueue};
+	// build bottom level acceleration structure
+	OneShotCommandBuffer cmd{*renderer->ctx.dev,
+	                         *renderer->ctx.commandPool,
+	                         renderer->ctx.graphicsQueue};
+	for (size_t i = 0; i < topLevel.size(); ++i) {
+		auto &bstructure = bottomLevel[i];
 		cmd.cmd.buildAccelerationStructureNV(
-			accelInfo,
+		    bstructure.info,
 		    nullptr,
 		    0,
 		    VK_FALSE,
-		    bottomLevelAccelerationStructure.structure,
-			nullptr,
+		    bstructure.structure,
+		    nullptr,
 		    scratchBuffer.ref.vkbuffer,
 		    0,
-			renderer->ctx.dldi);
-	}
+		    renderer->ctx.dldi);
 
-	//create top level acceleration structure
-	{
-		vk::AccelerationStructureInfoNV accelInfo;
-		accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
-			.setInstanceCount(1);
-		//tl
-		topLevelAccelerationStructure =
-		    AccelerationStructure({&renderer->ctx.custom_allocator}, accelInfo);
-
-		// build top level acceleration structure
+		// auto &tstructure = topLevel[i];
 		// cmd.cmd.buildAccelerationStructureNV(
-		//     nullptr,
+		//     tstructure.info,
+		//     vk::Buffer(),
 		//     0,
 		//     VK_FALSE,
-		//     *bottomLevelAccelerationStructure,
-		//     pipeline.scratchBuffer.ref.vkbuffer,
-		//     0);
+		//     tstructure.structure,
+		// 	vk::AccelerationStructureNV(),
+		//     scratchBuffer.ref.vkbuffer,
+		//     0,
+		//     renderer->ctx.dldi);
 	}
 }
 
@@ -84,6 +132,12 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	for (auto idx : storageBuffers) {
 		auto &bufferNode = graph->bufferNodes[idx];
 		descriptorSet.addStorageBufferBinding(renderer->ctx, bufferNode.bufferRefs);
+	}
+	for (auto idx : accelerationStructures) {
+		auto &accelerationStructureNode =
+		    graph->accelerationStructureNodes[idx];
+		descriptorSet.addAccelerationStructureBinding(
+		    renderer->ctx, accelerationStructureNode.topLevelRefs);
 	}
 	for (auto imageIdx : textures) {
 		auto &image = graph->imageNodes[imageIdx];
@@ -357,6 +411,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 
 void BufferNode::createBuffer(Renderer *renderer)
 {
+	if (!usage) return;
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)

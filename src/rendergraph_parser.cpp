@@ -111,7 +111,11 @@ void parse_acceleration_structure_nodes(Graph &graph, const std::vector<Node> &n
 	for (const auto &node : nodes) {
 		if (node.type != NODETYPE_AccelerationStructure) continue;
 		for (const auto &kv : node.settings) {
-			if (kv.key == "scratchbuffer") {
+			auto &accelerationStructureNode =
+			    graph.getAccelerationStructureNode(std::string(node.name));
+			if (kv.key == "asset") {
+				accelerationStructureNode.asset =
+				    std::atoi(std::string(kv.value).data());
 			}
 		}
 	}
@@ -151,9 +155,6 @@ void parse_vertexattribute_nodes(Graph &graph, const std::vector<Node> &nodes)
 
 		size_t byteSize{0};
 		for (const auto &kv : node.settings) {
-			if (kv.key == "size") {
-				vertexAttribute.size = std::atoi(std::string(kv.value).data());
-			}
 			if (kv.key == "format") {
 				for (size_t i = 0; i < kv.value.size();) {
 					auto format = parse_format(parse_next_token(kv.value, i));

@@ -10,7 +10,7 @@
 #define DEFINE_DBNL
 #include "debug_helper.h"
 
-#define DEBUG_LEVEL VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT
+#define DEBUG_LEVEL VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
 
 #include "context.h"
 
@@ -74,6 +74,8 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	layers.push_back("VK_LAYER_LUNARG_standard_validation");
 	extensions.push_back("VK_EXT_debug_utils");
 #endif
+
+	extensions.push_back("VK_KHR_get_physical_device_properties2");
 
 	vk::InstanceCreateInfo instanceCreateInfo = {
 	    vk::InstanceCreateFlags(),
@@ -252,7 +254,9 @@ void Device::setupDevice()
 
 	std::vector<const char *> deviceExtensions;
 	deviceExtensions.push_back("VK_KHR_swapchain");
+	deviceExtensions.push_back("VK_NV_ray_tracing");
 	deviceExtensions.push_back("VK_KHR_shader_draw_parameters");
+	deviceExtensions.push_back("VK_KHR_get_memory_requirements2");
 
 	vk::DeviceCreateInfo createInfo = {};
 

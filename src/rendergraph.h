@@ -28,14 +28,19 @@ struct AccelerationStructureNode
 	void init(Graph *graph, Renderer *renderer);
 	void buildAccelerationStructure(Renderer *renderer);
 
+	void createBottomLevel(Graph *graph, Renderer *renderer);
+	void create(Graph *graph, Renderer *renderer);
+	void createTopLevel(Renderer *renderer);
+
 	std::string name;
 
-	AccelerationStructure topLevelAccelerationStructure;
-	AccelerationStructure bottomLevelAccelerationStructure;
+	std::vector<AccelerationStructure>       topLevel;
+	std::vector<AccelerationStructure>       bottomLevel;
+	std::vector<vk::AccelerationStructureNV> topLevelRefs;
+	std::vector<vk::AccelerationStructureNV> bottomLevelRefs;
 
-	Buffer    scratchBuffer;
-	BufferRef vertexBuffer;
-	BufferRef indexBuffer;
+	uint32_t asset{~0u};
+	Buffer   scratchBuffer;
 };
 
 struct DescriptorSetNode
@@ -289,7 +294,8 @@ struct Graph
 	hashmap<std::string, uint32_t> descriptorSetNodeMap;
 	hashmap<std::string, uint32_t> accelerationStructureNodeMap;
 
-	std::vector<Image>                     imageStore;
+	std::vector<Image> imageStore;
+
 	std::vector<VertexAttributeNode>       vertexAttributeNodes;
 	std::vector<AssetNode>                 assetNodes;
 	std::vector<RenderPassNode>            renderPassNodes;
