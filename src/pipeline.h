@@ -16,36 +16,26 @@ struct BlendFactors
 	vk::BlendFactor dst{vk::BlendFactor::eOneMinusSrcAlpha};
 };
 
-struct DescriptorType
-{
-	DescriptorType(vk::DescriptorType type) : type(type) {}
-	vk::DescriptorType  type;
-	std::vector<size_t> bindingArraySizes;
-
-	vk::ShaderStageFlagBits shaderStages;
-
-	uint32_t binding;
-	uint32_t first;
-	uint32_t cnt;
-};
-
 struct Descriptor
 {
-	vk::DescriptorType  type;
-	vk::ShaderStageFlagBits shaderStages;
+	vk::DescriptorType   type;
+	vk::ShaderStageFlags shaderStages;
 
 	uint32_t binding;
 	uint32_t first;
-	uint32_t cnt;
+	uint32_t count;
 };
 
 struct DescriptorSet
 {
 	DescriptorSet(Device &device);
 
-	void addToLayout(const DescriptorType &                       descriptor,
-	                 uint32_t &                                   bindingOffset,
-	                 std::vector<vk::DescriptorSetLayoutBinding> &bindings);
+	void setupDescriptorWrites(
+	    Device &                               device,
+	    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
+	    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+	    std::vector<vk::DescriptorImageInfo> & imageInfos,
+	    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos);
 
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers);
@@ -57,57 +47,17 @@ struct DescriptorSet
 	    Device &                                        device,
 	    const std::vector<vk::AccelerationStructureNV> &accelStructs);
 
-	void setupCombinedImageSamplerDescriptors(
-	    Device &                              device,
-	    std::vector<vk::WriteDescriptorSet> & descriptorWrites,
-	    std::vector<vk::DescriptorImageInfo> &imageInfos,
-	    uint32_t &                            descriptorWriteOffset,
-	    uint32_t                              bindingOffset);
-
-	void setupBufferDescriptors(
-	    Device &                               device,
-	    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
-	    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
-	    std::vector<BufferRef> &               buffers,
-	    std::vector<size_t> &                  bindings,
-	    uint32_t &                             descriptorWriteOffset,
-	    uint32_t                               bindingOffset,
-	    vk::DescriptorType                     type);
-
-	void setupAccelerationStructureDescriptors(
-	    Device &                             device,
-	    std::vector<vk::WriteDescriptorSet> &descriptorWrites,
-	    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos,
-	    std::vector<vk::AccelerationStructureNV> &accelerationStructures,
-	    std::vector<size_t> &                     bindings,
-	    uint32_t &                                descriptorWriteOffset,
-	    uint32_t                                  bindingOffset);
-
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);
 	void init(Device &device);
 
 	std::vector<vk::UniqueSampler>           inputSamplers;
 	std::vector<vk::ImageView>               inputImages;
-	std::vector<BufferRef>                   uboBuffers;
+	std::vector<BufferRef>                   bufferRefs;
 	std::vector<vk::AccelerationStructureNV> accelerationStructures;
-	std::vector<BufferRef>                   storageBuffers;
 
 	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
 	std::vector<vk::DescriptorSet> descriptorSets;
-
-	//array sizes
-	std::vector<size_t> uboBindings;
-	/* std::vector<size_t> inputImageBindings; */
-	std::vector<size_t> accelerationStructureBindings;
-	std::vector<size_t> storageBufferBindings;
-
-	DescriptorType combinedImageSamplerDescriptor{
-	    vk::DescriptorType::eCombinedImageSampler};
-	DescriptorType uboDescriptor{vk::DescriptorType::eUniformBuffer};
-	DescriptorType storageBufferDescriptor{vk::DescriptorType::eStorageBuffer};
-	DescriptorType accelerationStructureDescriptor{
-	    vk::DescriptorType::eAccelerationStructureNV};
 
 	std::vector<Descriptor> descriptors;
 };

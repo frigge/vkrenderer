@@ -12,12 +12,12 @@
 
 #include "pipeline.h"
 
-size_t totalDescriptorSetBindings(const DescriptorSet *set)
+size_t totalDescriptorSetBindings(const DescriptorSet *set,
+                                  uint32_t             swapchainImageCnt)
 {
-	return set->combinedImageSamplerDescriptor.bindingArraySizes.size() +
-	       set->uboDescriptor.bindingArraySizes.size() +
-	       set->storageBufferDescriptor.bindingArraySizes.size() +
-	       set->accelerationStructureBindings.size();
+	return (set->inputImages.size() + set->bufferRefs.size() +
+	        set->accelerationStructures.size()) /
+	       swapchainImageCnt;
 }
 
 DescriptorSet::DescriptorSet(Device &device)
@@ -25,59 +25,21 @@ DescriptorSet::DescriptorSet(Device &device)
 	device.descriptorSetCnt++;
 }
 
-void DescriptorSet::addToLayout(
-    const DescriptorType &                       descriptor,
-    uint32_t &                                   bindingOffset,
-    std::vector<vk::DescriptorSetLayoutBinding> &bindings)
-{
-	for (int i = 0; i < descriptor.bindingArraySizes.size(); ++i) {
-		bindings.emplace_back();
-		bindings.back().setBinding(bindingOffset + i)
-			.setDescriptorType(descriptor.type)
-			.setDescriptorCount(descriptor.bindingArraySizes[i])
-			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-	}
-	bindingOffset += descriptor.bindingArraySizes.size();
-}
-
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
-	if (totalDescriptorSetBindings(this) == 0) return;
-	vk::DescriptorSetLayoutBinding uboLayoutBinding;
+	if (totalDescriptorSetBindings(this, device.swapchain.images.size()) == 0)
+		return;
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
 
-	uint32_t bindingOffset    = 0;
-	addToLayout(combinedImageSamplerDescriptor,
-	            bindingOffset,
-	            bindings);
-
-	addToLayout(uboDescriptor, bindingOffset, bindings);
-
-	addToLayout(storageBufferDescriptor, bindingOffset, bindings);
-	// for (int i = 0; i < storageBufferBindings.size(); ++i) {
-	// 	bindings.emplace_back();
-	// 	bindings.back().setBinding(bindingOffset + i)
-	// 		.setDescriptorType(vk::DescriptorType::eStorageBuffer)
-	// 		.setDescriptorCount(storageBufferBindings[i])
-	// 		.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-	// }
-
-	bindingOffset += storageBufferBindings.size();
-
-	auto allrt = vk::ShaderStageFlagBits::eRaygenNV |
-	             vk::ShaderStageFlagBits::eAnyHitNV |
-	             vk::ShaderStageFlagBits::eClosestHitNV |
-	             vk::ShaderStageFlagBits::eMissNV;
-	for (int i = 0; i < accelerationStructureBindings.size(); ++i) {
+	for (const auto &descriptor : descriptors) {
 		bindings.emplace_back();
-		bindings.back().setBinding(bindingOffset + i)
-			.setDescriptorType(vk::DescriptorType::eAccelerationStructureNV)
-			.setDescriptorCount(accelerationStructureBindings[i])
-			.setStageFlags(allrt);
+		bindings.back()
+		    .setBinding(descriptor.binding)
+		    .setDescriptorType(descriptor.type)
+		    .setDescriptorCount(descriptor.count)
+		    .setStageFlags(descriptor.shaderStages);
 	}
-
-	bindingOffset += accelerationStructureBindings.size();
 
 	if (!bindings.empty()) {
 		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
@@ -89,12 +51,12 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 	}
 }
 
-void DescriptorSet::setupCombinedImageSamplerDescriptors(
-    Device &                              device,
-    std::vector<vk::WriteDescriptorSet> & descriptorWrites,
-    std::vector<vk::DescriptorImageInfo> &imageInfos,
-    uint32_t &                            descriptorWriteOffset,
-    uint32_t                              bindingOffset)
+void DescriptorSet::setupDescriptorWrites(
+	Device &device,
+    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
+    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
+    std::vector<vk::DescriptorImageInfo> & imageInfos,
+    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos)
 {
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
@@ -111,95 +73,65 @@ void DescriptorSet::setupCombinedImageSamplerDescriptors(
 	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
 	auto sampler = *inputSamplers.back();
 
-	unsigned imageOffset = 0;
-	for (size_t i = 0;
-	     i < combinedImageSamplerDescriptor.bindingArraySizes.size();
-	     ++i) {
-		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *info = &imageInfos[imageOffset];
-			for (size_t j = 0;
-			     j < combinedImageSamplerDescriptor.bindingArraySizes[i];
-			     ++j) {
-				imageInfos[imageOffset]
-				    .setSampler(sampler)
-				    .setImageView(inputImages[imageOffset++])
-				    .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-			}
-			descriptorWrites[descriptorWriteOffset++]
-			    .setDstBinding(i)
-			    .setDstSet(descriptorSets[k])
-			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-			    .setDescriptorCount(
-			        combinedImageSamplerDescriptor.bindingArraySizes[i])
-			    .setPImageInfo(info);
-		}
-	}
-}
+	for (const auto &descriptor : descriptors) {
+		for (uint32_t i = 0; i < descriptorSets.size(); ++i) {
+			vk::WriteDescriptorSet desc;
+			desc.setDstSet(descriptorSets[i])
+			    .setDstBinding(descriptor.binding)
+			    .setDescriptorType(descriptor.type)
+			    .setDescriptorCount(descriptor.count);
 
-void DescriptorSet::setupBufferDescriptors(
-    Device &                               device,
-    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
-    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
-    std::vector<BufferRef> &               buffers,
-    std::vector<size_t> &                  bindings,
-    uint32_t &                             descriptorWriteOffset,
-    uint32_t                               bindingOffset,
-    vk::DescriptorType                     type)
-{
-	unsigned bufferOffset = 0;
-	for (size_t i = 0; i < bindings.size(); ++i) {
-		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			auto *info = &bufferInfos[bufferOffset];
-			for (size_t j = 0; j < bindings[i]; ++j) {
-				bufferInfos[bufferOffset]
-				    .setBuffer(buffers[bufferOffset].vkbuffer)
-				    .setRange(buffers[bufferOffset].size);
-				++bufferOffset;
+			uint32_t offset = descriptor.first + (descriptor.count * i);
+			switch (descriptor.type) {
+			case vk::DescriptorType::eUniformBuffer:
+			case vk::DescriptorType::eStorageBuffer:
+			{
+				for (uint32_t j = 0; j < descriptor.count; ++j) {
+					bufferInfos[offset + j]
+						.setBuffer(bufferRefs[offset + j].vkbuffer)
+						.setRange(bufferRefs[offset + j].size)
+						.setOffset(0);
+				}
+				desc.setPBufferInfo(&bufferInfos[offset]);
+				break;
 			}
-			descriptorWrites[descriptorWriteOffset++]
-				.setDstSet(descriptorSets[k])
-				.setDstBinding(bindingOffset + i)
-				.setDescriptorType(type)
-				.setDescriptorCount(bindings[i])
-				.setPBufferInfo(info);
-		}
-	}
-}
-
-void DescriptorSet::setupAccelerationStructureDescriptors(
-    Device &                             device,
-    std::vector<vk::WriteDescriptorSet> &descriptorWrites,
-    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos,
-    std::vector<vk::AccelerationStructureNV> &accelerationStructures,
-    std::vector<size_t> &                     bindings,
-    uint32_t &                                descriptorWriteOffset,
-    uint32_t                                  bindingOffset)
-{
-	unsigned asoffset = 0;
-	for (size_t i = 0; i < bindings.size(); ++i) {
-		auto *info = &accelInfos[asoffset];
-		for (size_t k = 0; k < descriptorSets.size(); ++k) {
-			for (size_t j = 0; j < bindings[i]; ++j) {
-				auto *accelInfo = &accelInfos[asoffset];
-				accelInfos[asoffset]
-				    .setPAccelerationStructures(
-				        &accelerationStructures[asoffset])
-				    .setAccelerationStructureCount(1);
-				++asoffset;
+			case vk::DescriptorType::eAccelerationStructureNV: {
+				for (size_t j = 0; j < descriptor.count; ++j) {
+					accelInfos[offset + j]
+						.setPAccelerationStructures(
+							&accelerationStructures[offset + j])
+						.setAccelerationStructureCount(1);
+					if (j == 0)
+						desc.setPNext(&accelInfos[offset]);
+					else
+						accelInfos[offset + j - 1].setPNext(&accelInfos[offset + j]);
+				}
+				break;
 			}
-			descriptorWrites[descriptorWriteOffset++]
-			    .setDstSet(descriptorSets[k])
-			    .setDstBinding(bindingOffset + i)
-			    .setDescriptorType(vk::DescriptorType::eAccelerationStructureNV)
-			    .setDescriptorCount(bindings[i])
-			    .setPNext(info);
+			case vk::DescriptorType::eCombinedImageSampler: {
+				for (size_t j = 0; j < descriptor.count; ++j) {
+					imageInfos[offset + j]
+					    .setSampler(sampler)
+					    .setImageView(inputImages[offset + j])
+					    .setImageLayout(
+					        vk::ImageLayout::eShaderReadOnlyOptimal);
+				}
+				desc.setPImageInfo(&imageInfos[offset]);
+				break;
+			}
+			case vk::DescriptorType::eStorageImage: {
+				break;
+			}
+			default: break;
+			}
+			descriptorWrites.push_back(desc);
 		}
 	}
 }
 
 void DescriptorSet::setupDescriptorSets(Device &device)
 {
-	if (totalDescriptorSetBindings(this) == 0)
+	if (totalDescriptorSetBindings(this, device.swapchain.images.size()) == 0)
 		return;
 	std::vector<vk::DescriptorSetLayout> layouts(device.swapchain.images.size(),
 	                                             *descriptorSetLayout);
@@ -212,53 +144,17 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
 
 	unsigned descriptorWriteOffset = 0;
-	std::vector<vk::WriteDescriptorSet> descriptorWrites(
-	    (totalDescriptorSetBindings(this)) * descriptorSets.size());
+	std::vector<vk::WriteDescriptorSet> descriptorWrites;
+	descriptorWrites.reserve(totalDescriptorSetBindings(this, 1));
 
-	uint32_t bindingOffset = 0;
-	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
-	setupCombinedImageSamplerDescriptors(device,
-	                                     descriptorWrites,
-	                                     imageInfos,
-	                                     descriptorWriteOffset,
-	                                     bindingOffset);
-	bindingOffset += combinedImageSamplerDescriptor.bindingArraySizes.size();
-
-	std::vector<vk::DescriptorBufferInfo> uboBufferInfos(uboBuffers.size());
-	setupBufferDescriptors(device,
-	                       descriptorWrites,
-	                       uboBufferInfos,
-						   uboBuffers,
-						   uboDescriptor.bindingArraySizes,
-	                       descriptorWriteOffset,
-	                       bindingOffset,
-	                       vk::DescriptorType::eUniformBuffer);
-
-	bindingOffset += uboDescriptor.bindingArraySizes.size();
-
-	std::vector<vk::DescriptorBufferInfo> storageBufferInfos(storageBuffers.size());
-	setupBufferDescriptors(device,
-	                       descriptorWrites,
-	                       storageBufferInfos,
-						   storageBuffers,
-						   storageBufferDescriptor.bindingArraySizes,
-	                       descriptorWriteOffset,
-	                       bindingOffset,
-	                       vk::DescriptorType::eStorageBuffer);
-
-	bindingOffset += storageBufferDescriptor.bindingArraySizes.size();
-
+	std::vector<vk::DescriptorImageInfo>  imageInfos(inputImages.size());
+	std::vector<vk::DescriptorBufferInfo> bufferInfos(bufferRefs.size());
 	std::vector<vk::WriteDescriptorSetAccelerationStructureNV> accelInfos(
 	    accelerationStructures.size());
-	setupAccelerationStructureDescriptors(device,
-	                                      descriptorWrites,
-	                                      accelInfos,
-	                                      accelerationStructures,
-	                                      accelerationStructureBindings,
-	                                      descriptorWriteOffset,
-	                                      bindingOffset);
 
-	bindingOffset += accelerationStructureBindings.size();
+	setupDescriptorWrites(
+	    device, descriptorWrites, bufferInfos, imageInfos, accelInfos);
+
 	device.dev->updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
 }
@@ -266,9 +162,14 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 void DescriptorSet::addTextureBinding(Device &                   device,
                                       std::vector<vk::ImageView> images)
 {
-	auto imagecnt = images.size() / device.swapchain.images.size();
-	device.combinedImageSamplerDescriptorCnt += imagecnt;
-	combinedImageSamplerDescriptor.bindingArraySizes.push_back(imagecnt);
+	auto cnt = images.size() / device.swapchain.images.size();
+	device.combinedImageSamplerDescriptorCnt += cnt;
+
+	descriptors.push_back({vk::DescriptorType::eCombinedImageSampler,
+	                       vk::ShaderStageFlagBits::eAllGraphics,
+	                       descriptors.size(),
+	                       inputImages.size(),
+	                       cnt});
 
 	for (const auto &img : images)
 		inputImages.push_back(img);
@@ -277,11 +178,15 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 void DescriptorSet::addUniformBufferBinding(
     Device &device, const std::vector<BufferRef> &buffers)
 {
-	size_t ubocnt = buffers.size() / device.swapchain.images.size();
-	device.uboDescriptorCnt += ubocnt;
-	uboDescriptor.bindingArraySizes.push_back(ubocnt);
+	size_t cnt = buffers.size() / device.swapchain.images.size();
+	device.uboDescriptorCnt += cnt;
+	descriptors.push_back({vk::DescriptorType::eUniformBuffer,
+	                       vk::ShaderStageFlagBits::eAllGraphics,
+	                       descriptors.size(),
+	                       bufferRefs.size(),
+	                       cnt});
 	for (const auto &b : buffers) {
-		uboBuffers.push_back(b);
+		bufferRefs.push_back(b);
 	}
 }
 
@@ -290,9 +195,13 @@ void DescriptorSet::addStorageBufferBinding(
 {
 	size_t cnt = buffers.size() / device.swapchain.images.size();
 	device.storageBufferDescriptorCnt += cnt;
-	storageBufferDescriptor.bindingArraySizes.push_back(cnt);
+	descriptors.push_back({vk::DescriptorType::eStorageBuffer,
+	                       vk::ShaderStageFlagBits::eAllGraphics,
+	                       descriptors.size(),
+	                       bufferRefs.size(),
+	                       cnt});
 	for (const auto &b : buffers) {
-		storageBuffers.push_back(b);
+		bufferRefs.push_back(b);
 	}
 }
 
@@ -302,7 +211,17 @@ void DescriptorSet::addAccelerationStructureBinding(
 {
 	size_t cnt = accelStructs.size() / device.swapchain.images.size();
 	device.accelerationStructureDescriptorCnt += cnt;
-	accelerationStructureBindings.push_back(cnt);
+
+	auto allrt = vk::ShaderStageFlagBits::eRaygenNV |
+	             vk::ShaderStageFlagBits::eAnyHitNV |
+	             vk::ShaderStageFlagBits::eClosestHitNV |
+	             vk::ShaderStageFlagBits::eMissNV;
+
+	descriptors.push_back({vk::DescriptorType::eAccelerationStructureNV,
+	                       allrt,
+	                       descriptors.size(),
+	                       accelerationStructures.size(),
+	                       cnt});
 	for (const auto &accel : accelStructs) {
 		accelerationStructures.push_back(accel);
 	}
