@@ -16,9 +16,36 @@ struct BlendFactors
 	vk::BlendFactor dst{vk::BlendFactor::eOneMinusSrcAlpha};
 };
 
+struct DescriptorType
+{
+	DescriptorType(vk::DescriptorType type) : type(type) {}
+	vk::DescriptorType  type;
+	std::vector<size_t> bindingArraySizes;
+
+	vk::ShaderStageFlagBits shaderStages;
+
+	uint32_t binding;
+	uint32_t first;
+	uint32_t cnt;
+};
+
+struct Descriptor
+{
+	vk::DescriptorType  type;
+	vk::ShaderStageFlagBits shaderStages;
+
+	uint32_t binding;
+	uint32_t first;
+	uint32_t cnt;
+};
+
 struct DescriptorSet
 {
 	DescriptorSet(Device &device);
+
+	void addToLayout(const DescriptorType &                       descriptor,
+	                 uint32_t &                                   bindingOffset,
+	                 std::vector<vk::DescriptorSetLayoutBinding> &bindings);
 
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers);
@@ -71,9 +98,18 @@ struct DescriptorSet
 
 	//array sizes
 	std::vector<size_t> uboBindings;
-	std::vector<size_t> inputImageBindings;
+	/* std::vector<size_t> inputImageBindings; */
 	std::vector<size_t> accelerationStructureBindings;
 	std::vector<size_t> storageBufferBindings;
+
+	DescriptorType combinedImageSamplerDescriptor{
+	    vk::DescriptorType::eCombinedImageSampler};
+	DescriptorType uboDescriptor{vk::DescriptorType::eUniformBuffer};
+	DescriptorType storageBufferDescriptor{vk::DescriptorType::eStorageBuffer};
+	DescriptorType accelerationStructureDescriptor{
+	    vk::DescriptorType::eAccelerationStructureNV};
+
+	std::vector<Descriptor> descriptors;
 };
 
 struct ShaderModule
@@ -86,6 +122,12 @@ struct ShaderModule
 
 struct Pipeline
 {
+	Pipeline(vk::Device device);
+	Pipeline(const Pipeline &other) = delete;
+	Pipeline(Pipeline &&other);
+
+	~Pipeline();
+
 	struct ShaderInfo
 	{
 		vk::ShaderModule        module;
@@ -102,33 +144,53 @@ struct Pipeline
 
 	void addConstant(uint32_t size);
 
-	vk::UniquePipelineLayout           pipelineLayout;
-	vk::UniquePipeline                 pipeline;
-	std::vector<ShaderInfo>            shaders;
-	std::vector<vk::PushConstantRange> pushConstants;
+	vk::Device                                     device;
+	vk::UniquePipelineLayout                       pipelineLayout;
+	vk::Pipeline                                   pipeline;
+	std::vector<ShaderInfo>                        shaders;
+	std::vector<vk::PushConstantRange>             pushConstants;
+	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
 };
 
 struct ComputePipeline : Pipeline
 {
-	void init(Device &                             device,
+	using Pipeline::Pipeline;
+	ComputePipeline(vk::Device device) : Pipeline(device) {}
+
+	void init(Device &                              device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 	void bind(vk::CommandBuffer cmd);
 };
 
 struct VkGeometryInstanceNV
 {
+	float    transform[12];
+	uint32_t instanceCustomIndex : 24;
+	uint32_t mask : 8;
+	uint32_t instanceOffset : 24;
+	uint32_t flags : 8;
+	uint64_t accelerationStructureHandle;
 };
 
 struct RaytracingPipeline : Pipeline
 {
+	using Pipeline::Pipeline;
+	RaytracingPipeline(vk::Device device) : Pipeline(device) {}
+
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 	void bind(vk::CommandBuffer cmd);
+
+	uint32_t maxRecursionDepth{0};
+
+	std::vector<vk::RayTracingShaderGroupCreateInfoNV> shaderGroups;
 };
 
 struct GraphicsPipeline : Pipeline
 {
-	GraphicsPipeline() = default;
+	GraphicsPipeline(vk::Device device) : Pipeline(device) {}
+
+	using Pipeline::Pipeline;
 
 	void init(Device &                             device,
 	          vk::RenderPass                       renderPass,

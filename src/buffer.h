@@ -289,10 +289,12 @@ struct DepthImage : Image
 struct AccelerationStructure
 {
 	AccelerationStructure() = default;
-	AccelerationStructure(AccelerationStructureAllocatorHelper allocator,
-	                      vk::AccelerationStructureInfoNV      accelInfo) :
-	    allocator(allocator),
-		info(accelInfo)
+	AccelerationStructure(AccelerationStructureAllocatorHelper allocator) :
+	    allocator(allocator)
+	{
+	}
+
+	void create()
 	{
 		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
 		VkFlags memoryProperties = GPUVisible::flags;
@@ -338,6 +340,7 @@ struct AccelerationStructure
 	AccelerationStructureAllocatorHelper allocator;
 	vk::AccelerationStructureNV          structure;
 	vk::AccelerationStructureInfoNV      info;
+	vk::GeometryNV                       geometry;
 };
 
 struct OneShotCommandBuffer
