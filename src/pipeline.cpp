@@ -14,14 +14,30 @@
 
 size_t totalDescriptorSetBindings(const DescriptorSet *set)
 {
-	return set->inputImageBindings.size() + set->uboBindings.size() +
-	       set->storageBufferBindings.size() +
+	return set->combinedImageSamplerDescriptor.bindingArraySizes.size() +
+	       set->uboDescriptor.bindingArraySizes.size() +
+	       set->storageBufferDescriptor.bindingArraySizes.size() +
 	       set->accelerationStructureBindings.size();
 }
 
 DescriptorSet::DescriptorSet(Device &device)
 {
 	device.descriptorSetCnt++;
+}
+
+void DescriptorSet::addToLayout(
+    const DescriptorType &                       descriptor,
+    uint32_t &                                   bindingOffset,
+    std::vector<vk::DescriptorSetLayoutBinding> &bindings)
+{
+	for (int i = 0; i < descriptor.bindingArraySizes.size(); ++i) {
+		bindings.emplace_back();
+		bindings.back().setBinding(bindingOffset + i)
+			.setDescriptorType(descriptor.type)
+			.setDescriptorCount(descriptor.bindingArraySizes[i])
+			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	}
+	bindingOffset += descriptor.bindingArraySizes.size();
 }
 
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
@@ -31,37 +47,21 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 
 	std::vector<vk::DescriptorSetLayoutBinding> bindings;
 
-	int      totalDescriptors = 0;
 	uint32_t bindingOffset    = 0;
-	for (int i = 0; i < inputImageBindings.size(); ++i) {
-		bindings.emplace_back();
-		bindings.back().setBinding(bindingOffset + i)
-			.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-			.setDescriptorCount(inputImageBindings[i])
-			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	addToLayout(combinedImageSamplerDescriptor,
+	            bindingOffset,
+	            bindings);
 
-		totalDescriptors += inputImageBindings[i];
-	}
+	addToLayout(uboDescriptor, bindingOffset, bindings);
 
-	bindingOffset += inputImageBindings.size();
-
-	for (int i = 0; i < uboBindings.size(); ++i) {
-		bindings.emplace_back();
-		bindings.back().setBinding(bindingOffset + i)
-			.setDescriptorType(vk::DescriptorType::eUniformBuffer)
-			.setDescriptorCount(uboBindings[i])
-			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-	}
-
-	bindingOffset += uboBindings.size();
-
-	for (int i = 0; i < storageBufferBindings.size(); ++i) {
-		bindings.emplace_back();
-		bindings.back().setBinding(bindingOffset + i)
-			.setDescriptorType(vk::DescriptorType::eStorageBuffer)
-			.setDescriptorCount(storageBufferBindings[i])
-			.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
-	}
+	addToLayout(storageBufferDescriptor, bindingOffset, bindings);
+	// for (int i = 0; i < storageBufferBindings.size(); ++i) {
+	// 	bindings.emplace_back();
+	// 	bindings.back().setBinding(bindingOffset + i)
+	// 		.setDescriptorType(vk::DescriptorType::eStorageBuffer)
+	// 		.setDescriptorCount(storageBufferBindings[i])
+	// 		.setStageFlags(vk::ShaderStageFlagBits::eAllGraphics);
+	// }
 
 	bindingOffset += storageBufferBindings.size();
 
@@ -112,10 +112,14 @@ void DescriptorSet::setupCombinedImageSamplerDescriptors(
 	auto sampler = *inputSamplers.back();
 
 	unsigned imageOffset = 0;
-	for (size_t i = 0; i < inputImageBindings.size(); ++i) {
+	for (size_t i = 0;
+	     i < combinedImageSamplerDescriptor.bindingArraySizes.size();
+	     ++i) {
 		for (size_t k = 0; k < descriptorSets.size(); ++k) {
 			auto *info = &imageInfos[imageOffset];
-			for (size_t j = 0; j < inputImageBindings[i]; ++j) {
+			for (size_t j = 0;
+			     j < combinedImageSamplerDescriptor.bindingArraySizes[i];
+			     ++j) {
 				imageInfos[imageOffset]
 				    .setSampler(sampler)
 				    .setImageView(inputImages[imageOffset++])
@@ -125,7 +129,8 @@ void DescriptorSet::setupCombinedImageSamplerDescriptors(
 			    .setDstBinding(i)
 			    .setDstSet(descriptorSets[k])
 			    .setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
-			    .setDescriptorCount(inputImageBindings[i])
+			    .setDescriptorCount(
+			        combinedImageSamplerDescriptor.bindingArraySizes[i])
 			    .setPImageInfo(info);
 		}
 	}
@@ -208,9 +213,7 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 
 	unsigned descriptorWriteOffset = 0;
 	std::vector<vk::WriteDescriptorSet> descriptorWrites(
-	    (uboBindings.size() + inputImageBindings.size() +
-	     storageBufferBindings.size() + accelerationStructureBindings.size()) *
-	    descriptorSets.size());
+	    (totalDescriptorSetBindings(this)) * descriptorSets.size());
 
 	uint32_t bindingOffset = 0;
 	std::vector<vk::DescriptorImageInfo> imageInfos(inputImages.size());
@@ -219,31 +222,31 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	                                     imageInfos,
 	                                     descriptorWriteOffset,
 	                                     bindingOffset);
-	bindingOffset += inputImageBindings.size();
+	bindingOffset += combinedImageSamplerDescriptor.bindingArraySizes.size();
 
 	std::vector<vk::DescriptorBufferInfo> uboBufferInfos(uboBuffers.size());
 	setupBufferDescriptors(device,
 	                       descriptorWrites,
 	                       uboBufferInfos,
 						   uboBuffers,
-						   uboBindings,
+						   uboDescriptor.bindingArraySizes,
 	                       descriptorWriteOffset,
 	                       bindingOffset,
 	                       vk::DescriptorType::eUniformBuffer);
 
-	bindingOffset += uboBindings.size();
+	bindingOffset += uboDescriptor.bindingArraySizes.size();
 
 	std::vector<vk::DescriptorBufferInfo> storageBufferInfos(storageBuffers.size());
 	setupBufferDescriptors(device,
 	                       descriptorWrites,
 	                       storageBufferInfos,
 						   storageBuffers,
-						   storageBufferBindings,
+						   storageBufferDescriptor.bindingArraySizes,
 	                       descriptorWriteOffset,
 	                       bindingOffset,
 	                       vk::DescriptorType::eStorageBuffer);
 
-	bindingOffset += storageBufferBindings.size();
+	bindingOffset += storageBufferDescriptor.bindingArraySizes.size();
 
 	std::vector<vk::WriteDescriptorSetAccelerationStructureNV> accelInfos(
 	    accelerationStructures.size());
@@ -265,7 +268,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 {
 	auto imagecnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += imagecnt;
-	inputImageBindings.push_back(imagecnt);
+	combinedImageSamplerDescriptor.bindingArraySizes.push_back(imagecnt);
 
 	for (const auto &img : images)
 		inputImages.push_back(img);
@@ -276,7 +279,7 @@ void DescriptorSet::addUniformBufferBinding(
 {
 	size_t ubocnt = buffers.size() / device.swapchain.images.size();
 	device.uboDescriptorCnt += ubocnt;
-	uboBindings.push_back(ubocnt);
+	uboDescriptor.bindingArraySizes.push_back(ubocnt);
 	for (const auto &b : buffers) {
 		uboBuffers.push_back(b);
 	}
@@ -287,7 +290,7 @@ void DescriptorSet::addStorageBufferBinding(
 {
 	size_t cnt = buffers.size() / device.swapchain.images.size();
 	device.storageBufferDescriptorCnt += cnt;
-	storageBufferBindings.push_back(cnt);
+	storageBufferDescriptor.bindingArraySizes.push_back(cnt);
 	for (const auto &b : buffers) {
 		storageBuffers.push_back(b);
 	}
@@ -319,6 +322,27 @@ void ShaderModule::create(vk::Device device)
 	module = device.createShaderModuleUnique(shaderInfo);
 }
 
+Pipeline::Pipeline(vk::Device device) :
+	device(device)
+{
+}
+
+Pipeline::Pipeline(Pipeline &&other) :
+    device(other.device),
+    pipelineLayout(std::move(other.pipelineLayout)),
+    pipeline(other.pipeline),
+    shaders(std::move(other.shaders)),
+    pushConstants(std::move(other.pushConstants)),
+    shaderStages(std::move(other.shaderStages))
+{
+	other.pipeline = nullptr;
+}
+
+Pipeline::~Pipeline()
+{
+	device.destroyPipeline(pipeline);
+}
+
 void Pipeline::createPipelineLayout(vk::Device                   device,
                                     vk::PipelineLayoutCreateInfo createInfo)
 {
@@ -343,6 +367,14 @@ void Pipeline::init(Device &                             device,
 		    .setPPushConstantRanges(pushConstants.data());
 
 	createPipelineLayout(*device.dev, pipelineLayoutInfo);
+
+	for (auto &shader : shaders) {
+		shaderStages.emplace_back();
+		shaderStages.back()
+		    .setStage(shader.stages)
+		    .setModule(shader.module)
+		    .setPName(shader.entry.data());
+	}
 }
 
 void Pipeline::addConstant(uint32_t size)
@@ -362,18 +394,64 @@ void ComputePipeline::init(
 
 void ComputePipeline::bind(vk::CommandBuffer cmd)
 {
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pipeline);
+	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, pipeline);
 }
 
 void RaytracingPipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	Pipeline::init(device, descriptorSetLayouts);
+
+	auto relevantStages = vk::ShaderStageFlagBits::eRaygenNV |
+	                      vk::ShaderStageFlagBits::eAnyHitNV |
+	                      vk::ShaderStageFlagBits::eClosestHitNV |
+	                      vk::ShaderStageFlagBits::eMissNV;
+
+	for (uint32_t i = 0; i < shaders.size(); ++i) {
+		const auto &shaderInfo = shaders[i];
+		if (!(shaderInfo.stages & relevantStages)) continue;
+		shaderGroups.emplace_back();
+		if (shaderInfo.stages &
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eRaygenNV)) {
+			shaderGroups.back().setGeneralShader(i);
+		}
+		if (shaderInfo.stages &
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eMissNV)) {
+			shaderGroups.back().setGeneralShader(i);
+		}
+		if (shaderInfo.stages &
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eAnyHitNV)) {
+			// TODO the anyhit shader could also be used in the context
+			// of custom geometry (non-triangle based). Support custom
+			// intersection kernels as well
+			shaderGroups.back().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
+				.setAnyHitShader(i);
+		}
+		if (shaderInfo.stages &
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eClosestHitNV)) {
+			// TODO the closesthit shader could also be used in the context
+			// of custom geometry (non-triangle based). Support custom
+			// intersection kernels as well
+			shaderGroups.back()
+			    .setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
+			    .setClosestHitShader(i);
+		}
+	}
+	vk::RayTracingPipelineCreateInfoNV createInfo;
+	createInfo.setStageCount(shaderStages.size())
+	    .setPStages(shaderStages.data())
+		.setMaxRecursionDepth(maxRecursionDepth)
+		.setGroupCount(shaderGroups.size())
+		.setPGroups(shaderGroups.data())
+		.setLayout(*pipelineLayout);
+
+	pipeline = device.dev->createRayTracingPipelineNV(
+	    vk::PipelineCache(), createInfo, nullptr, device.dldi);
 }
 
 void RaytracingPipeline::bind(vk::CommandBuffer cmd)
 {
-	cmd.bindPipeline(vk::PipelineBindPoint::eRayTracingNV, *pipeline);
+	cmd.bindPipeline(vk::PipelineBindPoint::eRayTracingNV, pipeline);
 }
 
 void GraphicsPipeline::init(
@@ -444,7 +522,7 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
 {
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
+	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
 
 	vk::Rect2D scissor;
 	scissor.setExtent({width, height});
@@ -509,15 +587,6 @@ void GraphicsPipeline::initDynamicState()
 void GraphicsPipeline::createGraphicsPipeline(vk::Device         device,
                                               vk::RenderPass     renderPass)
 {
-	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
-	for (auto &shader : shaders) {
-		shaderStages.emplace_back();
-		shaderStages.back()
-		    .setStage(shader.stages)
-		    .setModule(shader.module)
-		    .setPName(shader.entry.data());
-	}
-
 	initInputAssembly();
 
 	vk::GraphicsPipelineCreateInfo createInfo;
@@ -536,6 +605,5 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device         device,
 	    .setRenderPass(renderPass)
 	    .setSubpass(0);
 
-	pipeline =
-	    device.createGraphicsPipelineUnique(vk::PipelineCache(), createInfo);
+	pipeline = device.createGraphicsPipeline(vk::PipelineCache(), createInfo);
 }

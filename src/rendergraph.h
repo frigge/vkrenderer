@@ -41,6 +41,7 @@ struct AccelerationStructureNode
 
 	uint32_t asset{~0u};
 	Buffer   scratchBuffer;
+	Buffer   instanceData;
 };
 
 struct DescriptorSetNode

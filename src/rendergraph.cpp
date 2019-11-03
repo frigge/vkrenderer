@@ -18,10 +18,26 @@ uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
 void AccelerationStructureNode::create(Graph *graph, Renderer *renderer)
 {
 	size_t totalScratchBufferSize = 0;
+	std::vector<VkGeometryInstanceNV> hostInstanceData(
+	    renderer->ctx.swapchain.images.size());
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		createBottomLevel(graph, renderer);
 		totalScratchBufferSize = std::max(
 		    bottomLevel.back().getScratchMemorySize(), totalScratchBufferSize);
+
+		uint64_t tlAccelHandle{0};
+		renderer->ctx.dev->getAccelerationStructureHandleNV(
+		    bottomLevel.back().structure,
+		    8,
+		    &tlAccelHandle,
+		    renderer->ctx.dldi);
+		hostInstanceData[i] = VkGeometryInstanceNV{
+		    .transform                   = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0},
+		    .instanceCustomIndex         = 0,
+		    .mask                        = ~0u,
+		    .instanceOffset              = 0,
+		    .flags                       = 0,
+		    .accelerationStructureHandle = tlAccelHandle};
 	}
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		createTopLevel(renderer);
@@ -33,6 +49,20 @@ void AccelerationStructureNode::create(Graph *graph, Renderer *renderer)
 	                       totalScratchBufferSize,
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
+	instanceData =
+	    Buffer({renderer->ctx.allocator},
+	           hostInstanceData.size() * sizeof(VkGeometryInstanceNV),
+	           vk::BufferUsageFlagBits::eRayTracingNV |
+	               vk::BufferUsageFlagBits::eTransferDst,
+	           GPUVisible::flags);
+	{
+		StagingBuffer stage({renderer->ctx.allocator},
+		                    1 * sizeof(VkGeometryInstanceNV));
+
+		BufferMapper mapper(*renderer->ctx.dev, stage);
+		memcpy(mapper.data, &hostInstanceData, 1 * sizeof(hostInstanceData));
+		renderer->ctx.copyBuffer(stage.ref, instanceData.ref);
+	}
 }
 
 void AccelerationStructureNode::createBottomLevel(Graph *   graph,
@@ -48,37 +78,39 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	BufferRef vertex = vertexAttributeNode.buffer.ref;
 	BufferRef index  = assetNode.indexBuffer.ref;
 
-	//create bottom level acceleration structure
-	vk::GeometryNV geometry;
-	geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque);
-	geometry.geometry.triangles.setVertexData(vertex.vkbuffer)
-		.setVertexCount(vertex.size / sizeof(glm::vec3))
-		.setIndexData(index.vkbuffer)
-		.setIndexCount(index.size / sizeof(uint32_t))
-		.setIndexType(vk::IndexType::eUint32);
+	bottomLevel.emplace_back(
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator));
 
-	vk::AccelerationStructureInfoNV accelInfo;
-	accelInfo.setGeometryCount(1)
-	    .setPGeometries(&geometry)
+	bottomLevel.back()
+	    .geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
+	    .geometry.triangles.setVertexData(vertex.vkbuffer)
+	    .setVertexCount(vertex.size / sizeof(glm::vec3))
+	    .setIndexData(index.vkbuffer)
+	    .setIndexCount(index.size / sizeof(uint32_t))
+	    .setIndexType(vk::IndexType::eUint32);
+
+	bottomLevel.back()
+	    .info.setGeometryCount(1)
+	    .setPGeometries(&bottomLevel.back().geometry)
 	    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
 	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace);
 
-	bottomLevel.emplace_back(
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator),
-	    accelInfo);
-
+	bottomLevel.back().create();
 	bottomLevelRefs.push_back(bottomLevel.back().structure);
 }
 
 void AccelerationStructureNode::createTopLevel(Renderer *renderer)
 {
-	vk::AccelerationStructureInfoNV accelInfo;
-	accelInfo.setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
-		.setInstanceCount(1);
-
 	topLevel.emplace_back(
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator),
-	    accelInfo);
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator));
+
+	topLevel.back()
+	    .info
+	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
+	    .setType(vk::AccelerationStructureTypeNV::eTopLevel)
+	    .setInstanceCount(1);
+
+	topLevel.back().create();
 	topLevelRefs.push_back(topLevel.back().structure);
 }
 
@@ -105,17 +137,17 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 		    0,
 		    renderer->ctx.dldi);
 
-		// auto &tstructure = topLevel[i];
-		// cmd.cmd.buildAccelerationStructureNV(
-		//     tstructure.info,
-		//     vk::Buffer(),
-		//     0,
-		//     VK_FALSE,
-		//     tstructure.structure,
-		// 	vk::AccelerationStructureNV(),
-		//     scratchBuffer.ref.vkbuffer,
-		//     0,
-		//     renderer->ctx.dldi);
+		auto &tstructure = topLevel[i];
+		cmd.cmd.buildAccelerationStructureNV(
+		    tstructure.info,
+		    instanceData.ref.vkbuffer,
+		    0,
+		    VK_FALSE,
+		    tstructure.structure,
+			vk::AccelerationStructureNV(),
+		    scratchBuffer.ref.vkbuffer,
+		    0,
+		    renderer->ctx.dldi);
 	}
 }
 
@@ -453,7 +485,7 @@ void ShaderNode::readShader(std::string filepath)
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->graphicsPipelines.size();
-	renderer->graphicsPipelines.emplace_back();
+	renderer->graphicsPipelines.emplace_back(*renderer->ctx.dev);
 
 	auto &pipeline = renderer->graphicsPipelines.back();
 
@@ -506,7 +538,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->computePipelines.size();
-	renderer->computePipelines.emplace_back();
+	renderer->computePipelines.emplace_back(*renderer->ctx.dev);
 
 	auto &pipeline = renderer->computePipelines.back();
 	for (auto &shaderInfo : shaders) {
@@ -521,7 +553,7 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->raytracingPipelines.size();
-	renderer->raytracingPipelines.emplace_back();
+	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
 
 	auto &pipeline = renderer->raytracingPipelines.back();
 	for (auto &shaderInfo : shaders) {
