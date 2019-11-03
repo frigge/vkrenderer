@@ -4,6 +4,7 @@
 #include <vector>
 #include "list.h"
 #include "hashmap.h"
+#include "hashset.h"
 #include "glm_include.h"
 #include <fmt/core.h>
 #include "iostream"
@@ -21,6 +22,26 @@ std::ostream &operator<<(std::ostream &stream, const hashmap<Key, Value, buffers
 	     ++it, ++i) {
 		auto [key, value] = *it;
 		stream << key << " : " << value;
+		if (i < size - 1) stream << ", "; 
+	}
+	stream << ((map.size() > size) ? ", ... }" : "}");
+
+	return stream;
+}
+
+template<typename Key, size_t buffersize>
+std::ostream &operator<<(std::ostream &stream, const hashset<Key, buffersize> &map)
+{
+	stream << "hashset of size " << map.size() << " {";
+
+	auto   size = std::min(10ul, map.size());
+	size_t i    = 0;
+
+	for (typename hashset<Key, buffersize>::iterator it = map.begin();
+	     it != map.end();
+	     ++it, ++i) {
+		auto key = *it;
+		stream << key;
 		if (i < size - 1) stream << ", "; 
 	}
 	stream << ((map.size() > size) ? ", ... }" : "}");
