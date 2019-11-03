@@ -2,6 +2,8 @@
 #include <vulkan/vulkan.hpp>
 #include "assimploader.h"
 #include "buffer.h"
+#include "hashset.h"
+#include "str.h"
 
 struct Device;
 
@@ -76,6 +78,9 @@ struct Device
 	//private methods
 	void setupDescriptorPool();
 
+	void enableExtension(std::vector<const char *> &extensions,
+	                     const char *               extname);
+
 	//member data
 
 	vk::UniqueInstance instance;
@@ -119,4 +124,6 @@ struct Device
 	uint32_t nextImage{0};
 
 	std::vector<const char *> layers;
+	hashset<String>  deviceExtensions;
+	hashset<String>  instanceExtensions;
 };
