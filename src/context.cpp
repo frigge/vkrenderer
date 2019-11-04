@@ -14,6 +14,24 @@
 
 #include "context.h"
 
+namespace
+{
+void findSupportedDeviceExtensions(hashset<String> &   extensions,
+                                   vk::PhysicalDevice physicalDevice)
+{
+	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
+	for (auto &prop : properties) {
+		extensions.insert(prop.extensionName);
+	}
+}
+
+void findSupportedInstanceExtensions(hashset<String> &extensions)
+{
+	auto properties = vk::enumerateInstanceExtensionProperties();
+	for (auto &prop : properties) extensions.insert(prop.extensionName);
+}
+}  // namespace
+
 VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
     VkDebugUtilsMessageTypeFlagsEXT             messageType,
@@ -68,22 +86,27 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	uint32_t     count;
 	const char **glfwext = glfwGetRequiredInstanceExtensions(&count);
 
-	std::vector<const char *> extensions(glfwext, glfwext + count);
+	findSupportedInstanceExtensions(instanceExtensions);
+	std::vector<const char *> enabledInstanceExtensions(glfwext,
+	                                                    glfwext + count);
 
 #ifdef DEBUG
 	layers.push_back("VK_LAYER_LUNARG_standard_validation");
-	extensions.push_back("VK_EXT_debug_utils");
+	enabledInstanceExtensions.push_back("VK_EXT_debug_utils");
 #endif
 
-	extensions.push_back("VK_KHR_get_physical_device_properties2");
+	enableExtension(enabledInstanceExtensions,
+	                "VK_KHR_get_physical_device_properties2");
 
 	vk::InstanceCreateInfo instanceCreateInfo = {
 	    vk::InstanceCreateFlags(),
 	    nullptr,  // const vk::ApplicationInfo* pApplicationInfo;
-	    uint32_t(layers.size()),      // uint32_t enabledLayerNameCount;
-	    layers.data(),                // const char* const* ppEnabledLayerNames;
-	    uint32_t(extensions.size()),  // uint32_t enabledExtensionNameCount;
-	    extensions.data(),  // const char* const* ppEnabledExtensionNames;
+	    uint32_t(layers.size()),  // uint32_t enabledLayerNameCount;
+	    layers.data(),            // const char* const* ppEnabledLayerNames;
+	    uint32_t(enabledInstanceExtensions
+	                 .size()),  // uint32_t enabledExtensionNameCount;
+	    enabledInstanceExtensions
+	        .data(),  // const char* const* ppEnabledExtensionNames;
 	};
 
 	instance = vk::createInstanceUnique(instanceCreateInfo);
@@ -105,14 +128,6 @@ Device::~Device()
 	reset();
 
 	vmaDestroyAllocator(allocator);
-}
-
-void Device::checkAvailableExtensions()
-{
-	auto extensions = vk::enumerateInstanceExtensionProperties();
-	dbout(dbarg(extensions.size()));
-
-	for (auto ext : extensions) { dbout(dbarg(ext.extensionName)); }
 }
 
 void Device::init()
@@ -219,6 +234,16 @@ bool Device::checkSwapchainSupport()
 	return presentCnt > 0 && formatCnt > 0;
 }
 
+void Device::enableExtension(std::vector<const char *> &extensions,
+                             const char *               extname)
+{
+	String extnamestr(extname);
+	if (deviceExtensions.contains(extnamestr) ||
+	    instanceExtensions.contains(extnamestr)) {
+		extensions.push_back(extname);
+	}
+}
+
 void Device::setupDevice()
 {
 	std::vector<vk::PhysicalDevice> devices =
@@ -252,12 +277,12 @@ void Device::setupDevice()
 	vk::PhysicalDeviceFeatures deviceFeatures = {};
 	deviceFeatures.multiDrawIndirect = VK_TRUE;
 
-	std::vector<const char *> deviceExtensions;
-	deviceExtensions.push_back("VK_KHR_swapchain");
-	deviceExtensions.push_back("VK_NV_ray_tracing");
-	deviceExtensions.push_back("VK_KHR_shader_draw_parameters");
-	deviceExtensions.push_back("VK_KHR_get_memory_requirements2");
-
+	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
+	std::vector<const char *> enabledDeviceExtensions;
+	enableExtension(enabledDeviceExtensions, "VK_KHR_swapchain");
+	enableExtension(enabledDeviceExtensions, "VK_NV_ray_tracing");
+	enableExtension(enabledDeviceExtensions, "VK_KHR_shader_draw_parameters");
+	enableExtension(enabledDeviceExtensions, "VK_KHR_get_memory_requirements2");
 	vk::DeviceCreateInfo createInfo = {};
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
@@ -265,8 +290,8 @@ void Device::setupDevice()
 
 	createInfo.setPEnabledFeatures(&deviceFeatures);
 
-	createInfo.enabledExtensionCount   = uint32_t(deviceExtensions.size());
-	createInfo.ppEnabledExtensionNames = deviceExtensions.data();
+	createInfo.enabledExtensionCount   = uint32_t(enabledDeviceExtensions.size());
+	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.data();
 
 	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
 	createInfo.ppEnabledLayerNames = layers.data();
