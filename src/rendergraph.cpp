@@ -51,7 +51,7 @@ void AccelerationStructureNode::create(Graph *graph, Renderer *renderer)
 	                       GPUVisible::flags);
 	instanceData =
 	    Buffer({renderer->ctx.allocator},
-	           hostInstanceData.size() * sizeof(VkGeometryInstanceNV),
+			   1 * sizeof(VkGeometryInstanceNV),
 	           vk::BufferUsageFlagBits::eRayTracingNV |
 	               vk::BufferUsageFlagBits::eTransferDst,
 	           GPUVisible::flags);
@@ -157,24 +157,35 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	renderer->descriptorSets.emplace_back(renderer->ctx);
 	auto &descriptorSet = renderer->descriptorSets.back();
 
-	for (auto idx : uniformBuffers) {
-		auto &bufferNode = graph->bufferNodes[idx];
-		descriptorSet.addUniformBufferBinding(renderer->ctx, bufferNode.bufferRefs);
+	for (auto desc : uniformBuffers) {
+		auto &bufferNode = graph->bufferNodes[desc.idx];
+		descriptorSet.addUniformBufferBinding(
+		    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
 	}
-	for (auto idx : storageBuffers) {
-		auto &bufferNode = graph->bufferNodes[idx];
-		descriptorSet.addStorageBufferBinding(renderer->ctx, bufferNode.bufferRefs);
+	for (auto desc : storageBuffers) {
+		auto &bufferNode = graph->bufferNodes[desc.idx];
+		descriptorSet.addStorageBufferBinding(
+		    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
 	}
-	for (auto idx : accelerationStructures) {
+	for (auto desc : accelerationStructures) {
 		auto &accelerationStructureNode =
-		    graph->accelerationStructureNodes[idx];
+		    graph->accelerationStructureNodes[desc.idx];
 		descriptorSet.addAccelerationStructureBinding(
-		    renderer->ctx, accelerationStructureNode.topLevelRefs);
+		    renderer->ctx,
+		    accelerationStructureNode.topLevelRefs,
+		    desc.shaderStages);
 	}
-	for (auto imageIdx : textures) {
-		auto &image = graph->imageNodes[imageIdx];
+	for (auto desc : textures) {
+		auto &image = graph->imageNodes[desc.idx];
 		if (!image.views.empty())
-			descriptorSet.addTextureBinding(renderer->ctx, image.views);
+			descriptorSet.addTextureBinding(
+			    renderer->ctx, image.views, desc.shaderStages);
+	}
+	for (auto desc : storageImages) {
+		auto &image = graph->imageNodes[desc.idx];
+		if (!image.views.empty())
+			descriptorSet.addStorageImageBinding(
+			    renderer->ctx, image.views, desc.shaderStages);
 	}
 }
 
@@ -756,9 +767,9 @@ void RenderPassNode::buildDependencyList(
 {
 	for (auto pipelineIdx : pipelines) {
 		for (auto &descriptorSetIdx : graph->pipelineNodes[pipelineIdx].descriptorSets) {
-			for (auto inputIdx : graph->descriptorSetNodes[descriptorSetIdx].textures) {
-				if (renderPassOutputImages.contains(inputIdx)) {
-					auto renderPassIdx = renderPassOutputImages[inputIdx];
+			for (auto desc : graph->descriptorSetNodes[descriptorSetIdx].textures) {
+				if (renderPassOutputImages.contains(desc.idx)) {
+					auto renderPassIdx = renderPassOutputImages[desc.idx];
 					dependencies.add(renderPassIdx);
 				}
 			}

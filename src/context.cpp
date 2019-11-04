@@ -329,6 +329,13 @@ void Device::setupDescriptorPool()
 		    .setDescriptorCount(uint32_t(combinedImageSamplerDescriptorCnt *
 		                                 swapchain.images.size()));
 	}
+	if (storageImageDescriptorCnt > 0) {
+		poolSize.emplace_back();
+		poolSize.back()
+		    .setType(vk::DescriptorType::eStorageImage)
+		    .setDescriptorCount(
+		        uint32_t(storageImageDescriptorCnt * swapchain.images.size()));
+	}
 
 	vk::DescriptorPoolCreateInfo poolInfo;
 	if (!poolSize.empty()) {

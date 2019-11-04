@@ -12,7 +12,6 @@ struct Renderer
 	void resize();
 	void reset();
 
-	void updateUniformBuffers(uint32_t idx);
 	void draw(uint32_t idx);
 
 	void setupCommandBuffers();

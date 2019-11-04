@@ -8,6 +8,11 @@
 #include "list.h"
 #include "stack.h"
 
+//TODO: move resources entirely to the renderer to make the whole
+//rendergraph a lightweight representation of a potential rendering
+//system and have the constructed renderer including all of its
+//resources be entirely separate
+
 namespace RenderGraph
 {
 uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
@@ -46,15 +51,22 @@ struct AccelerationStructureNode
 
 struct DescriptorSetNode
 {
+	struct Descriptor
+	{
+		uint32_t             idx;
+		vk::ShaderStageFlags shaderStages;
+	};
+
 	void init(Graph *graph,  Renderer *renderer);
 	void create(Renderer *renderer);
 
-	uint32_t              idx;
-	std::string           name;
-	std::vector<uint32_t> textures;
-	std::vector<uint32_t> uniformBuffers;
-	std::vector<uint32_t> storageBuffers;
-	std::vector<uint32_t> accelerationStructures;
+	uint32_t                idx;
+	std::string             name;
+	std::vector<Descriptor> textures;
+	std::vector<Descriptor> uniformBuffers;
+	std::vector<Descriptor> storageBuffers;
+	std::vector<Descriptor> storageImages;
+	std::vector<Descriptor> accelerationStructures;
 };
 
 struct VertexAttributeNode

@@ -38,14 +38,22 @@ struct DescriptorSet
 	    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos);
 
 	void addUniformBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffers);
-	void addTextureBinding(Device &device, std::vector<vk::ImageView> images);
+	                             const std::vector<BufferRef> &buffers,
+	                             vk::ShaderStageFlags          shaderStages);
+	void addTextureBinding(Device &                   device,
+	                       std::vector<vk::ImageView> images,
+	                       vk::ShaderStageFlags       shaderStages);
 
 	void addStorageBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffers);
+	                             const std::vector<BufferRef> &buffers,
+	                             vk::ShaderStageFlags          shaderStages);
+	void addStorageImageBinding(Device &                   device,
+	                            std::vector<vk::ImageView> images,
+	                            vk::ShaderStageFlags       shaderStages);
 	void addAccelerationStructureBinding(
 	    Device &                                        device,
-	    const std::vector<vk::AccelerationStructureNV> &accelStructs);
+	    const std::vector<vk::AccelerationStructureNV> &accelStructs,
+	    vk::ShaderStageFlags                            shaderStages);
 
 	void setupDescriptorSetLayout(Device &device);
 	void setupDescriptorSets(Device &device);

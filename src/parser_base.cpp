@@ -4,6 +4,9 @@
 #include <fmt/format.h>
 #include "parser_base.h"
 
+//TODO: refactor parser to respect ParserInfo for column/line info
+//TODO: token type to be able to add meta info to tokens, like column/line info
+
 namespace cfg
 {
 bool parse_bool(std::string_view val)
@@ -43,6 +46,16 @@ std::string_view parse_next_token(std::string_view str, size_t &i)
 	const char *token_start = &str[i];
 	size_t      cnt         = 0;
 	for (; i < str.size() && !is_end_of_token(str[i]); ++i, ++cnt);
+
+	return std::string_view(token_start, cnt);
+}
+
+std::string_view parse_until_space(std::string_view str, size_t &i)
+{
+	consume_all_ignorable(str, i);
+	const char *token_start = &str[i];
+	size_t      cnt         = 0;
+	for (; i < str.size() && !isspace(str[i]); ++i, ++cnt);
 
 	return std::string_view(token_start, cnt);
 }
@@ -88,6 +101,7 @@ void parse_file(std::string filename, std::vector<Node> &nodes)
 
 	std::string_view str(file_content.data(), file_content.size());
 
+	ParserState state{filename, 0, 0};
 	for (size_t i = 0; i < str.size(); ++i) {
 		consume_all_ignorable(str, i);
 		switch (str[i]) {

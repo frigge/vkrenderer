@@ -108,6 +108,7 @@ void DescriptorSet::setupDescriptorWrites(
 				}
 				break;
 			}
+			case vk::DescriptorType::eStorageImage:
 			case vk::DescriptorType::eCombinedImageSampler: {
 				for (size_t j = 0; j < descriptor.count; ++j) {
 					imageInfos[offset + j]
@@ -117,9 +118,6 @@ void DescriptorSet::setupDescriptorWrites(
 					        vk::ImageLayout::eShaderReadOnlyOptimal);
 				}
 				desc.setPImageInfo(&imageInfos[offset]);
-				break;
-			}
-			case vk::DescriptorType::eStorageImage: {
 				break;
 			}
 			default: break;
@@ -160,68 +158,80 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 }
 
 void DescriptorSet::addTextureBinding(Device &                   device,
-                                      std::vector<vk::ImageView> images)
+                                      std::vector<vk::ImageView> images,
+                                      vk::ShaderStageFlags       shaderStages)
 {
 	auto cnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += cnt;
 
 	descriptors.push_back({vk::DescriptorType::eCombinedImageSampler,
-	                       vk::ShaderStageFlagBits::eAllGraphics,
-	                       descriptors.size(),
-	                       inputImages.size(),
-	                       cnt});
+						   shaderStages,
+	                       uint32_t(descriptors.size()),
+	                       uint32_t(inputImages.size()),
+	                       uint32_t(cnt)});
 
-	for (const auto &img : images)
-		inputImages.push_back(img);
+	for (const auto &img : images) inputImages.push_back(img);
+}
+
+void DescriptorSet::addStorageImageBinding(Device &                   device,
+                                           std::vector<vk::ImageView> images,
+                                           vk::ShaderStageFlags shaderStages)
+{
+	auto cnt = images.size() / device.swapchain.images.size();
+	device.storageImageDescriptorCnt += cnt;
+
+	descriptors.push_back({vk::DescriptorType::eStorageImage,
+	                       shaderStages,
+	                       uint32_t(descriptors.size()),
+	                       uint32_t(inputImages.size()),
+	                       uint32_t(cnt)});
+
+	for (const auto &img : images) inputImages.push_back(img);
 }
 
 void DescriptorSet::addUniformBufferBinding(
-    Device &device, const std::vector<BufferRef> &buffers)
+    Device &                      device,
+    const std::vector<BufferRef> &buffers,
+    vk::ShaderStageFlags          shaderStages)
 {
 	size_t cnt = buffers.size() / device.swapchain.images.size();
 	device.uboDescriptorCnt += cnt;
 	descriptors.push_back({vk::DescriptorType::eUniformBuffer,
-	                       vk::ShaderStageFlagBits::eAllGraphics,
-	                       descriptors.size(),
-	                       bufferRefs.size(),
-	                       cnt});
-	for (const auto &b : buffers) {
-		bufferRefs.push_back(b);
-	}
+	                       shaderStages,
+	                       uint32_t(descriptors.size()),
+	                       uint32_t(bufferRefs.size()),
+	                       uint32_t(cnt)});
+	for (const auto &b : buffers) { bufferRefs.push_back(b); }
 }
 
 void DescriptorSet::addStorageBufferBinding(
-    Device &device, const std::vector<BufferRef> &buffers)
+    Device &                      device,
+    const std::vector<BufferRef> &buffers,
+    vk::ShaderStageFlags          shaderStages)
 {
 	size_t cnt = buffers.size() / device.swapchain.images.size();
 	device.storageBufferDescriptorCnt += cnt;
 	descriptors.push_back({vk::DescriptorType::eStorageBuffer,
-	                       vk::ShaderStageFlagBits::eAllGraphics,
-	                       descriptors.size(),
-	                       bufferRefs.size(),
-	                       cnt});
-	for (const auto &b : buffers) {
-		bufferRefs.push_back(b);
-	}
+						   shaderStages,
+	                       uint32_t(descriptors.size()),
+	                       uint32_t(bufferRefs.size()),
+	                       uint32_t(cnt)});
+	for (const auto &b : buffers) { bufferRefs.push_back(b); }
 }
 
 void DescriptorSet::addAccelerationStructureBinding(
     Device &                                        device,
-    const std::vector<vk::AccelerationStructureNV> &accelStructs)
+    const std::vector<vk::AccelerationStructureNV> &accelStructs,
+    vk::ShaderStageFlags                            shaderStages)
 {
 	size_t cnt = accelStructs.size() / device.swapchain.images.size();
 	device.accelerationStructureDescriptorCnt += cnt;
 
-	auto allrt = vk::ShaderStageFlagBits::eRaygenNV |
-	             vk::ShaderStageFlagBits::eAnyHitNV |
-	             vk::ShaderStageFlagBits::eClosestHitNV |
-	             vk::ShaderStageFlagBits::eMissNV;
-
 	descriptors.push_back({vk::DescriptorType::eAccelerationStructureNV,
-	                       allrt,
-	                       descriptors.size(),
-	                       accelerationStructures.size(),
-	                       cnt});
+	                       shaderStages,
+	                       uint32_t(descriptors.size()),
+	                       uint32_t(accelerationStructures.size()),
+	                       uint32_t(cnt)});
 	for (const auto &accel : accelStructs) {
 		accelerationStructures.push_back(accel);
 	}
