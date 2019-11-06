@@ -84,6 +84,7 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	bottomLevel.back()
 	    .geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
 	    .geometry.triangles.setVertexData(vertex.vkbuffer)
+		.setVertexFormat(vk::Format::eR32G32B32Sfloat)
 	    .setVertexCount(vertex.size / sizeof(glm::vec3))
 	    .setIndexData(index.vkbuffer)
 	    .setIndexCount(index.size / sizeof(uint32_t))
@@ -156,7 +157,6 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	idx = renderer->descriptorSets.size();
 	renderer->descriptorSets.emplace_back(renderer->ctx);
 	auto &descriptorSet = renderer->descriptorSets.back();
-
 	for (auto desc : uniformBuffers) {
 		auto &bufferNode = graph->bufferNodes[desc.idx];
 		descriptorSet.addUniformBufferBinding(
@@ -565,8 +565,9 @@ void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->raytracingPipelines.size();
 	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
-
 	auto &pipeline = renderer->raytracingPipelines.back();
+
+	//TODO init shader binding tables
 	for (auto &shaderInfo : shaders) {
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
@@ -630,6 +631,52 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	{
 		auto &pipeline = renderer->raytracingPipelines[idx];
 		pipeline.init(renderer->ctx, descriptorSetLayouts);
+
+		vk::PhysicalDeviceRayTracingPropertiesNV raytracingProperties;
+		vk::PhysicalDeviceProperties2            deviceProperties;
+
+		deviceProperties.pNext = &raytracingProperties;
+		renderer->ctx.physicalDevice.getProperties2(&deviceProperties,
+		                                            renderer->ctx.dldi);
+
+		{
+			std::vector<uint8_t> data;
+			data.resize(shaders.size() *
+			            raytracingProperties.shaderGroupHandleSize);
+			renderer->ctx.dev->getRayTracingShaderGroupHandlesNV(
+			    pipeline.pipeline,
+			    0,
+			    shaders.size(),
+			    data.size(),
+			    data.data(),
+			    renderer->ctx.dldi);
+
+			for (uint32_t i = 0; i < shaders.size(); ++i) {
+				if (vk::ShaderStageFlags(shaders[i].stage) &
+				    vk::ShaderStageFlagBits::eAnyHitNV) {
+					hitShaderOffset =
+					    i * raytracingProperties.shaderGroupHandleSize;
+				}
+				if (vk::ShaderStageFlags(shaders[i].stage) &
+				    vk::ShaderStageFlagBits::eMissNV) {
+					missShaderOffset =
+					    i * raytracingProperties.shaderGroupHandleSize;
+				}
+				if (vk::ShaderStageFlags(shaders[i].stage) &
+				    vk::ShaderStageFlagBits::eRaygenNV) {
+					raygenShaderOffset =
+					    i * raytracingProperties.shaderGroupHandleSize;
+				}
+			}
+
+			shaderBindingTable = Buffer({renderer->ctx.allocator},
+			                            data.size(),
+			                            vk::BufferUsageFlagBits::eRayTracingNV,
+			                            HostVisible::flags);
+
+			BufferMapper mapper(*renderer->ctx.dev, shaderBindingTable);
+			memcpy(mapper.data, data.data(), data.size());
+		}
 		break;
 	}
 	}
@@ -710,7 +757,34 @@ void PipelineNode::executeRaytracing(Graph *           graph,
                                      uint32_t          i,
                                      vk::CommandBuffer cmd)
 {
-	// cmd.traceRaysNV();
+	auto width  = renderer->ctx.swapchain.width;
+	auto height = renderer->ctx.swapchain.height;
+
+	size_t stride = shaderBindingTable.ref.size / shaders.size();
+	vk::Buffer missShader;
+	vk::Buffer hitShader;
+
+	if (missShaderOffset) {
+		missShader = shaderBindingTable.ref.vkbuffer;
+	}
+	if (hitShaderOffset) {
+		hitShader = shaderBindingTable.ref.vkbuffer;
+	}
+	cmd.traceRaysNV(shaderBindingTable.ref.vkbuffer,
+	                raygenShaderOffset,
+	                missShader,
+	                missShaderOffset,
+	                stride,
+	                hitShader,
+	                hitShaderOffset,
+	                stride,
+	                nullptr,
+	                0,
+	                0,
+	                width,
+	                height,
+	                1,
+	                renderer->ctx.dldi);
 }
 
 void PipelineNode::execute(Graph *           graph,
@@ -780,13 +854,15 @@ void RenderPassNode::buildDependencyList(
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	renderPassIdx = renderer->passes.size();
-	for (auto &pipelineIdx : pipelines) {
-		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		pipelineNode.renderPassIdx =  renderPassIdx;
-	}
 	renderer->passes.emplace_back(name);
 	auto &pass = renderer->passes.back();
 
+	for (auto &pipelineIdx : pipelines) {
+		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
+		if (pipelineNode.type == PipelineType::Graphics)
+			pass.isGraphicsPass = true;
+		pipelineNode.renderPassIdx =  renderPassIdx;
+	}
 	pass.clearSettings = clearSettings;
 
 	initImages(graph, renderer);
@@ -812,12 +888,17 @@ vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
 {
 	auto &pass = renderer->passes[renderPassIdx];
 	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+	vk::CommandBufferBeginInfo       beginInfo;
 	vk::CommandBufferInheritanceInfo inheritanceInfo;
-	inheritanceInfo.setRenderPass(*pass.renderPass)
-		.setFramebuffer(*pass.framebuffers[i]);
-	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse |
-	               vk::CommandBufferUsageFlagBits::eRenderPassContinue,
-	           &inheritanceInfo});
+	vk::CommandBufferUsageFlags      usageFlags =
+	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
+	if (pass.isGraphicsPass) {
+		inheritanceInfo.setRenderPass(*pass.renderPass)
+		    .setFramebuffer(*pass.framebuffers[i]);
+		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
+	}
+	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
+	cmd.begin(beginInfo);
 	return cmd;
 }
 

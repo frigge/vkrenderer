@@ -53,7 +53,7 @@ void Renderer::draw(uint32_t imageIndex)
 		auto &pass = passes[passIdx];
 		pass.beginRenderPass(cmd, imageIndex);
 		cmd.executeCommands(*pass.commandBuffers[imageIndex]);
-		cmd.endRenderPass();
+		pass.endRenderPass(cmd);
 	}
 	endRecordCommandBuffer(cmd);
 	try {

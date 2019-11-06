@@ -238,6 +238,11 @@ struct PipelineNode
 	BlendFactors            colorBlendFactors;
 	BlendFactors            alphaBlendFactors;
 	PipelineType            type{PipelineType::Graphics};
+
+	Buffer shaderBindingTable;
+	size_t raygenShaderOffset;
+	size_t missShaderOffset;
+	size_t hitShaderOffset;
 };
 
 struct RenderPassNode

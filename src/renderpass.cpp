@@ -64,23 +64,31 @@ void RenderPass::setupCommandBuffers(Device &device)
 
 void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 {
-	vk::RenderPassBeginInfo renderPassInfo;
-	auto                    col = clearSettings.color;
-	for (auto &cv : clearValues) {
-		cv.color.setFloat32({col.r, col.g, col.b, col.a});
+	if (isGraphicsPass) {
+		vk::RenderPassBeginInfo renderPassInfo;
+		auto                    col = clearSettings.color;
+		for (auto &cv : clearValues) {
+			cv.color.setFloat32({col.r, col.g, col.b, col.a});
+		}
+
+		if (depthAttachmentIdx > 0)
+			clearValues[depthAttachmentIdx].setDepthStencil(
+			    {clearSettings.depth, clearSettings.stencil});
+
+		renderPassInfo.setRenderPass(*renderPass)
+		    .setFramebuffer(*framebuffers[i])
+		    .setRenderArea(vk::Rect2D().setExtent({width, height}))
+		    .setClearValueCount(clearValues.size())
+		    .setPClearValues(clearValues.data());
+
+		cmd.beginRenderPass(renderPassInfo,
+		                    vk::SubpassContents::eSecondaryCommandBuffers);
 	}
+}
 
-	if (depthAttachmentIdx > 0)
-		clearValues[depthAttachmentIdx].setDepthStencil({clearSettings.depth, clearSettings.stencil});
-
-	renderPassInfo.setRenderPass(*renderPass)
-	    .setFramebuffer(*framebuffers[i])
-	    .setRenderArea(vk::Rect2D().setExtent({width, height}))
-	    .setClearValueCount(clearValues.size())
-	    .setPClearValues(clearValues.data());
-
-	cmd.beginRenderPass(renderPassInfo,
-	                    vk::SubpassContents::eSecondaryCommandBuffers);
+void RenderPass::endRenderPass(vk::CommandBuffer cmd)
+{
+	if (isGraphicsPass) { cmd.endRenderPass(); }
 }
 
 void RenderPass::addOutput(vk::Format format, bool present)

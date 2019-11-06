@@ -108,7 +108,17 @@ void DescriptorSet::setupDescriptorWrites(
 				}
 				break;
 			}
-			case vk::DescriptorType::eStorageImage:
+			case vk::DescriptorType::eStorageImage: {
+				for (size_t j = 0; j < descriptor.count; ++j) {
+					imageInfos[offset + j]
+					    .setSampler(sampler)
+					    .setImageView(inputImages[offset + j])
+					    .setImageLayout(
+					        vk::ImageLayout::eGeneral);
+				}
+				desc.setPImageInfo(&imageInfos[offset]);
+				break;
+			}
 			case vk::DescriptorType::eCombinedImageSampler: {
 				for (size_t j = 0; j < descriptor.count; ++j) {
 					imageInfos[offset + j]

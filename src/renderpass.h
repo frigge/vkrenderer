@@ -37,6 +37,7 @@ struct RenderPass
 	void setDepthImageLayoutTransition(Device &device);
 	void setColorImageLayoutTransition(Device &device);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
+	void endRenderPass(vk::CommandBuffer cmd);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void setupCommandBuffers(Device &device);
 
@@ -64,4 +65,6 @@ struct RenderPass
 
 	ClearValues                 clearSettings;
 	std::vector<vk::ClearValue> clearValues;
+
+	bool isGraphicsPass{false};
 };

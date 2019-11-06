@@ -9,6 +9,28 @@
 
 namespace cfg
 {
+ParserState& advance(ParserState &state)
+{
+	++state.i;
+	++state.col;
+	if (state.i < state.str.size() && state.str[state.i] == '\n') {
+		state.col = -1;
+		++state.line;
+	}
+
+	return state;
+}
+
+void report_parser_error(const ParserState &state, const std::string msg)
+{
+	auto err = fmt::format("[{}:{}:{}] ERROR: {}",
+	                       state.filename,
+	                       state.line,
+	                       state.col,
+	                       msg);
+	throw std::runtime_error(err);
+}
+
 bool parse_bool(std::string_view val)
 {
 	if (val == "true") return true;
@@ -21,41 +43,52 @@ bool is_end_of_token(char c)
 	       c == '[';
 };
 
-bool consume_comment(std::string_view str, size_t &i)
+bool consume_comment(ParserState &state)
 {
-	if (str[i] != '#') return false;
-	while (i < str.size() && str[i++] != '\n');
+	if (state.i >= state.str.size()) return false;
+	if (state.str[state.i] != '#') return false;
+	while (state.i < state.str.size() && state.str[state.i] != '\n')
+		advance(state);
 	return true;
 }
 
-bool consume_whitespace(std::string_view str, size_t &i)
+bool consume_whitespace(ParserState &state)
 {
-	if (!isspace(str[i]) && !iscntrl(str[i])) return false;
-	for (; i < str.size() && isspace(str[i]) || iscntrl(str[i]); ++i);
+	if (state.i >= state.str.size()) return false;
+	if (!isspace(state.str[state.i]) && !iscntrl(state.str[state.i]))
+		return false;
+	for (; state.i < state.str.size() &&
+	       (isspace(state.str[state.i]) || iscntrl(state.str[state.i]));
+	     advance(state));
+
 	return true;
 }
 
-void consume_all_ignorable(std::string_view str, size_t &i)
+void consume_all_ignorable(ParserState &state)
 {
-	while (consume_comment(str, i) || consume_whitespace(str, i));
+	assert(state.i < state.str.size());
+	while (consume_comment(state) || consume_whitespace(state));
 }
 
-std::string_view parse_next_token(std::string_view str, size_t &i)
+std::string_view parse_next_token(ParserState &state)
 {
-	consume_all_ignorable(str, i);
-	const char *token_start = &str[i];
+	assert(state.i < state.str.size());
+	consume_all_ignorable(state);
+	const char *token_start = &state.str[state.i];
 	size_t      cnt         = 0;
-	for (; i < str.size() && !is_end_of_token(str[i]); ++i, ++cnt);
+	for (; state.i < state.str.size() && !is_end_of_token(state.str[state.i]);
+	     advance(state), ++cnt);
 
 	return std::string_view(token_start, cnt);
 }
 
-std::string_view parse_until_space(std::string_view str, size_t &i)
+std::string_view parse_until_space(ParserState &state)
 {
-	consume_all_ignorable(str, i);
-	const char *token_start = &str[i];
+	consume_all_ignorable(state);
+	const char *token_start = &state.str[state.i];
 	size_t      cnt         = 0;
-	for (; i < str.size() && !isspace(str[i]); ++i, ++cnt);
+	for (; state.i < state.str.size() && !isspace(state.str[state.i]);
+	     advance(state), ++cnt);
 
 	return std::string_view(token_start, cnt);
 }
@@ -66,31 +99,44 @@ std::string_view strip_end(std::string_view v)
 	return v;
 }
 
-std::string_view parse_until(std::string_view str, size_t &i, char c)
+std::string_view parse_until(ParserState &state, char c)
 {
 	size_t      cnt   = 0;
-	const char *start = &str[i];
-	for (; i < str.size() && str[i] != c; ++i, ++cnt);
+	const char *start = &state.str[state.i];
+	for (; state.i < state.str.size() && state.str[state.i] != c;
+	     advance(state), ++cnt);
 	return std::string_view(start, cnt);
 }
 
-void parse_module_node(std::vector<Node> &nodes, const Node &node)
+void parse_file(ParserState &      prev_state,
+                std::string        filename,
+                std::vector<Node> &nodes);
+
+void parse_module_node(ParserState &      state,
+                       std::vector<Node> &nodes,
+                       const Node &       node)
 {
 	const auto &settings = node.settings;
 	for (const auto &kv : node.settings) {
-		if (kv.key == "path") {
-			parse_file(kv.value, nodes);
-		}
+		if (kv.key == "path") { parse_file(state, kv.value, nodes); }
 	}
 }
 
 void parse_file(std::string filename, std::vector<Node> &nodes)
 {
+	ParserState state{"", "", 1, 1, 0};
+	parse_file(state, filename, nodes);
+}
+
+void parse_file(ParserState &      prev_state,
+                std::string        filename,
+                std::vector<Node> &nodes)
+{
 	std::ifstream graph_file(filename, std::ios_base::ate);
 
 	if (!graph_file) {
-		auto err = fmt::format("Graph file \"{}\" not found", filename);
-		throw std::runtime_error(err);
+		report_parser_error(
+		    prev_state, fmt::format("Graph file \"{}\" not found", filename));
 	}
 
 	size_t end = graph_file.tellg();
@@ -101,27 +147,33 @@ void parse_file(std::string filename, std::vector<Node> &nodes)
 
 	std::string_view str(file_content.data(), file_content.size());
 
-	ParserState state{filename, 0, 0};
-	for (size_t i = 0; i < str.size(); ++i) {
-		consume_all_ignorable(str, i);
-		switch (str[i]) {
+	ParserState state{filename, str, 1, 1, 0};
+	for (; state.i < state.str.size(); advance(state)) {
+		consume_all_ignorable(state);
+		switch (state.str[state.i]) {
 		case '[': {
-			std::string_view node_type = parse_next_token(str, ++i);
-			std::string_view node_name = parse_next_token(str, ++i);
+			// skip over '['
+			advance(state);
+			//snapshot of state for error messages in node type parsing
+			ParserState node_state = state;
+			std::string_view node_type = parse_next_token(state);
+			// skip over ':'
+			std::string_view node_name = parse_next_token(advance(state));
 
 			if (node_type == "Module") {
 				Node moduleNode;
 				moduleNode.name        = node_name;
 				moduleNode.type_string = node_type;
-				parse_key_values(str, moduleNode, ++i);
-				parse_module_node(nodes, moduleNode);
+				parse_key_values(advance(state), moduleNode);
+				parse_module_node(state, nodes, moduleNode);
 			}
 			else {
 				nodes.emplace_back();
-				nodes.back().name        = node_name;
-				nodes.back().type_string = node_type;
+				nodes.back().parser_state = node_state;
+				nodes.back().name         = node_name;
+				nodes.back().type_string  = node_type;
 
-				parse_key_values(str, nodes.back(), ++i);
+				parse_key_values(advance(state), nodes.back());
 			}
 			break;
 		}
@@ -131,33 +183,40 @@ void parse_file(std::string filename, std::vector<Node> &nodes)
 
 }
 
-void parse_key_values(std::string_view str, Node &node, size_t &i)
+void parse_key_values(ParserState &state, Node &node)
 {
-	for (; i < str.size() && str[i] != '['; ++i) {
-		consume_all_ignorable(str, i);
-		if (str[i] == '[' || i >= str.size()) {
+	assert(state.i < state.str.size());
+	for (; state.i < state.str.size() && state.str[state.i] != '[';
+	     advance(state)) {
+		consume_all_ignorable(state);
+		if (state.i >= state.str.size()) return;
+		if (state.str[state.i] == '[' || state.i >= state.str.size()) {
 			// step one char back because node headers are identified
 			// by the bracket and the main parser loop advances one
 			// step after this function finished, missing the bracket
-			--i;
+			--state.i;
 			return;
 		}
 		node.settings.emplace_back();
-		node.settings.back().key = parse_next_token(str, i);
+		node.settings.back().key = parse_next_token(state);
 
-		auto t = parse_next_token(str, ++i);
+		advance(state);
+		auto t = parse_next_token(state);
 		if (t != "=") {
+			state.i -= t.size();
+			state.col -= t.size();
 			std::string err = fmt::format(
-			    "Rendergraph Parser ERROR: Unexpected token; expected '=', "
-			    "but got '%s', (i is at char '%c')",
-			    t,
-			    str[i]);
-			throw std::runtime_error(err);
+			    "Unexpected token; expected '=', "
+			    "but got '{}'",
+			    t);
+			report_parser_error(state, err);
 		}
-		++i;  // jump over '='
-		consume_all_ignorable(str, i);
-		node.settings.back().value = strip_end(parse_until(str, i, ';'));
-		++i;  // jump over ';'
+		advance(state);  // jump over '='
+		consume_all_ignorable(state);
+		node.settings.back().value = strip_end(parse_until(state, ';'));
+		node.settings.back().value_parser =
+		    ParserState{state.filename, "", state.line, state.col, 0};
+		advance(state);  // jump over ';'
 	}
 }
 }

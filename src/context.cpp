@@ -183,7 +183,10 @@ uint32_t Device::findSuitableQueueFamily()
 	printf("found %lu QueueFamilies\n", queueFamilies.size());
 	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
 		auto fam = queueFamilies[i];
-		if (fam.queueFlags & vk::QueueFlagBits::eGraphics) { return i; }
+		if (fam.queueFlags & vk::QueueFlagBits::eGraphics &&
+		    fam.queueFlags & vk::QueueFlagBits::eCompute) {
+			return i;
+		}
 	}
 	throw std::runtime_error("could not find suitable queue family");
 }
@@ -497,7 +500,8 @@ void Device::present(uint32_t imageIndex)
 
 	try {
 		presentQueue.presentKHR(presentInfo);
-		presentQueue.waitIdle();
+		vkQueueWaitIdle((VkQueue)presentQueue);
+		// presentQueue.waitIdle();
 	} catch (vk::OutOfDateKHRError &e) {
 		resize();
 		throw e;
@@ -505,3 +509,4 @@ void Device::present(uint32_t imageIndex)
 
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
+
