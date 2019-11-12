@@ -81,7 +81,7 @@ PipelineType parse_pipeline_type(std::string_view str)
 	throw std::runtime_error(msg);
 }
 
-vk::ShaderStageFlagBits parse_shader_stage(std::string_view str)
+vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, std::string_view str)
 {
 	if (str == "allgraphics") return vk::ShaderStageFlagBits::eAllGraphics;
 	if (str == "vertex") return vk::ShaderStageFlagBits::eVertex;
@@ -91,9 +91,11 @@ vk::ShaderStageFlagBits parse_shader_stage(std::string_view str)
 	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
+	if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
 
 	auto msg = fmt::format("Unknown Shader Stage: {}", str);
-	throw std::runtime_error(msg);
+	report_parser_error(state, msg);
+	return vk::ShaderStageFlagBits::eVertex;
 }
 
 vk::ShaderStageFlags parse_shader_stage_flags(ParserState &value_parser)
@@ -107,7 +109,8 @@ vk::ShaderStageFlags parse_shader_stage_flags(ParserState &value_parser)
 		stages_parser.str = value;
 		stages_parser.i = 0;
 		for (; stages_parser.i < value.size();) {
-			shaderStages |= parse_shader_stage(parse_next_token(stages_parser));
+			shaderStages |= parse_shader_stage(stages_parser,
+			                                   parse_next_token(stages_parser));
 		}
 	}
 	return shaderStages;
@@ -370,10 +373,13 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					                        "Shader",
 					                        parse_next_token(kv.value_parser));
 
-					auto stage = parse_next_token(advance(kv.value_parser));
+					auto stage_parser = kv.value_parser;
+					stage_parser.str = parse_next_token(advance(kv.value_parser));
 					auto entry = parse_next_token(advance(kv.value_parser));
 					pipelineNode.shaders.push_back(
-					    {idx, parse_shader_stage(stage), std::string(entry)});
+					    {idx,
+					     parse_shader_stage(stage_parser, stage_parser.str),
+					     std::string(entry)});
 				}
 			}
 			if (kv.key == "pushconstants") {
