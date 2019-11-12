@@ -183,8 +183,9 @@ uint32_t Device::findSuitableQueueFamily()
 	printf("found %lu QueueFamilies\n", queueFamilies.size());
 	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
 		auto fam = queueFamilies[i];
-		if (fam.queueFlags & vk::QueueFlagBits::eGraphics &&
-		    fam.queueFlags & vk::QueueFlagBits::eCompute) {
+		if (fam.queueFlags &
+		    (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute |
+		     vk::QueueFlagBits::eTransfer)) {
 			return i;
 		}
 	}
