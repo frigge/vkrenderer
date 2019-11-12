@@ -93,7 +93,9 @@ struct Pipeline
 		std::string             entry;
 	};
 
-	void init(Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Device &                             device,
+	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
+	          vk::PipelineBindPoint                bp);
 
 	void createPipelineLayout(vk::Device                   device,
 	                          vk::PipelineLayoutCreateInfo createInfo);
@@ -105,6 +107,7 @@ struct Pipeline
 	vk::Device                                     device;
 	vk::UniquePipelineLayout                       pipelineLayout;
 	vk::Pipeline                                   pipeline;
+	vk::PipelineBindPoint                          bindPoint;
 	std::vector<ShaderInfo>                        shaders;
 	std::vector<vk::PushConstantRange>             pushConstants;
 	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;

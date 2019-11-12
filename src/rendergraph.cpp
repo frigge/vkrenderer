@@ -640,15 +640,18 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			std::vector<uint8_t> data;
-			data.resize(shaders.size() *
-			            raytracingProperties.shaderGroupHandleSize);
+			shaderBindingTable = Buffer({renderer->ctx.allocator},
+			                            shaders.size() * raytracingProperties.shaderGroupHandleSize,
+			                            vk::BufferUsageFlagBits::eRayTracingNV,
+			                            HostVisible::flags);
+
+			BufferMapper mapper(*renderer->ctx.dev, shaderBindingTable);
 			renderer->ctx.dev->getRayTracingShaderGroupHandlesNV(
 			    pipeline.pipeline,
 			    0,
 			    shaders.size(),
-			    data.size(),
-			    data.data(),
+			    shaderBindingTable.ref.size,
+			    mapper.data,
 			    renderer->ctx.dldi);
 
 			for (uint32_t i = 0; i < shaders.size(); ++i) {
@@ -669,13 +672,6 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 				}
 			}
 
-			shaderBindingTable = Buffer({renderer->ctx.allocator},
-			                            data.size(),
-			                            vk::BufferUsageFlagBits::eRayTracingNV,
-			                            HostVisible::flags);
-
-			BufferMapper mapper(*renderer->ctx.dev, shaderBindingTable);
-			memcpy(mapper.data, data.data(), data.size());
 		}
 		break;
 	}
@@ -697,27 +693,32 @@ void PipelineNode::bindDescriptorSets(Graph *           graph,
                                       vk::CommandBuffer cmd)
 {
 	vk::PipelineLayout layout;
+
+	Pipeline *pipeline = nullptr;
+
 	switch (type) {
 	case PipelineType::Graphics:
 	{
-		layout = *renderer->graphicsPipelines[idx].pipelineLayout;
+		pipeline = &renderer->graphicsPipelines[idx];
 		break;
 	}
 	case PipelineType::Compute:
 	{
-		layout = *renderer->computePipelines[idx].pipelineLayout;
+		pipeline = &renderer->computePipelines[idx];
 		break;
 	}
 	case PipelineType::Raytracing:
 	{
-		layout = *renderer->raytracingPipelines[idx].pipelineLayout;
+		pipeline = &renderer->raytracingPipelines[idx];
 		break;
 	}
 	}
+
+	layout = *pipeline->pipelineLayout;
 	for (size_t j = 0; j < descriptorSets.size(); ++j) {
 		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSets[j]];
 		cmd.bindDescriptorSets(
-		    vk::PipelineBindPoint::eGraphics,
+		    pipeline->bindPoint,
 		    layout,
 		    j,
 		    renderer->descriptorSets[descriptorSetNode.idx].descriptorSets[i],

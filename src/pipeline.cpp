@@ -294,8 +294,10 @@ void Pipeline::addShader(ShaderInfo info)
 }
 
 void Pipeline::init(Device &                             device,
-                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
+                    vk::PipelineBindPoint                bp)
 {
+	bindPoint = bp;
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
 	if (!descriptorSetLayouts.empty())
 		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
@@ -328,7 +330,8 @@ void Pipeline::addConstant(uint32_t size)
 void ComputePipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(
+	    device, descriptorSetLayouts, vk::PipelineBindPoint::eCompute);
 }
 
 void ComputePipeline::bind(vk::CommandBuffer cmd)
@@ -339,7 +342,8 @@ void ComputePipeline::bind(vk::CommandBuffer cmd)
 void RaytracingPipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(
+	    device, descriptorSetLayouts, vk::PipelineBindPoint::eRayTracingNV);
 
 	auto relevantStages = vk::ShaderStageFlagBits::eRaygenNV |
 	                      vk::ShaderStageFlagBits::eAnyHitNV |
@@ -402,7 +406,8 @@ void GraphicsPipeline::init(
     uint32_t                             height,
     bool                                 depth)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(
+	    device, descriptorSetLayouts, vk::PipelineBindPoint::eGraphics);
 
 	initRasterizer();
 	initMultisampling();
