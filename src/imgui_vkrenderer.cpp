@@ -66,9 +66,9 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	auto &posNode = graph.getVertexAttributeNode("vertex");
 
 	posNode.buffer = VertexBuffer(
-		renderer.ctx.allocator, 256 * sizeof(ImDrawVert), HostVisible::flags);
+		renderer.ctx.allocator, 10000 * sizeof(ImDrawVert), HostVisible::flags);
 	imguiAssetNode.indexBuffer =
-		IndexBuffer(renderer.ctx.allocator, 256 * sizeof(ImDrawIdx), HostVisible::flags);
+		IndexBuffer(renderer.ctx.allocator, 10000 * sizeof(ImDrawIdx), HostVisible::flags);
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui");
 
