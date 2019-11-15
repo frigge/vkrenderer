@@ -17,7 +17,8 @@ namespace RenderGraph
 {
 uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
                       const char *                          map_name,
-                      std::string_view                      key);
+                      std::string_view                      key,
+                      std::string                           error_message = "");
 
 #define MAX_TEXTURES 256
     struct TextureIndices
@@ -34,19 +35,16 @@ struct AccelerationStructureNode
 	void buildAccelerationStructure(Renderer *renderer);
 
 	void createBottomLevel(Graph *graph, Renderer *renderer);
-	void create(Graph *graph, Renderer *renderer);
 	void createTopLevel(Renderer *renderer);
 
 	std::string name;
 
-	std::vector<AccelerationStructure>       topLevel;
-	std::vector<AccelerationStructure>       bottomLevel;
+	AccelerationStructure                    topLevel;
+	AccelerationStructure                    bottomLevel;
 	std::vector<vk::AccelerationStructureNV> topLevelRefs;
 	std::vector<vk::AccelerationStructureNV> bottomLevelRefs;
 
 	uint32_t asset{~0u};
-	Buffer   scratchBuffer;
-	Buffer   instanceData;
 };
 
 struct DescriptorSetNode
@@ -54,6 +52,8 @@ struct DescriptorSetNode
 	struct Descriptor
 	{
 		uint32_t             idx;
+		uint32_t             binding;
+		vk::DescriptorType   type;
 		vk::ShaderStageFlags shaderStages;
 	};
 
@@ -62,11 +62,7 @@ struct DescriptorSetNode
 
 	uint32_t                idx;
 	std::string             name;
-	std::vector<Descriptor> textures;
-	std::vector<Descriptor> uniformBuffers;
-	std::vector<Descriptor> storageBuffers;
-	std::vector<Descriptor> storageImages;
-	std::vector<Descriptor> accelerationStructures;
+	std::vector<Descriptor> descriptors;
 };
 
 struct VertexAttributeNode
@@ -80,12 +76,22 @@ struct VertexAttributeNode
 
 struct ImageNode
 {
-	void createImage(Graph *   graph,
-	                 Renderer *renderer,
-	                 uint32_t  width,
-	                 uint32_t  height);
+	void createImage(Graph *             graph,
+	                 Renderer *          renderer,
+	                 uint32_t            width,
+	                 uint32_t            height,
+	                 vk::ImageUsageFlags imageUsage =
+	                     vk::ImageUsageFlagBits::eColorAttachment |
+	                     vk::ImageUsageFlagBits::eSampled,
+	                 bool setLayout = true);
+
+	void createImagePerSwapchain(Graph *   graph,
+	                             Renderer *renderer,
+	                             uint32_t  width,
+	                             uint32_t  height);
 
 	std::string                name;
+	std::vector<uint32_t>      idx;
 	uint32_t                   width{0};
 	uint32_t                   height{0};
 	std::vector<vk::ImageView> views;
@@ -127,7 +133,12 @@ struct AssetNode
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
-		renderer->ctx.copyBuffer(stagingBuffer.ref, buffer.ref);
+		{
+			OneShotCommandBuffer cmd{*renderer->ctx.dev,
+									 *renderer->ctx.commandPool,
+									 renderer->ctx.graphicsQueue};
+			renderer->ctx.copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
+		}
 	}
 
 	std::vector<vk::ImageView> albedoViews;
@@ -224,6 +235,7 @@ struct PipelineNode
 	std::string           name;
 	uint32_t              idx;
 	uint32_t              renderPassIdx;
+	uint32_t              maxRecursionDepth;
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;
 	std::vector<uint32_t> descriptorSets;
@@ -270,6 +282,16 @@ struct RenderPassNode
 	bool                  depth{true};
 	std::vector<uint32_t> pipelines;
 	Array<uint32_t>       dependencies;
+
+	struct ImageTransition
+	{
+		uint32_t        image;
+		vk::ImageLayout oldLayout;
+		vk::ImageLayout newLayout;
+	};
+
+	Array<ImageTransition> pre_transitions;
+	Array<ImageTransition> post_transitions;
 
 	std::function<void(Renderer *renderer, uint32_t i)> customDraw;
 

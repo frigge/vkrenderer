@@ -51,15 +51,19 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer);
+	void copyBuffer(vk::CommandBuffer cmd,
+	                BufferRef         srcBuffer,
+	                BufferRef         dstBuffer);
 
-	void copyBufferToImage(vk::Buffer                       buffer,
+	void copyBufferToImage(vk::CommandBuffer                cmd,
+	                       vk::Buffer                       buffer,
 	                       vk::Image                        image,
 	                       std::vector<vk::BufferImageCopy> copyRegions);
 
-	    vk::BufferImageCopy copyImageRegion(uint32_t        width,
-	                                        uint32_t       height,
-	                                        vk::DeviceSize offset);
+	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
+	                                    uint32_t          width,
+	                                    uint32_t          height,
+	                                    vk::DeviceSize    offset);
 	void                setupCommandPool();
 	void createSyncObjects();
 
@@ -67,13 +71,16 @@ struct Device
 	void     submitDraw(vk::SubmitInfo submitInfo);
 	void     present(uint32_t imageIndex);
 
-	void     waitForLastFrame();
+	void waitForLastFrame();
+
 	void setDepthImageLayoutTransition(vk::Image image);
-	void     setColorImageLayoutTransition(
-	        vk::Image       image,
-	        uint32_t        levels    = 1,
-	        vk::ImageLayout oldLayout = vk::ImageLayout::eUndefined,
-	        vk::ImageLayout newLayout = vk::ImageLayout::eGeneral);
+
+	void setColorImageLayoutTransition(
+	    vk::CommandBuffer cmd,
+	    vk::Image         image,
+	    uint32_t          levels    = 1,
+	    vk::ImageLayout   oldLayout = vk::ImageLayout::eUndefined,
+	    vk::ImageLayout   newLayout = vk::ImageLayout::eGeneral);
 
 	//private methods
 	void setupDescriptorPool();
@@ -86,9 +93,7 @@ struct Device
 	vk::UniqueInstance instance;
 
 	vk::DispatchLoaderDynamic dldi;
-	vk::UniqueHandle<vk::DebugUtilsMessengerEXT, vk::DispatchLoaderDynamic>
-	    debugMessenger;
-	/* vk::UniqueDebugUtilsMessengerEXT debugMessenger; */
+	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	vk::SurfaceKHR surface;
 

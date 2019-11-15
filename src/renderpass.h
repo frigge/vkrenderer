@@ -34,8 +34,6 @@ struct RenderPass
 	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
 	void setupFramebuffers(Device &device);
-	void setDepthImageLayoutTransition(Device &device);
-	void setColorImageLayoutTransition(Device &device);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRenderPass(vk::CommandBuffer cmd);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);

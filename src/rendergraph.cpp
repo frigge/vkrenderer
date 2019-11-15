@@ -5,64 +5,16 @@ using namespace RenderGraph;
 
 uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
                                    const char *     map_name,
-                                   std::string_view key)
+                                   std::string_view key,
+                                   std::string      error_message)
 {
 	std::string k(key);
 	if (!map.contains(k)) {
-		auto msg = fmt::format("No {} Node named \"{}\" found", map_name, k);
+		std::string msg = fmt::format(
+		    error_message + "No {} Node named \"{}\" found", map_name, k);
 		throw std::runtime_error(msg);
 	}
 	return map[k];
-}
-
-void AccelerationStructureNode::create(Graph *graph, Renderer *renderer)
-{
-	size_t totalScratchBufferSize = 0;
-	std::vector<VkGeometryInstanceNV> hostInstanceData(
-	    renderer->ctx.swapchain.images.size());
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		createBottomLevel(graph, renderer);
-		totalScratchBufferSize = std::max(
-		    bottomLevel.back().getScratchMemorySize(), totalScratchBufferSize);
-
-		uint64_t tlAccelHandle{0};
-		renderer->ctx.dev->getAccelerationStructureHandleNV(
-		    bottomLevel.back().structure,
-		    8,
-		    &tlAccelHandle,
-		    renderer->ctx.dldi);
-		hostInstanceData[i] = VkGeometryInstanceNV{
-		    .transform                   = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0},
-		    .instanceCustomIndex         = 0,
-		    .mask                        = ~0u,
-		    .instanceOffset              = 0,
-		    .flags                       = 0,
-		    .accelerationStructureHandle = tlAccelHandle};
-	}
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-		createTopLevel(renderer);
-		totalScratchBufferSize = std::max(
-		    topLevel.back().getScratchMemorySize(), totalScratchBufferSize);
-	}
-
-	scratchBuffer = Buffer({renderer->ctx.allocator},
-	                       totalScratchBufferSize,
-	                       vk::BufferUsageFlagBits::eRayTracingNV,
-	                       GPUVisible::flags);
-	instanceData =
-	    Buffer({renderer->ctx.allocator},
-			   1 * sizeof(VkGeometryInstanceNV),
-	           vk::BufferUsageFlagBits::eRayTracingNV |
-	               vk::BufferUsageFlagBits::eTransferDst,
-	           GPUVisible::flags);
-	{
-		StagingBuffer stage({renderer->ctx.allocator},
-		                    1 * sizeof(VkGeometryInstanceNV));
-
-		BufferMapper mapper(*renderer->ctx.dev, stage);
-		memcpy(mapper.data, &hostInstanceData, 1 * sizeof(hostInstanceData));
-		renderer->ctx.copyBuffer(stage.ref, instanceData.ref);
-	}
 }
 
 void AccelerationStructureNode::createBottomLevel(Graph *   graph,
@@ -75,81 +27,130 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	auto &vertexAttributeNode =
 	    graph->vertexAttributeNodes[assetNode.vertexAttributes[0]];
 
-	BufferRef vertex = vertexAttributeNode.buffer.ref;
-	BufferRef index  = assetNode.indexBuffer.ref;
+	BufferRef vertexBuffer = vertexAttributeNode.buffer.ref;
+	BufferRef indexBuffer  = assetNode.indexBuffer.ref;
 
-	bottomLevel.emplace_back(
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator));
+	assert(vertexBuffer.size);
+	assert(indexBuffer.size);
 
-	bottomLevel.back()
-	    .geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
-	    .geometry.triangles.setVertexData(vertex.vkbuffer)
-		.setVertexFormat(vk::Format::eR32G32B32Sfloat)
-	    .setVertexCount(vertex.size / sizeof(glm::vec3))
-	    .setIndexData(index.vkbuffer)
-	    .setIndexCount(index.size / sizeof(uint32_t))
+	bottomLevel =
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator);
+
+	bottomLevel.geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
+	    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
+	    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
+	    .setVertexCount(vertexBuffer.size / sizeof(glm::vec3))
+	    .setVertexStride(sizeof(glm::vec3))
+	    .setIndexData(indexBuffer.vkbuffer)
+	    .setIndexCount(indexBuffer.size / sizeof(uint32_t))
 	    .setIndexType(vk::IndexType::eUint32);
 
-	bottomLevel.back()
-	    .info.setGeometryCount(1)
-	    .setPGeometries(&bottomLevel.back().geometry)
+	bottomLevel.info
+	    .setGeometryCount(1)
+	    .setPGeometries(&bottomLevel.geometry)
 	    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
 	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace);
 
-	bottomLevel.back().create();
-	bottomLevelRefs.push_back(bottomLevel.back().structure);
+	bottomLevel.create();
+	bottomLevelRefs.push_back(bottomLevel.structure);
+	bottomLevelRefs.push_back(bottomLevel.structure);
 }
 
 void AccelerationStructureNode::createTopLevel(Renderer *renderer)
 {
-	topLevel.emplace_back(
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator));
+	topLevel =
+	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator);
 
-	topLevel.back()
-	    .info
+	topLevel.info
 	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
 	    .setType(vk::AccelerationStructureTypeNV::eTopLevel)
 	    .setInstanceCount(1);
 
-	topLevel.back().create();
-	topLevelRefs.push_back(topLevel.back().structure);
+	topLevel.create();
+	topLevelRefs.push_back(topLevel.structure);
+	topLevelRefs.push_back(topLevel.structure);
 }
 
 void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 {
 	if (asset == ~0u) return;
+	createBottomLevel(graph, renderer);
+	createTopLevel(renderer);
 
-	create(graph, renderer);
+	size_t totalScratchBufferSize = std::max(
+	    topLevel.getScratchMemorySize(), bottomLevel.getScratchMemorySize());
 
-	// build bottom level acceleration structure
-	OneShotCommandBuffer cmd{*renderer->ctx.dev,
-	                         *renderer->ctx.commandPool,
-	                         renderer->ctx.graphicsQueue};
-	for (size_t i = 0; i < topLevel.size(); ++i) {
-		auto &bstructure = bottomLevel[i];
-		cmd.cmd.buildAccelerationStructureNV(
-		    bstructure.info,
-		    nullptr,
-		    0,
-		    VK_FALSE,
-		    bstructure.structure,
-		    nullptr,
-		    scratchBuffer.ref.vkbuffer,
-		    0,
-		    renderer->ctx.dldi);
+	Buffer scratchBuffer({renderer->ctx.allocator},
+	                     totalScratchBufferSize,
+	                     vk::BufferUsageFlagBits::eRayTracingNV,
+	                     GPUVisible::flags);
+	Buffer instanceData({renderer->ctx.allocator},
+	                    1 * sizeof(VkGeometryInstanceNV),
+	                    vk::BufferUsageFlagBits::eRayTracingNV,
+	                    HostVisible::flags);
 
-		auto &tstructure = topLevel[i];
-		cmd.cmd.buildAccelerationStructureNV(
-		    tstructure.info,
-		    instanceData.ref.vkbuffer,
-		    0,
-		    VK_FALSE,
-		    tstructure.structure,
-			vk::AccelerationStructureNV(),
-		    scratchBuffer.ref.vkbuffer,
-		    0,
-		    renderer->ctx.dldi);
+	uint64_t tlAccelHandle{0};
+	renderer->ctx.dev->getAccelerationStructureHandleNV(
+	    bottomLevel.structure, sizeof(tlAccelHandle), &tlAccelHandle, renderer->ctx.dldi);
+
+	VkGeometryInstanceNV hostInstanceData = VkGeometryInstanceNV{
+	    .transform      = glm::mat3x4{1, 0, 0, 0,
+	                                  0, 1, 0, 0,
+	                                  0, 0, 1, 0},
+	    .instanceId     = 0,
+	    .mask           = 0xff,
+	    .instanceOffset = 0,
+	    .flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV,
+	    .accelerationStructureHandle = tlAccelHandle};
+
+	{
+		BufferMapper mapper(*renderer->ctx.dev, instanceData);
+		memcpy(mapper.data, &hostInstanceData, 1 * sizeof(hostInstanceData));
 	}
+	{
+		// build bottom level acceleration structure
+		OneShotCommandBuffer cmd{*renderer->ctx.dev,
+		                         *renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+
+		cmd.cmd.buildAccelerationStructureNV(bottomLevel.info,
+		                                     nullptr,
+		                                     0,
+		                                     VK_FALSE,
+		                                     bottomLevel.structure,
+		                                     nullptr,
+		                                     scratchBuffer.ref.vkbuffer,
+		                                     0,
+		                                     renderer->ctx.dldi);
+
+		vk::MemoryBarrier memoryBarrier;
+		memoryBarrier.srcAccessMask =
+		    vk::AccessFlagBits::eAccelerationStructureWriteNV |
+		    vk::AccessFlagBits::eAccelerationStructureReadNV;
+		memoryBarrier.dstAccessMask =
+		    vk::AccessFlagBits::eAccelerationStructureWriteNV |
+		    vk::AccessFlagBits::eAccelerationStructureReadNV;
+
+		cmd.cmd.pipelineBarrier(
+		    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+		    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+		    {},
+		    {memoryBarrier},
+		    {},
+		    {});
+
+		cmd.cmd.buildAccelerationStructureNV(topLevel.info,
+		                                     instanceData.ref.vkbuffer,
+		                                     0,
+		                                     VK_FALSE,
+		                                     topLevel.structure,
+		                                     vk::AccelerationStructureNV(),
+		                                     scratchBuffer.ref.vkbuffer,
+		                                     0,
+		                                     renderer->ctx.dldi);
+	}
+	scratchBuffer.destroy();
+	instanceData.destroy();
 }
 
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
@@ -157,35 +158,44 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	idx = renderer->descriptorSets.size();
 	renderer->descriptorSets.emplace_back(renderer->ctx);
 	auto &descriptorSet = renderer->descriptorSets.back();
-	for (auto desc : uniformBuffers) {
-		auto &bufferNode = graph->bufferNodes[desc.idx];
-		descriptorSet.addUniformBufferBinding(
-		    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
-	}
-	for (auto desc : storageBuffers) {
-		auto &bufferNode = graph->bufferNodes[desc.idx];
-		descriptorSet.addStorageBufferBinding(
-		    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
-	}
-	for (auto desc : accelerationStructures) {
-		auto &accelerationStructureNode =
-		    graph->accelerationStructureNodes[desc.idx];
-		descriptorSet.addAccelerationStructureBinding(
-		    renderer->ctx,
-		    accelerationStructureNode.topLevelRefs,
-		    desc.shaderStages);
-	}
-	for (auto desc : textures) {
-		auto &image = graph->imageNodes[desc.idx];
-		if (!image.views.empty())
-			descriptorSet.addTextureBinding(
-			    renderer->ctx, image.views, desc.shaderStages);
-	}
-	for (auto desc : storageImages) {
-		auto &image = graph->imageNodes[desc.idx];
-		if (!image.views.empty())
-			descriptorSet.addStorageImageBinding(
-			    renderer->ctx, image.views, desc.shaderStages);
+	for (auto desc : descriptors) {
+		switch (desc.type) {
+		case vk::DescriptorType::eUniformBuffer: {
+			auto &bufferNode = graph->bufferNodes[desc.idx];
+			descriptorSet.addUniformBufferBinding(
+			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			break;
+		}
+		case vk::DescriptorType::eStorageBuffer: {
+			auto &bufferNode = graph->bufferNodes[desc.idx];
+			descriptorSet.addStorageBufferBinding(
+			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			break;
+		}
+		case vk::DescriptorType::eStorageImage: {
+			auto &image = graph->imageNodes[desc.idx];
+			if (!image.views.empty())
+				descriptorSet.addStorageImageBinding(
+				    renderer->ctx, image.views, desc.shaderStages);
+			break;
+		}
+		case vk::DescriptorType::eCombinedImageSampler: {
+			auto &image = graph->imageNodes[desc.idx];
+			if (!image.views.empty())
+				descriptorSet.addTextureBinding(
+				    renderer->ctx, image.views, desc.shaderStages);
+			break;
+		}
+		case vk::DescriptorType::eAccelerationStructureNV: {
+			auto &accelerationStructureNode =
+			    graph->accelerationStructureNodes[desc.idx];
+			descriptorSet.addAccelerationStructureBinding(
+			    renderer->ctx,
+			    accelerationStructureNode.topLevelRefs,
+			    desc.shaderStages);
+			break;
+		}
+		}
 	}
 }
 
@@ -193,22 +203,88 @@ void DescriptorSetNode::create(Renderer *renderer)
 {
 	auto &descriptorSet = renderer->descriptorSets[idx];
 	descriptorSet.init(renderer->ctx);
+
+#ifdef DEBUG
+	if (!descriptors.empty()) {
+		for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+			    vk::ObjectType::eDescriptorSet,
+			    (uint64_t)VkDescriptorSet(descriptorSet.descriptorSets[i]),
+			    name.c_str());
+			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+			                                              renderer->ctx.dldi);
+		}
+	}
+#endif
 }
 
-void ImageNode::createImage(Graph *   graph,
-                            Renderer *renderer,
-                            uint32_t  width,
-                            uint32_t  height)
+void ImageNode::createImage(Graph *             graph,
+                            Renderer *          renderer,
+                            uint32_t            width,
+                            uint32_t            height,
+                            vk::ImageUsageFlags imageUsage,
+                            bool                setLayout)
 {
+	if (transferDst) imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
+
+	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		idx.push_back(graph->imageStore.size());
+	}
+	graph->imageStore.emplace_back(renderer->ctx.allocator,
+									*renderer->ctx.dev,
+									width,
+									height,
+									1,
+									vk::Format(format),
+									imageUsage,
+									vk::ImageAspectFlagBits::eColor);
+
+#ifdef DEBUG
+	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	    vk::ObjectType::eImage,
+	    (uint64_t)VkImage(graph->imageStore.back().image),
+	    name.c_str());
+	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	                                              renderer->ctx.dldi);
+#endif
+
+	if (setLayout) {
+		OneShotCommandBuffer cmd{*renderer->ctx.dev,
+		                         *renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+
+		renderer->ctx.setColorImageLayoutTransition(
+		    cmd.cmd,
+		    graph->imageStore.back().image,
+		    1,
+		    vk::ImageLayout::eUndefined,
+		    vk::ImageLayout::eShaderReadOnlyOptimal);
+	}
+
+	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		views.push_back(graph->imageStore.back().view);
+	}
+}
+
+void ImageNode::createImagePerSwapchain(Graph *             graph,
+                                        Renderer *          renderer,
+                                        uint32_t            width,
+                                        uint32_t            height)
+{
+	OneShotCommandBuffer cmd{*renderer->ctx.dev,
+	                         *renderer->ctx.commandPool,
+	                         renderer->ctx.graphicsQueue};
+
+	vk::ImageUsageFlags imageUsage = vk::ImageUsageFlagBits::eColorAttachment |
+	                                 vk::ImageUsageFlagBits::eSampled;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		if (name == "swapchain") {
 			format = renderer->ctx.getSwapchainFormat().format;
 			views.push_back(*renderer->ctx.swapchain.views[i]);
 		} else {
-			auto imageUsage = vk::ImageUsageFlagBits::eColorAttachment |
-			        vk::ImageUsageFlagBits::eSampled;
 			if (transferDst) imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
 
+			idx.push_back(graph->imageStore.size());
 			graph->imageStore.emplace_back(
 			    renderer->ctx.allocator,
 			    *renderer->ctx.dev,
@@ -219,7 +295,16 @@ void ImageNode::createImage(Graph *   graph,
 				imageUsage,
 			    vk::ImageAspectFlagBits::eColor);
 
+#ifdef DEBUG
+			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+			    vk::ObjectType::eImage,
+			    (uint64_t)VkImage(graph->imageStore.back().image),
+			    name.c_str());
+			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+			                                              renderer->ctx.dldi);
+#endif
 			renderer->ctx.setColorImageLayoutTransition(
+			    cmd.cmd,
 			    graph->imageStore.back().image,
 			    1,
 			    vk::ImageLayout::eUndefined,
@@ -285,7 +370,11 @@ void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
 	}
 
+	OneShotCommandBuffer cmd{*renderer->ctx.dev,
+	                         *renderer->ctx.commandPool,
+	                         renderer->ctx.graphicsQueue};
 	renderer->ctx.setColorImageLayoutTransition(
+		cmd.cmd,
 	    img.image,
 	    tx.levels(),
 	    vk::ImageLayout::eUndefined,
@@ -305,9 +394,10 @@ void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	}
 
 	renderer->ctx.copyBufferToImage(
-	    stagingBuffer.ref.vkbuffer, img.image, copyRegions);
+	    cmd.cmd, stagingBuffer.ref.vkbuffer, img.image, copyRegions);
 
 	renderer->ctx.setColorImageLayoutTransition(
+	    cmd.cmd,
 	    img.image,
 	    tx.levels(),
 	    vk::ImageLayout::eTransferDstOptimal,
@@ -513,7 +603,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	hashmap<std::string, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
-		asset.init(graph, renderer);
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes[attribIdx];
 			if (!addedAttributes.contains(attrib.name)) {
@@ -543,7 +632,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
-
 }
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
@@ -574,6 +662,8 @@ void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 
 		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
 	}
+
+	pipeline.maxRecursionDepth = maxRecursionDepth;
 }
 
 void PipelineNode::init(Graph *   graph,
@@ -758,6 +848,8 @@ void PipelineNode::executeRaytracing(Graph *           graph,
                                      uint32_t          i,
                                      vk::CommandBuffer cmd)
 {
+	bindDescriptorSets(graph, renderer, i, cmd);
+
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
@@ -771,6 +863,7 @@ void PipelineNode::executeRaytracing(Graph *           graph,
 	if (hitShaderOffset) {
 		hitShader = shaderBindingTable.ref.vkbuffer;
 	}
+
 	cmd.traceRaysNV(shaderBindingTable.ref.vkbuffer,
 	                raygenShaderOffset,
 	                missShader,
@@ -779,7 +872,7 @@ void PipelineNode::executeRaytracing(Graph *           graph,
 	                hitShader,
 	                hitShaderOffset,
 	                stride,
-	                nullptr,
+	                nullptr, //intersection shader stuff
 	                0,
 	                0,
 	                width,
@@ -832,7 +925,7 @@ void RenderPassNode::initImages(Graph *graph, Renderer *renderer)
 		if (imageNode.views.empty()) {
 			uint32_t w = imageNode.width > 0 ? imageNode.width : width;
 			uint32_t h = imageNode.height > 0 ? imageNode.height : height;
-			imageNode.createImage(graph, renderer, w, h);
+			imageNode.createImagePerSwapchain(graph, renderer, w, h);
 		}
 	}
 }
@@ -842,8 +935,9 @@ void RenderPassNode::buildDependencyList(
 {
 	for (auto pipelineIdx : pipelines) {
 		for (auto &descriptorSetIdx : graph->pipelineNodes[pipelineIdx].descriptorSets) {
-			for (auto desc : graph->descriptorSetNodes[descriptorSetIdx].textures) {
-				if (renderPassOutputImages.contains(desc.idx)) {
+			for (auto desc : graph->descriptorSetNodes[descriptorSetIdx].descriptors) {
+				if (desc.type == vk::DescriptorType::eCombinedImageSampler &&
+				    renderPassOutputImages.contains(desc.idx)) {
 					auto renderPassIdx = renderPassOutputImages[desc.idx];
 					dependencies.add(renderPassIdx);
 				}
@@ -914,10 +1008,28 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
 void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 {
 	auto cmd = beginSubCommandBuffer(graph, renderer, i);
+	for (const auto &transition : pre_transitions) {
+		const auto &imageNode = graph->imageNodes[transition.image];
+		renderer->ctx.setColorImageLayoutTransition(
+		    cmd,
+		    graph->imageStore[imageNode.idx[i]].image,
+		    1,
+		    transition.oldLayout,
+		    transition.newLayout);
+	}
 	auto &pass = renderer->passes[renderPassIdx];
 	for (uint32_t pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		pipelineNode.execute(graph, renderer, i, cmd, width, height);
+	}
+	for (const auto &transition : post_transitions) {
+		const auto &imageNode = graph->imageNodes[transition.image];
+		renderer->ctx.setColorImageLayoutTransition(
+		    cmd,
+		    graph->imageStore[imageNode.idx[i]].image,
+		    1,
+		    transition.oldLayout,
+		    transition.newLayout);
 	}
 	cmd.end();
 }
@@ -1020,6 +1132,7 @@ void Graph::applyRenderPassQueue(Renderer *           renderer,
 void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
+	for (auto &asset : assetNodes) { asset.init(this, renderer); }
 	for (auto &accelerationStructureNode : accelerationStructureNodes) {
 		accelerationStructureNode.init(this, renderer);
 	}

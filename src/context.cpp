@@ -92,6 +92,7 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 
 #ifdef DEBUG
 	layers.push_back("VK_LAYER_LUNARG_standard_validation");
+	layers.push_back("VK_LAYER_KHRONOS_validation");
 	enabledInstanceExtensions.push_back("VK_EXT_debug_utils");
 #endif
 
@@ -127,7 +128,12 @@ Device::~Device()
 	dev->waitIdle();
 	reset();
 
+#ifdef DEBUG
+	instance->destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
+#endif
+
 	vmaDestroyAllocator(allocator);
+	instance->destroySurfaceKHR(surface);
 }
 
 void Device::init()
@@ -161,8 +167,7 @@ void Device::setupDebugCallback()
 	                    vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
 	    .setPfnUserCallback(debugCallback);
 
-	debugMessenger =
-	    instance->createDebugUtilsMessengerEXTUnique(createInfo, nullptr, dldi);
+	debugMessenger = instance->createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
 }
 
 bool Device::isDeviceSuitable(vk::PhysicalDevice device)
@@ -279,7 +284,8 @@ void Device::setupDevice()
 	    .setPQueuePriorities(&queuePriority);
 
 	vk::PhysicalDeviceFeatures deviceFeatures = {};
-	deviceFeatures.multiDrawIndirect = VK_TRUE;
+	deviceFeatures.multiDrawIndirect          = VK_TRUE;
+	deviceFeatures.fragmentStoresAndAtomics   = VK_TRUE;
 
 	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
 	std::vector<const char *> enabledDeviceExtensions;
@@ -390,21 +396,17 @@ void Device::setDepthImageLayoutTransition(vk::Image image)
 	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
 	                        vk::PipelineStageFlagBits::eEarlyFragmentTests,
 	                        {},
-	                        0,
-	                        nullptr,
-	                        0,
-	                        nullptr,
-	                        1,
-	                        &barrier);
+	                        {},
+	                        {},
+	                        {barrier});
 }
 
-void Device::setColorImageLayoutTransition(vk::Image       image,
-                                           uint32_t        levels,
-                                           vk::ImageLayout oldLayout,
-                                           vk::ImageLayout newLayout)
+void Device::setColorImageLayoutTransition(vk::CommandBuffer cmd,
+                                           vk::Image         image,
+                                           uint32_t          levels,
+                                           vk::ImageLayout   oldLayout,
+                                           vk::ImageLayout   newLayout)
 {
-	OneShotCommandBuffer cmd{
-	    *dev, *commandPool, graphicsQueue};
 	vk::ImageMemoryBarrier barrier;
 	barrier.setOldLayout(oldLayout)
 	    .setNewLayout(newLayout)
@@ -414,38 +416,36 @@ void Device::setColorImageLayoutTransition(vk::Image       image,
 	    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
 	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
 	                      vk::AccessFlagBits::eColorAttachmentWrite);
-	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                        vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                        {},
-	                        0,
-	                        nullptr,
-	                        0,
-	                        nullptr,
-	                        1,
-	                        &barrier);
+	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+	                    vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                    {},
+	                    {},
+	                    {},
+	                    {barrier});
 }
 
-void Device::copyBuffer(BufferRef srcBuffer, BufferRef dstBuffer)
+void Device::copyBuffer(vk::CommandBuffer cmd,
+                        BufferRef         srcBuffer,
+                        BufferRef         dstBuffer)
 {
-	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
 	vk::BufferCopy copyRegion;
 	vk::DeviceSize size = std::min(srcBuffer.size, dstBuffer.size);
 	copyRegion.setSize(size);
 	assert(srcBuffer.vkbuffer);
 	assert(dstBuffer.vkbuffer);
-	cmd.cmd.copyBuffer(srcBuffer.vkbuffer, dstBuffer.vkbuffer, 1, &copyRegion);
+	cmd.copyBuffer(srcBuffer.vkbuffer, dstBuffer.vkbuffer, 1, &copyRegion);
 }
 
-void Device::copyBufferToImage(vk::Buffer                       buffer,
+void Device::copyBufferToImage(vk::CommandBuffer                cmd,
+                               vk::Buffer                       buffer,
                                vk::Image                        image,
                                std::vector<vk::BufferImageCopy> copyRegions)
 {
-	OneShotCommandBuffer cmd(*dev, *commandPool, graphicsQueue);
-	cmd.cmd.copyBufferToImage(buffer,
-	                          image,
-	                          vk::ImageLayout::eTransferDstOptimal,
-	                          copyRegions.size(),
-	                          copyRegions.data());
+	cmd.copyBufferToImage(buffer,
+	                      image,
+	                      vk::ImageLayout::eTransferDstOptimal,
+	                      copyRegions.size(),
+	                      copyRegions.data());
 }
 
 void Device::setupCommandPool()

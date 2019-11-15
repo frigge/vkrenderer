@@ -29,6 +29,7 @@ struct VkAllocator
 
 struct AccelerationStructureAllocatorHelper
 {
+	AccelerationStructureAllocatorHelper() = default;
 	AccelerationStructureAllocatorHelper(VkAllocator *allocator) :
 	    allocator(allocator)
 	{
@@ -40,7 +41,7 @@ struct AccelerationStructureAllocatorHelper
 
 	void destroy(vk::AccelerationStructureNV acc);
 
-	VkAllocator *         allocator;
+	VkAllocator *         allocator{nullptr};
 	VkAllocatorAllocation allocation;
 };
 

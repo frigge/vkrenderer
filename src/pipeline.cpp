@@ -318,6 +318,11 @@ void Pipeline::init(Device &                             device,
 	}
 }
 
+void Pipeline::bind(vk::CommandBuffer cmd)
+{
+	cmd.bindPipeline(bindPoint, pipeline);
+}
+
 void Pipeline::addConstant(uint32_t size)
 {
 	uint32_t offset{0};
@@ -332,11 +337,6 @@ void ComputePipeline::init(
 {
 	Pipeline::init(
 	    device, descriptorSetLayouts, vk::PipelineBindPoint::eCompute);
-}
-
-void ComputePipeline::bind(vk::CommandBuffer cmd)
-{
-	cmd.bindPipeline(vk::PipelineBindPoint::eCompute, pipeline);
 }
 
 void RaytracingPipeline::init(
@@ -356,11 +356,19 @@ void RaytracingPipeline::init(
 		shaderGroups.emplace_back();
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eRaygenNV)) {
-			shaderGroups.back().setGeneralShader(i);
+			shaderGroups.back()
+			    .setGeneralShader(i)
+			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
+			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
+			    .setIntersectionShader(VK_SHADER_UNUSED_NV);
 		}
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eMissNV)) {
-			shaderGroups.back().setGeneralShader(i);
+			shaderGroups.back()
+			    .setGeneralShader(i)
+			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
+			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
+			    .setIntersectionShader(VK_SHADER_UNUSED_NV);
 		}
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eAnyHitNV)) {
@@ -368,16 +376,22 @@ void RaytracingPipeline::init(
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
 			shaderGroups.back().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
-				.setAnyHitShader(i);
+				.setGeneralShader(VK_SHADER_UNUSED_NV)
+				.setClosestHitShader(VK_SHADER_UNUSED_NV)
+				.setAnyHitShader(i)
+				.setIntersectionShader(VK_SHADER_UNUSED_NV);
 		}
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eClosestHitNV)) {
 			// TODO the closesthit shader could also be used in the context
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
-			shaderGroups.back()
+			shaderGroups.back().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
 			    .setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
-			    .setClosestHitShader(i);
+				.setGeneralShader(VK_SHADER_UNUSED_NV)
+				.setClosestHitShader(i)
+				.setAnyHitShader(VK_SHADER_UNUSED_NV)
+				.setIntersectionShader(VK_SHADER_UNUSED_NV);
 		}
 	}
 	vk::RayTracingPipelineCreateInfoNV createInfo;
@@ -390,11 +404,6 @@ void RaytracingPipeline::init(
 
 	pipeline = device.dev->createRayTracingPipelineNV(
 	    vk::PipelineCache(), createInfo, nullptr, device.dldi);
-}
-
-void RaytracingPipeline::bind(vk::CommandBuffer cmd)
-{
-	cmd.bindPipeline(vk::PipelineBindPoint::eRayTracingNV, pipeline);
 }
 
 void GraphicsPipeline::init(
@@ -466,7 +475,7 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
 {
-	cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
+	cmd.bindPipeline(bindPoint, pipeline);
 
 	vk::Rect2D scissor;
 	scissor.setExtent({width, height});

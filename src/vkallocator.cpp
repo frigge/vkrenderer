@@ -5,7 +5,7 @@ VkAllocatorAllocation VkAllocator::allocate(
 {
 	auto memProperties = physicalDevice.getMemoryProperties();
 
-	uint32_t memoryTypeIdx{0};
+	uint32_t memoryTypeIdx{~0u};
 	for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
 		if (memoryRequirements.memoryTypeBits & (1 << i) &&
 		    (((VkFlags)memProperties.memoryTypes[i].propertyFlags) &
@@ -14,6 +14,8 @@ VkAllocatorAllocation VkAllocator::allocate(
 			break;
 		}
 	}
+
+	assert(memoryTypeIdx != ~0u);
 
 	vk::MemoryAllocateInfo allocInfo;
 	allocInfo.setAllocationSize(memoryRequirements.size)
@@ -50,8 +52,6 @@ void AccelerationStructureAllocatorHelper::allocate(
     VkFlags                                memoryProperties)
 
 {
-	auto *createAccelerationStructure = PFN_vkCreateAccelerationStructureNV(
-	    allocator->device.getProcAddr("vkCreateAccelerationStructureNV"));
 	*accelerationStructure = allocator->device.createAccelerationStructureNV(
 	    info, nullptr, allocator->dldi);
 	vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
@@ -63,9 +63,9 @@ void AccelerationStructureAllocatorHelper::allocate(
 
 	allocation = allocator->allocate(memoryRequirements2.memoryRequirements,
 	                                 memoryProperties);
-	vk::BindAccelerationStructureMemoryInfoNV bindInfo;
+	vk::BindAccelerationStructureMemoryInfoNV memoryInfo(*accelerationStructure, allocation.memory);
 	allocator->device.bindAccelerationStructureMemoryNV(
-	    {{*accelerationStructure, allocation.memory}}, allocator->dldi);
+	    {memoryInfo}, allocator->dldi);
 }
 
 void AccelerationStructureAllocatorHelper::destroy(

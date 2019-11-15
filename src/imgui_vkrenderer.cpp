@@ -41,24 +41,12 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	intptr_t fontDescriptorSetIdx =
 	    graph.getDescriptorSetNode("imgui").idx;
 
-	graph.imageStore.emplace_back(
-	    renderer.ctx.allocator,
-	    *renderer.ctx.dev,
-	    width,
-	    height,
-	    1,
-	    fontImageNode.format,
-	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
-	    vk::ImageAspectFlagBits::eColor);
-
-	renderer.ctx.setColorImageLayoutTransition(
-	    graph.imageStore.back().image,
-	    1,
-	    vk::ImageLayout::eUndefined,
-	    vk::ImageLayout::eShaderReadOnlyOptimal);
-
-	fontImageNode.views.push_back(graph.imageStore.back().view);
-	fontImageNode.views.push_back(graph.imageStore.back().view);
+	fontImageNode.createImage(&graph,
+	                          &renderer,
+	                          width,
+	                          height,
+	                          vk::ImageUsageFlagBits::eSampled |
+	                              vk::ImageUsageFlagBits::eTransferDst);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
 	imguiAssetNode.uploadTexture(&renderer, tx, graph.imageStore.back());

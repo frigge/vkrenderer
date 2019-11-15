@@ -21,7 +21,7 @@ struct KeyValuePair
 	ParserState value_parser;
 	std::string value;
 };
-
+	
 struct Node
 {
 	ParserState               parser_state;
@@ -31,7 +31,7 @@ struct Node
 	std::vector<KeyValuePair> settings;
 };
 
-void report_parser_error(const ParserState &state, const std::string msg);
+std::string report_parser_error(const ParserState &state, const std::string msg);
 ParserState &    advance(ParserState &state);
 void             parse_file(std::string filename, std::vector<Node> &nodes);
 bool             parse_bool(std::string_view val);

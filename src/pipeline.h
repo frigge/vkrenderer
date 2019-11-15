@@ -93,6 +93,8 @@ struct Pipeline
 		std::string             entry;
 	};
 
+	void bind(vk::CommandBuffer cmd);
+
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
 	          vk::PipelineBindPoint                bp);
@@ -120,17 +122,16 @@ struct ComputePipeline : Pipeline
 
 	void init(Device &                              device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
-	void bind(vk::CommandBuffer cmd);
 };
 
 struct VkGeometryInstanceNV
 {
-	float    transform[12];
-	uint32_t instanceCustomIndex : 24;
-	uint32_t mask : 8;
-	uint32_t instanceOffset : 24;
-	uint32_t flags : 8;
-	uint64_t accelerationStructureHandle;
+	glm::mat3x4 transform;
+	uint32_t    instanceId : 24;
+	uint32_t    mask : 8;
+	uint32_t    instanceOffset : 24;
+	uint32_t    flags : 8;
+	uint64_t    accelerationStructureHandle;
 };
 
 struct RaytracingPipeline : Pipeline
@@ -140,7 +141,6 @@ struct RaytracingPipeline : Pipeline
 
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
-	void bind(vk::CommandBuffer cmd);
 
 	uint32_t maxRecursionDepth{0};
 

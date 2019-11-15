@@ -288,23 +288,18 @@ struct DepthImage : Image
 
 struct AccelerationStructure
 {
-	AccelerationStructure() = default;
+	AccelerationStructure() {}
 	AccelerationStructure(AccelerationStructureAllocatorHelper allocator) :
 	    allocator(allocator)
 	{
 	}
 
-	void create()
-	{
-		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
-		VkFlags memoryProperties = GPUVisible::flags;
-		allocator.allocate(createInfo, &structure, memoryProperties);
-	}
-
 	AccelerationStructure(const AccelerationStructure &other) = delete;
 	AccelerationStructure(AccelerationStructure &&other) :
 	    allocator(other.allocator),
-	    structure(other.structure)
+	    structure(other.structure),
+		info(other.info),
+		geometry(other.geometry)
 	{
 		other.structure = nullptr;
 	}
@@ -312,6 +307,13 @@ struct AccelerationStructure
 	~AccelerationStructure()
 	{
 		if (structure) allocator.destroy(structure);
+	}
+
+	void create()
+	{
+		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
+		VkFlags memoryProperties = GPUVisible::flags;
+		allocator.allocate(createInfo, &structure, memoryProperties);
 	}
 
 	size_t getScratchMemorySize()
@@ -334,6 +336,8 @@ struct AccelerationStructure
 	{
 		allocator       = other.allocator;
 		structure       = other.structure;
+		info            = other.info;
+		geometry        = other.geometry;
 		other.structure = nullptr;
 	}
 

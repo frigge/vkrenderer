@@ -21,14 +21,10 @@ ParserState& advance(ParserState &state)
 	return state;
 }
 
-void report_parser_error(const ParserState &state, const std::string msg)
+std::string report_parser_error(const ParserState &state, const std::string msg)
 {
-	auto err = fmt::format("[{}:{}:{}] ERROR: {}",
-	                       state.filename,
-	                       state.line,
-	                       state.col,
-	                       msg);
-	throw std::runtime_error(err);
+	return fmt::format(
+	    "[{}:{}:{}] ERROR: {}", state.filename, state.line, state.col, msg);
 }
 
 bool parse_bool(std::string_view val)
@@ -68,6 +64,18 @@ void consume_all_ignorable(ParserState &state)
 {
 	assert(state.i < state.str.size());
 	while (consume_comment(state) || consume_whitespace(state));
+}
+
+std::string_view peek_next_token(ParserState state)
+{
+	assert(state.i < state.str.size());
+	consume_all_ignorable(state);
+	const char *token_start = &state.str[state.i];
+	size_t      cnt         = 0;
+	for (; state.i < state.str.size() && !is_end_of_token(state.str[state.i]);
+	     advance(state), ++cnt);
+
+	return std::string_view(token_start, cnt);
 }
 
 std::string_view parse_next_token(ParserState &state)
@@ -135,8 +143,8 @@ void parse_file(ParserState &      prev_state,
 	std::ifstream graph_file(filename, std::ios_base::ate);
 
 	if (!graph_file) {
-		report_parser_error(
-		    prev_state, fmt::format("Graph file \"{}\" not found", filename));
+		throw std::runtime_error(report_parser_error(
+		    prev_state, fmt::format("Graph file \"{}\" not found", filename)));
 	}
 
 	size_t end = graph_file.tellg();
@@ -209,7 +217,7 @@ void parse_key_values(ParserState &state, Node &node)
 			    "Unexpected token; expected '=', "
 			    "but got '{}'",
 			    t);
-			report_parser_error(state, err);
+			throw std::runtime_error(report_parser_error(state, err));
 		}
 		advance(state);  // jump over '='
 		consume_all_ignorable(state);
