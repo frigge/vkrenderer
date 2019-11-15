@@ -164,6 +164,7 @@ struct Image
 {
 	uint32_t            width;
 	uint32_t            height;
+	uint32_t            depth;
 	uint32_t            levels;
 	vk::Image           image;
 	vk::ImageView       view;
@@ -178,6 +179,7 @@ struct Image
 	      vk::Device           device,
 	      uint32_t             width,
 	      uint32_t             height,
+	      uint32_t             depth,
 	      uint32_t             levels,
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
@@ -188,7 +190,13 @@ struct Image
 	    device(device),
 	    allocator(allocator)
 	{
-		info.setImageType(vk::ImageType::e2D)
+		auto imageType     = vk::ImageType::e2D;
+		auto imageViewType = vk::ImageViewType::e2D;
+		if (depth > 1) {
+			imageType     = vk::ImageType::e3D;
+			imageViewType = vk::ImageViewType::e3D;
+		}
+		info.setImageType(imageType)
 		    .setMipLevels(levels)
 		    .setArrayLayers(1)
 		    .setFormat(format)
@@ -197,7 +205,7 @@ struct Image
 		    .setSharingMode(vk::SharingMode::eExclusive)
 		    .extent.setWidth(width)
 		    .setHeight(height)
-		    .setDepth(1);
+		    .setDepth(depth);
 
 		VmaAllocationCreateInfo createInfo = {};
 		createInfo.requiredFlags           = GPUVisible::flags;
@@ -215,7 +223,7 @@ struct Image
 
 		vk::ImageViewCreateInfo viewInfo;
 		viewInfo.setImage(image)
-		    .setViewType(vk::ImageViewType::e2D)
+		    .setViewType(imageViewType)
 		    .setFormat(format)
 		    .setSubresourceRange({aspect, 0, 1, 0, 1});
 
@@ -278,6 +286,7 @@ struct DepthImage : Image
 	          device,
 	          width,
 	          height,
+			  1,
 			  1,
 	          vk::Format::eD32Sfloat,
 	          vk::ImageUsageFlagBits::eDepthStencilAttachment,

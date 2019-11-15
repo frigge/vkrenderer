@@ -45,6 +45,7 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	                          &renderer,
 	                          width,
 	                          height,
+							  1,
 	                          vk::ImageUsageFlagBits::eSampled |
 	                              vk::ImageUsageFlagBits::eTransferDst);
 

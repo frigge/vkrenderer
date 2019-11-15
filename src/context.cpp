@@ -99,9 +99,12 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	enableExtension(enabledInstanceExtensions,
 	                "VK_KHR_get_physical_device_properties2");
 
+	appInfo.setPApplicationName("mtstudio")
+	    .setPEngineName("mtstudio")
+	    .setApiVersion(VK_API_VERSION_1_1);
 	vk::InstanceCreateInfo instanceCreateInfo = {
 	    vk::InstanceCreateFlags(),
-	    nullptr,  // const vk::ApplicationInfo* pApplicationInfo;
+	    &appInfo,
 	    uint32_t(layers.size()),  // uint32_t enabledLayerNameCount;
 	    layers.data(),            // const char* const* ppEnabledLayerNames;
 	    uint32_t(enabledInstanceExtensions

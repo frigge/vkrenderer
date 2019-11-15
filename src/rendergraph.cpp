@@ -222,6 +222,7 @@ void ImageNode::createImage(Graph *             graph,
                             Renderer *          renderer,
                             uint32_t            width,
                             uint32_t            height,
+                            uint32_t            depth,
                             vk::ImageUsageFlags imageUsage,
                             bool                setLayout)
 {
@@ -231,13 +232,14 @@ void ImageNode::createImage(Graph *             graph,
 		idx.push_back(graph->imageStore.size());
 	}
 	graph->imageStore.emplace_back(renderer->ctx.allocator,
-									*renderer->ctx.dev,
-									width,
-									height,
-									1,
-									vk::Format(format),
-									imageUsage,
-									vk::ImageAspectFlagBits::eColor);
+	                               *renderer->ctx.dev,
+	                               width,
+	                               height,
+	                               depth,
+	                               1,
+	                               vk::Format(format),
+	                               imageUsage,
+	                               vk::ImageAspectFlagBits::eColor);
 
 #ifdef DEBUG
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -290,6 +292,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			    *renderer->ctx.dev,
 			    width,
 			    height,
+				1,
 			    1,
 			    vk::Format(format),
 				imageUsage,
@@ -416,6 +419,7 @@ vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
 	    *renderer->ctx.dev,
 	    tx.width(),
 	    tx.height(),
+		1,
 	    tx.levels(),
 	    format,
 	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
@@ -745,6 +749,11 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 			    renderer->ctx.dldi);
 
 			for (uint32_t i = 0; i < shaders.size(); ++i) {
+				if (vk::ShaderStageFlags(shaders[i].stage) &
+				    vk::ShaderStageFlagBits::eClosestHitNV) {
+					hitShaderOffset =
+					    i * raytracingProperties.shaderGroupHandleSize;
+				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
 				    vk::ShaderStageFlagBits::eAnyHitNV) {
 					hitShaderOffset =
@@ -1132,6 +1141,17 @@ void Graph::applyRenderPassQueue(Renderer *           renderer,
 void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
+	for (auto &imageNode : imageNodes) {
+		if (imageNode.width > 0) {
+			imageNode.createImage(this,
+			                      renderer,
+			                      imageNode.width,
+			                      imageNode.height,
+			                      imageNode.depth,
+			                      vk::ImageUsageFlagBits::eStorage |
+			                          vk::ImageUsageFlagBits::eSampled);
+		}
+	}
 	for (auto &asset : assetNodes) { asset.init(this, renderer); }
 	for (auto &accelerationStructureNode : accelerationStructureNodes) {
 		accelerationStructureNode.init(this, renderer);

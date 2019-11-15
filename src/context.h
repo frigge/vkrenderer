@@ -132,4 +132,5 @@ struct Device
 	std::vector<const char *> layers;
 	hashset<String>  deviceExtensions;
 	hashset<String>  instanceExtensions;
+	vk::ApplicationInfo appInfo;
 };

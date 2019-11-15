@@ -80,6 +80,7 @@ struct ImageNode
 	                 Renderer *          renderer,
 	                 uint32_t            width,
 	                 uint32_t            height,
+	                 uint32_t            depth,
 	                 vk::ImageUsageFlags imageUsage =
 	                     vk::ImageUsageFlagBits::eColorAttachment |
 	                     vk::ImageUsageFlagBits::eSampled,
@@ -94,6 +95,7 @@ struct ImageNode
 	std::vector<uint32_t>      idx;
 	uint32_t                   width{0};
 	uint32_t                   height{0};
+	uint32_t                   depth{1};
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
 	bool                       transferDst{false};
@@ -252,9 +254,9 @@ struct PipelineNode
 	PipelineType            type{PipelineType::Graphics};
 
 	Buffer shaderBindingTable;
-	size_t raygenShaderOffset;
-	size_t missShaderOffset;
-	size_t hitShaderOffset;
+	size_t raygenShaderOffset{0};
+	size_t missShaderOffset{0};
+	size_t hitShaderOffset{0};
 };
 
 struct RenderPassNode
