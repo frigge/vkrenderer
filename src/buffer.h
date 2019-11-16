@@ -348,6 +348,7 @@ struct AccelerationStructure
 		info            = other.info;
 		geometry        = other.geometry;
 		other.structure = nullptr;
+		return *this;
 	}
 
 	AccelerationStructureAllocatorHelper allocator;
