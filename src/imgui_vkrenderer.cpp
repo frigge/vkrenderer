@@ -54,10 +54,14 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 
 	auto &posNode = graph.getVertexAttributeNode("vertex");
 
-	posNode.buffer = VertexBuffer(
-		renderer.ctx.allocator, 10000 * sizeof(ImDrawVert), HostVisible::flags);
+	posNode.buffer =
+	    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+	                 10000 * sizeof(ImDrawVert),
+	                 HostVisible::flags);
 	imguiAssetNode.indexBuffer =
-		IndexBuffer(renderer.ctx.allocator, 10000 * sizeof(ImDrawIdx), HostVisible::flags);
+	    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+	                10000 * sizeof(ImDrawIdx),
+	                HostVisible::flags);
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui");
 
@@ -110,12 +114,16 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &posNode        = graph.getVertexAttributeNode("vertex");
 
 	if (posNode.buffer.ref.size < vertex_size)
-		posNode.buffer = VertexBuffer(
-		    renderer.ctx.allocator, vertex_size, HostVisible::flags);
+		posNode.buffer =
+		    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+		                 vertex_size,
+		                 HostVisible::flags);
 
 	if (imguiAssetNode.indexBuffer.ref.size < index_size)
 		imguiAssetNode.indexBuffer =
-		    IndexBuffer(renderer.ctx.allocator, index_size, HostVisible::flags);
+		    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+		                index_size,
+		                HostVisible::flags);
 
 	// Upload vertex/index data into a single contiguous GPU buffer
     {

@@ -20,16 +20,16 @@ struct BufferRef
 	size_t     size;
 };
 
-template<typename AllocatorHelper=VmaAllocatorHelper>
-struct BufferT
+struct Buffer
 {
-	BufferT() = default;
+	Buffer() = default;
 
-	BufferT(AllocatorHelper      alloc,
-	        size_t               size,
-	        vk::BufferUsageFlags usage,
-	        VkFlags              memoryProperties) :
-	    allocator(alloc)
+	template<typename Allocator>
+	Buffer(Allocator          &&allocator,
+	       size_t               size,
+	       vk::BufferUsageFlags usage,
+	       VkFlags              memoryProperties,
+	       bool                 external = false)
 	{
 		ref.size = size;
 		info.setSize(size).setUsage(usage).setSharingMode(
@@ -37,38 +37,52 @@ struct BufferT
 
 		assert(usage);
 		allocator.allocate(info, &ref.vkbuffer, ref.size, memoryProperties);
+		if constexpr (allocator.type == VulkanAllocationType::EXTERN_VISIBLE) {
+			cuda_visible_allocator = std::forward<Allocator>(allocator);
+		}
+		else {
+			vma_allocator = std::forward<Allocator>(allocator);
+		}
 	}
 
-	BufferT(const BufferT &other) = delete;
+	Buffer(const Buffer &other) = delete;
 
-	BufferT(BufferT &&other) :
+	Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),
-	    allocator(other.allocator)
+	    cuda_visible_allocator(other.cuda_visible_allocator),
+	    vma_allocator(other.vma_allocator)
 	{
 		other.ref.vkbuffer = nullptr;
 	}
 
-	~BufferT()
+	~Buffer()
 	{
 		destroy();
 	}
 
 	void destroy()
 	{
-		if (ref.vkbuffer) allocator.destroy(ref.vkbuffer);
+		if (ref.vkbuffer)
+			{
+				if (cuda_visible_allocator.allocator)
+					cuda_visible_allocator.destroy(ref.vkbuffer);
+				else
+					vma_allocator.destroy(ref.vkbuffer);
+			}
 		ref.vkbuffer = nullptr;
 	}
 
-	BufferT &operator=(const BufferT &other) = delete;
-	BufferT &operator                       =(BufferT &&other)
+	Buffer &operator=(const Buffer &other) = delete;
+	Buffer &operator                       =(Buffer &&other)
 	{
 		if (ref.vkbuffer) destroy();
 
-		ref                = other.ref;
-		other.ref.vkbuffer = nullptr;
-		info               = other.info;
-		allocator          = other.allocator;
+		ref                    = other.ref;
+		other.ref.vkbuffer     = nullptr;
+		info                   = other.info;
+		cuda_visible_allocator = other.cuda_visible_allocator;
+		vma_allocator          = other.vma_allocator;
 
 		return *this;
 	}
@@ -76,17 +90,17 @@ struct BufferT
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
-	AllocatorHelper allocator;
+	CudaAccessibleAllocator cuda_visible_allocator{nullptr};
+	VmaVulkanAllocator      vma_allocator{nullptr};
 };
-
-using Buffer = BufferT<>;
 
 struct StagingBuffer : Buffer
 {
-	StagingBuffer(VmaAllocator allocator,
-	              size_t       size,
-	              VkFlags      memoryProperties = HostVisible::flags) :
-	    Buffer({allocator},
+	template<typename Allocator>
+	StagingBuffer(Allocator allocator,
+	              size_t    size,
+	              VkFlags   memoryProperties = HostVisible::flags) :
+	    Buffer(allocator,
 	           size,
 	           vk::BufferUsageFlagBits::eTransferSrc,
 	           memoryProperties)
@@ -104,12 +118,18 @@ struct BufferMapper
 	    buffer(buffer),
 	    device(device)
 	{
-		buffer.allocator.map(&data);
+		if (buffer.vma_allocator.allocator)
+			buffer.vma_allocator.map(&data);
+		else
+			buffer.cuda_visible_allocator.map(&data);
 	}
 
 	~BufferMapper()
 	{
-		buffer.allocator.unmap();
+		if (buffer.vma_allocator.allocator)
+			buffer.vma_allocator.unmap();
+		else
+			buffer.cuda_visible_allocator.unmap();
     }
 };
 
@@ -117,10 +137,11 @@ struct VertexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	VertexBuffer(VmaAllocator allocator,
-	             uint32_t     size,
-	             VkFlags      memoryProperties = GPUVisible::flags) :
-	    Buffer({allocator},
+	template<typename Allocator>
+	VertexBuffer(Allocator allocator,
+	             uint32_t  size,
+	             VkFlags   memoryProperties = GPUVisible::flags) :
+	    Buffer(allocator,
 	           size,
 	           vk::BufferUsageFlagBits::eTransferDst |
 	               vk::BufferUsageFlagBits::eVertexBuffer,
@@ -133,10 +154,11 @@ struct IndexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	IndexBuffer(VmaAllocator allocator,
-	            size_t       size,
-	            VkFlags      memoryProperties = GPUVisible::flags) :
-	    Buffer({allocator},
+	template<typename Allocator>
+	IndexBuffer(Allocator allocator,
+	            size_t    size,
+	            VkFlags   memoryProperties = GPUVisible::flags) :
+	    Buffer(allocator,
 	           size,
 	           vk::BufferUsageFlagBits::eTransferDst |
 	               vk::BufferUsageFlagBits::eIndexBuffer,
@@ -149,10 +171,11 @@ struct UniformBuffer : Buffer
 {
 	using Buffer::Buffer;
 
-	UniformBuffer(VmaAllocator allocator,
-	              size_t       size,
-	              VkFlags      memoryProperties = HostVisible::flags) :
-	    Buffer({allocator},
+	template<typename Allocator>
+	UniformBuffer(Allocator allocator,
+	              size_t    size,
+	              VkFlags   memoryProperties = HostVisible::flags) :
+	    Buffer(allocator,
 	           size,
 	           vk::BufferUsageFlagBits::eUniformBuffer,
 	           memoryProperties)
@@ -298,7 +321,7 @@ struct DepthImage : Image
 struct AccelerationStructure
 {
 	AccelerationStructure() {}
-	AccelerationStructure(AccelerationStructureAllocatorHelper allocator) :
+	AccelerationStructure(AccelerationStructureAllocator allocator) :
 	    allocator(allocator)
 	{
 	}
@@ -351,10 +374,10 @@ struct AccelerationStructure
 		return *this;
 	}
 
-	AccelerationStructureAllocatorHelper allocator;
-	vk::AccelerationStructureNV          structure;
-	vk::AccelerationStructureInfoNV      info;
-	vk::GeometryNV                       geometry;
+	AccelerationStructureAllocator  allocator;
+	vk::AccelerationStructureNV     structure;
+	vk::AccelerationStructureInfoNV info;
+	vk::GeometryNV                  geometry;
 };
 
 struct OneShotCommandBuffer

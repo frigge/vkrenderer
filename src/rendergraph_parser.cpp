@@ -121,10 +121,13 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 	for (const auto &node : nodes) {
 		if (node.type != NODETYPE_Buffer) continue;
 		for (const auto &kv : node.settings) {
+			auto &uboNode = graph.getBufferNode(std::string(node.name));
 			if (kv.key == "size") {
 				size_t size      = std::atoi(std::string(kv.value).data());
-				auto & uboNode   = graph.getBufferNode(std::string(node.name));
 				uboNode.byteSize = size;
+			}
+			if (kv.key == "external") {
+				uboNode.external = true;
 			}
 		}
 	}

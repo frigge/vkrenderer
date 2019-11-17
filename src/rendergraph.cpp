@@ -34,7 +34,7 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	assert(indexBuffer.size);
 
 	bottomLevel =
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator);
+	    AccelerationStructure(&renderer->ctx.simple_allocator);
 
 	bottomLevel.geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
 	    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
@@ -59,7 +59,7 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 void AccelerationStructureNode::createTopLevel(Renderer *renderer)
 {
 	topLevel =
-	    AccelerationStructureAllocatorHelper(&renderer->ctx.custom_allocator);
+	    AccelerationStructure(&renderer->ctx.simple_allocator);
 
 	topLevel.info
 	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
@@ -80,11 +80,11 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	size_t totalScratchBufferSize = std::max(
 	    topLevel.getScratchMemorySize(), bottomLevel.getScratchMemorySize());
 
-	Buffer scratchBuffer({renderer->ctx.allocator},
+	Buffer scratchBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                     totalScratchBufferSize,
 	                     vk::BufferUsageFlagBits::eRayTracingNV,
 	                     GPUVisible::flags);
-	Buffer instanceData({renderer->ctx.allocator},
+	Buffer instanceData(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                    1 * sizeof(VkGeometryInstanceNV),
 	                    vk::BufferUsageFlagBits::eRayTracingNV,
 	                    HostVisible::flags);
@@ -231,7 +231,7 @@ void ImageNode::createImage(Graph *             graph,
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		idx.push_back(graph->imageStore.size());
 	}
-	graph->imageStore.emplace_back(renderer->ctx.allocator,
+	graph->imageStore.emplace_back(renderer->ctx.vma_allocator,
 	                               *renderer->ctx.dev,
 	                               width,
 	                               height,
@@ -288,7 +288,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 
 			idx.push_back(graph->imageStore.size());
 			graph->imageStore.emplace_back(
-			    renderer->ctx.allocator,
+			    renderer->ctx.vma_allocator,
 			    *renderer->ctx.dev,
 			    width,
 			    height,
@@ -323,7 +323,8 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 	for (const auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
 		if (attrib.size > 0 &&! attrib.buffer.ref.vkbuffer) {
-			attrib.buffer = VertexBuffer(renderer->ctx.allocator, attrib.size);
+			attrib.buffer = VertexBuffer(
+			    VmaVulkanAllocator{renderer->ctx.vma_allocator}, attrib.size);
 		}
 		if (!attrib.data.empty()) {
 			RenderGraph::AssetNode::uploadData(
@@ -354,7 +355,7 @@ void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
 	if (objects.meshData.perTriangle.indices.empty())
 		return;
 	indexBuffer = IndexBuffer(
-	    renderer->ctx.allocator,
+	    VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	    objects.meshData.perTriangle.indices.size() * sizeof(uint32_t));
 
 	RenderGraph::AssetNode::uploadData(
@@ -364,9 +365,9 @@ void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
 void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 {
 	auto device    = *renderer->ctx.dev;
-	auto allocator = renderer->ctx.allocator;
+	auto allocator = renderer->ctx.vma_allocator;
 
-	StagingBuffer stagingBuffer(allocator, tx.size());
+	StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, tx.size());
 
 	{
 		BufferMapper mapper(device, stagingBuffer);
@@ -415,7 +416,7 @@ vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
 	vk::Format format = (vk::Format)tx.format();
 
 	texture_storage.emplace_back(
-	    renderer->ctx.allocator,
+	    renderer->ctx.vma_allocator,
 	    *renderer->ctx.dev,
 	    tx.width(),
 	    tx.height(),
@@ -473,8 +474,9 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 	}
 
 	if (!objects.textures.empty()) {
-		txIndicesBuffer = UniformBuffer(renderer->ctx.allocator,
-		                                sizeof(textureIndices));
+		txIndicesBuffer =
+		    UniformBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+		                  sizeof(textureIndices));
 
 		for (size_t i = 0; i < renderer->ctx.swapchain.images.size();
 		     ++i) {
@@ -525,7 +527,7 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 
 	size_t indirectBufferSize = objects.meshData.perObject.vertexCnt.size() *
 	                            sizeof(VkDrawIndexedIndirectCommand);
-	indirectBuffer = Buffer({renderer->ctx.allocator},
+	indirectBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                        indirectBufferSize,
 	                        vk::BufferUsageFlagBits::eIndirectBuffer,
 	                        HostVisible::flags);
@@ -553,10 +555,11 @@ void BufferNode::createBuffer(Renderer *renderer)
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
 			memoryProperties = HostVisible::flags;
-		buffers.push_back(Buffer({renderer->ctx.allocator},
+		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 		                         byteSize,
 		                         vk::BufferUsageFlags(usage),
-		                         memoryProperties));
+		                         memoryProperties,
+		                         true));
 		bufferRefs.push_back(buffers.back().ref);
 	}
 }
@@ -734,7 +737,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			shaderBindingTable = Buffer({renderer->ctx.allocator},
+			shaderBindingTable = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 			                            shaders.size() * raytracingProperties.shaderGroupHandleSize,
 			                            vk::BufferUsageFlagBits::eRayTracingNV,
 			                            HostVisible::flags);

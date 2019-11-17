@@ -125,10 +125,10 @@ struct AssetNode
 	static void uploadData(Renderer *renderer, const std::vector<T> &data, Buffer &buffer)
 	{
 		auto device    = *renderer->ctx.dev;
-		auto allocator = renderer->ctx.allocator;
+		auto allocator = renderer->ctx.vma_allocator;
 
 		size_t        sizeInBytes = data.size() * sizeof(T);
-		StagingBuffer stagingBuffer(allocator, sizeInBytes);
+		StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, sizeInBytes);
 
 		{
 			BufferMapper mapper(device, stagingBuffer);
@@ -185,10 +185,11 @@ struct BufferNode
 	void createBuffer(Renderer *renderer);
 
 	std::string            name;
-	size_t                 byteSize;
 	std::vector<Buffer>    buffers;
 	std::vector<BufferRef> bufferRefs;
 	VkBufferUsageFlags     usage;
+	size_t                 byteSize;
+	bool                   external{false};
 };
 
 enum class PipelineType {

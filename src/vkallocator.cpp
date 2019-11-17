@@ -1,6 +1,6 @@
 #include "vkallocator.h"
 
-VkAllocatorAllocation VkAllocator::allocate(
+VkAllocatorAllocation SimpleVulkanAllocator::allocate(
     vk::MemoryRequirements memoryRequirements, VkFlags memoryProperties)
 {
 	auto memProperties = physicalDevice.getMemoryProperties();
@@ -27,10 +27,10 @@ VkAllocatorAllocation VkAllocator::allocate(
 	return allocation;
 }
 
-void VkAllocator::createBuffer(vk::BufferCreateInfo &info,
-                               vk::Buffer *          buffer,
-                               size_t                size,
-                               VkFlags               memoryProperties)
+void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
+                                         vk::Buffer *          buffer,
+                                         size_t                size,
+                                         VkFlags               memoryProperties)
 {
 	*buffer = device.createBuffer(info);
 	vk::MemoryRequirements memoryRequirements =
@@ -41,12 +41,12 @@ void VkAllocator::createBuffer(vk::BufferCreateInfo &info,
 	device.bindBufferMemory(*buffer, allocation.memory, 0);
 }
 
-void VkAllocator::free(VkAllocatorAllocation allocation)
+void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 {
 	device.freeMemory(allocation.memory);
 }
 
-void AccelerationStructureAllocatorHelper::allocate(
+void AccelerationStructureAllocator::allocate(
     vk::AccelerationStructureCreateInfoNV &info,
     vk::AccelerationStructureNV *          accelerationStructure,
     VkFlags                                memoryProperties)
@@ -68,7 +68,7 @@ void AccelerationStructureAllocatorHelper::allocate(
 	    {memoryInfo}, allocator->dldi);
 }
 
-void AccelerationStructureAllocatorHelper::destroy(
+void AccelerationStructureAllocator::destroy(
     vk::AccelerationStructureNV acc)
 {
 	allocator->device.destroyAccelerationStructureNV(
