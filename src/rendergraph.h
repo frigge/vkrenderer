@@ -67,6 +67,8 @@ struct DescriptorSetNode
 
 struct VertexAttributeNode
 {
+	void createBuffer(Renderer *renderer);
+
 	std::string             name;
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
@@ -76,20 +78,10 @@ struct VertexAttributeNode
 
 struct ImageNode
 {
-	void createImage(Graph *             graph,
-	                 Renderer *          renderer,
-	                 uint32_t            width,
-	                 uint32_t            height,
-	                 uint32_t            depth,
-	                 vk::ImageUsageFlags imageUsage =
-	                     vk::ImageUsageFlagBits::eColorAttachment |
-	                     vk::ImageUsageFlagBits::eSampled,
-	                 bool setLayout = true);
-
-	void createImagePerSwapchain(Graph *   graph,
-	                             Renderer *renderer,
-	                             uint32_t  width,
-	                             uint32_t  height);
+	void createImage(Graph *graph, Renderer *renderer, bool setLayout = true);
+	void createImagePerSwapchain(Graph *             graph,
+	                             Renderer *          renderer,
+	                             vk::ImageUsageFlags imageUsage);
 
 	std::string                name;
 	std::vector<uint32_t>      idx;
@@ -98,7 +90,12 @@ struct ImageNode
 	uint32_t                   depth{1};
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
-	bool                       transferDst{false};
+	bool                       transfer_destination{false};
+	bool                       storage{false};
+	bool                       sampled{false};
+	bool                       color_attachment{false};
+	bool                       inherit_swapchain_resolution{false};
+	bool                       per_swapchain_image{false};
 };
 
 struct RenderPassNode;
@@ -128,6 +125,8 @@ struct AssetNode
 		auto allocator = renderer->ctx.allocator;
 
 		size_t        sizeInBytes = data.size() * sizeof(T);
+		if (!sizeInBytes) return;
+
 		StagingBuffer stagingBuffer(allocator, sizeInBytes);
 
 		{
@@ -271,8 +270,6 @@ struct RenderPassNode
 	                                        uint32_t  i);
 
 	void defaultDraw(Graph *graph, Renderer *renderer, uint32_t i);
-
-	void initImages(Graph *graph, Renderer *renderer);
 
 	void buildDependencyList(
 	    Graph *                                graph,

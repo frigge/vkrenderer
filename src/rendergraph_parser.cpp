@@ -159,17 +159,13 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 				imageNode.format = parse_format(kv.value);
 			}
 			if (kv.key == "transfer_destination") {
-				imageNode.transferDst = parse_bool(kv.value);
+				imageNode.transfer_destination = parse_bool(kv.value);
 			}
-			if (kv.key == "transfer_destination") {
-				imageNode.transferDst = parse_bool(kv.value);
+			if (kv.key == "per_swapchain_image") {
+				imageNode.per_swapchain_image = parse_bool(kv.value);
 			}
-			if (kv.key == "size") {
-				kv.value_parser.str = kv.value;
-				imageNode.width     = std::atoi(
-                    std::string(parse_next_token(kv.value_parser)).c_str());
-				imageNode.height = std::atoi(
-				    std::string(parse_next_token(kv.value_parser)).c_str());
+			if (kv.key == "inherit_swapchain_resolution") {
+				imageNode.inherit_swapchain_resolution = parse_bool(kv.value);
 			}
 		}
 	}
@@ -317,12 +313,16 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					std::string name(parse_next_token(kv.value_parser));
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
+
+					auto imageIdx =
+					    get_node_idx(graph.imageNodeMap,
+					                 "ImageNode",
+					                 name,
+					                 report_parser_error(kv.value_parser, ""));
+
+					graph.imageNodes[imageIdx].sampled = true;
 					descriptorSetNode.descriptors.push_back(
-					    {get_node_idx(graph.imageNodeMap,
-					                  "ImageNode",
-					                  name,
-					                  report_parser_error(kv.value_parser,
-					                  "")),
+					    {imageIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eCombinedImageSampler,
 					     shaderStages});
@@ -334,6 +334,14 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					std::string name(parse_next_token(kv.value_parser));
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
+
+					auto imageIdx =
+					    get_node_idx(graph.imageNodeMap,
+					                 "ImageNode",
+					                 name,
+					                 report_parser_error(kv.value_parser, ""));
+
+					graph.imageNodes[imageIdx].storage = true;
 					descriptorSetNode.descriptors.push_back(
 					    {get_node_idx(graph.imageNodeMap,
 					                  "ImageNode",
@@ -373,8 +381,11 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 			if (kv.key == "assets") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-					uint32_t assetNodeIdx = graph.assetNodeMap[std::string(
-					    parse_next_token(kv.value_parser))];
+					uint32_t assetNodeIdx = get_node_idx(
+					    graph.assetNodeMap,
+					    "AssetNode",
+					    std::string(parse_next_token(kv.value_parser)),
+					    report_parser_error(kv.value_parser, ""));
 					pipelineNode.assets.emplace_back(assetNodeIdx);
 				}
 			}
@@ -544,8 +555,17 @@ void parse_renderpass_nodes(Graph &            graph,
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto output_name = parse_next_token(kv.value_parser);
-					renderPassNode.outputs.push_back(
-					    graph.imageNodeMap[std::string(output_name)]);
+					auto imageNodeIdx =
+					    get_node_idx(graph.imageNodeMap,
+					                 "ImageNode",
+					                 std::string(output_name),
+					                 report_parser_error(kv.value_parser, ""));
+
+					auto &imageNode = graph.imageNodes[imageNodeIdx];
+					imageNode.color_attachment = true;
+					imageNode.inherit_swapchain_resolution = true;
+					imageNode.per_swapchain_image          = true;
+					renderPassNode.outputs.push_back(imageNodeIdx);
 				}
 			}
 

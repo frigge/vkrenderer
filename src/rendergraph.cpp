@@ -218,15 +218,40 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
-void ImageNode::createImage(Graph *             graph,
-                            Renderer *          renderer,
-                            uint32_t            width,
-                            uint32_t            height,
-                            uint32_t            depth,
-                            vk::ImageUsageFlags imageUsage,
-                            bool                setLayout)
+void VertexAttributeNode::createBuffer(Renderer *renderer)
 {
-	if (transferDst) imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
+	if (size > 0 && !buffer.ref.vkbuffer) {
+		buffer = VertexBuffer(renderer->ctx.allocator, size);
+	}
+	if (!data.empty()) {
+		RenderGraph::AssetNode::uploadData(
+		    renderer, data, buffer);
+	}
+}
+
+void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
+{
+	if (!views.empty()) return;
+	if (name == "swapchain") {
+		inherit_swapchain_resolution = true;
+		per_swapchain_image          = true;
+	}
+	if (inherit_swapchain_resolution) {
+		width  = renderer->ctx.swapchain.width;
+		height = renderer->ctx.swapchain.height;
+	}
+
+	vk::ImageUsageFlags imageUsage;
+	if (color_attachment) imageUsage |= vk::ImageUsageFlagBits::eColorAttachment;
+	if (sampled) imageUsage |= vk::ImageUsageFlagBits::eSampled;
+	if (storage) imageUsage |= vk::ImageUsageFlagBits::eStorage;
+	if (transfer_destination)
+		imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
+
+	if (per_swapchain_image) {
+		createImagePerSwapchain(graph, renderer, imageUsage);
+		return;
+	}
 
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		idx.push_back(graph->imageStore.size());
@@ -255,12 +280,16 @@ void ImageNode::createImage(Graph *             graph,
 		                         *renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 
+		vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+		if (!sampled && storage)
+			newLayout = vk::ImageLayout::eGeneral;
+
 		renderer->ctx.setColorImageLayoutTransition(
 		    cmd.cmd,
 		    graph->imageStore.back().image,
 		    1,
 		    vk::ImageLayout::eUndefined,
-		    vk::ImageLayout::eShaderReadOnlyOptimal);
+		    newLayout);
 	}
 
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -270,29 +299,24 @@ void ImageNode::createImage(Graph *             graph,
 
 void ImageNode::createImagePerSwapchain(Graph *             graph,
                                         Renderer *          renderer,
-                                        uint32_t            width,
-                                        uint32_t            height)
+                                        vk::ImageUsageFlags imageUsage)
 {
 	OneShotCommandBuffer cmd{*renderer->ctx.dev,
 	                         *renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
 
-	vk::ImageUsageFlags imageUsage = vk::ImageUsageFlagBits::eColorAttachment |
-	                                 vk::ImageUsageFlagBits::eSampled;
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		if (name == "swapchain") {
 			format = renderer->ctx.getSwapchainFormat().format;
 			views.push_back(*renderer->ctx.swapchain.views[i]);
 		} else {
-			if (transferDst) imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
-
 			idx.push_back(graph->imageStore.size());
 			graph->imageStore.emplace_back(
 			    renderer->ctx.allocator,
 			    *renderer->ctx.dev,
 			    width,
 			    height,
-				1,
+				depth,
 			    1,
 			    vk::Format(format),
 				imageUsage,
@@ -306,12 +330,16 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 #endif
+			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+			if (!sampled && storage)
+				newLayout = vk::ImageLayout::eGeneral;
+
 			renderer->ctx.setColorImageLayoutTransition(
 			    cmd.cmd,
 			    graph->imageStore.back().image,
 			    1,
 			    vk::ImageLayout::eUndefined,
-			    vk::ImageLayout::eShaderReadOnlyOptimal);
+			    newLayout);
 
 			views.push_back(graph->imageStore.back().view);
 		}
@@ -321,14 +349,8 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
-		auto &attrib = graph->vertexAttributeNodes[attribIdx];
-		if (attrib.size > 0 &&! attrib.buffer.ref.vkbuffer) {
-			attrib.buffer = VertexBuffer(renderer->ctx.allocator, attrib.size);
-		}
-		if (!attrib.data.empty()) {
-			RenderGraph::AssetNode::uploadData(
-			    renderer, attrib.data, attrib.buffer);
-		}
+		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
+		attribNode.createBuffer(renderer);
 	}
 }
 
@@ -341,12 +363,16 @@ void AssetNode::bindAttributes(Graph *           graph,
 	buffers.reserve((vertexAttributes.size()));
 	for (auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
+		if (!attrib.buffer.ref.size) continue;
+
 		buffers.push_back(attrib.buffer.ref.vkbuffer);
 		offsets.push_back(0);
 	}
 
-	cmd.bindVertexBuffers(0, buffers, offsets);
-	cmd.bindIndexBuffer(indexBuffer.ref.vkbuffer, 0, indexType);
+	if (!buffers.empty()) {
+		cmd.bindVertexBuffers(0, buffers, offsets);
+		cmd.bindIndexBuffer(indexBuffer.ref.vkbuffer, 0, indexType);
+	}
 }
 
 void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
@@ -841,7 +867,7 @@ void PipelineNode::executeGraphics(Graph *           graph,
 			                        assetNode.indirectBuffer.ref.size /
 			                            sizeof(VkDrawIndexedIndirectCommand),
 			                        sizeof(VkDrawIndexedIndirectCommand));
-		} else {
+		} else if (assetNode.indexBuffer.ref.vkbuffer) {
 			cmd.drawIndexed(
 			    assetNode.indexBuffer.ref.size / sizeof(uint32_t),
 			    1,
@@ -927,18 +953,6 @@ RenderPassNode::RenderPassNode(std::string name, uint32_t width, uint32_t height
 {
 }
 
-void RenderPassNode::initImages(Graph *graph, Renderer *renderer)
-{
-	for (auto imageIdx : outputs) {
-		auto &imageNode = graph->imageNodes[imageIdx];
-		if (imageNode.views.empty()) {
-			uint32_t w = imageNode.width > 0 ? imageNode.width : width;
-			uint32_t h = imageNode.height > 0 ? imageNode.height : height;
-			imageNode.createImagePerSwapchain(graph, renderer, w, h);
-		}
-	}
-}
-
 void RenderPassNode::buildDependencyList(
     Graph *graph, const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages)
 {
@@ -969,7 +983,6 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	}
 	pass.clearSettings = clearSettings;
 
-	initImages(graph, renderer);
 	for (auto &outputIdx : outputs) {
 		auto &output = graph->imageNodes[outputIdx];
 		renderer->passes[renderPassIdx].addOutput(vk::Format(output.format),
@@ -1142,14 +1155,8 @@ void Graph::configureRenderer(Renderer *renderer)
 {
 	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
 	for (auto &imageNode : imageNodes) {
-		if (imageNode.width > 0) {
-			imageNode.createImage(this,
-			                      renderer,
-			                      imageNode.width,
-			                      imageNode.height,
-			                      imageNode.depth,
-			                      vk::ImageUsageFlagBits::eStorage |
-			                          vk::ImageUsageFlagBits::eSampled);
+		if (imageNode.width > 0 || imageNode.inherit_swapchain_resolution) {
+			imageNode.createImage(this, renderer);
 		}
 	}
 	for (auto &asset : assetNodes) { asset.init(this, renderer); }

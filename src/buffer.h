@@ -190,6 +190,8 @@ struct Image
 	    device(device),
 	    allocator(allocator)
 	{
+		assert(format);
+
 		auto imageType     = vk::ImageType::e2D;
 		auto imageViewType = vk::ImageViewType::e2D;
 		if (depth > 1) {
