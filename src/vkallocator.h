@@ -10,27 +10,36 @@ struct VkAllocatorAllocation
 	size_t           size;
 };
 
-struct VkAllocator
+enum class VulkanAllocationType
+{
+	DEFAULT,
+	EXTERN_VISIBLE
+};
+
+struct SimpleVulkanAllocator
 {
 	VkAllocatorAllocation allocate(vk::MemoryRequirements memoryRequirements,
 	                               VkFlags                memoryProperties);
 
-	void createBuffer(vk::BufferCreateInfo &info,
-	                  vk::Buffer *          buffer,
-	                  size_t                size,
-	                  VkFlags               memoryProperties);
+	virtual void createBuffer(vk::BufferCreateInfo &info,
+	                          vk::Buffer *          buffer,
+	                          size_t                size,
+	                          VkFlags               memoryProperties);
 
-	void free(VkAllocatorAllocation allocation);
+	virtual void free(VkAllocatorAllocation allocation);
+
+	virtual void map(void **data) {}
+	virtual void unmap() {}
 
 	vk::Device                device;
 	vk::PhysicalDevice        physicalDevice;
 	vk::DispatchLoaderDynamic dldi;
 };
 
-struct AccelerationStructureAllocatorHelper
+struct AccelerationStructureAllocator
 {
-	AccelerationStructureAllocatorHelper() = default;
-	AccelerationStructureAllocatorHelper(VkAllocator *allocator) :
+	AccelerationStructureAllocator() = default;
+	AccelerationStructureAllocator(SimpleVulkanAllocator *allocator) :
 	    allocator(allocator)
 	{
 	}
@@ -41,11 +50,11 @@ struct AccelerationStructureAllocatorHelper
 
 	void destroy(vk::AccelerationStructureNV acc);
 
-	VkAllocator *         allocator{nullptr};
-	VkAllocatorAllocation allocation;
+	SimpleVulkanAllocator *allocator{nullptr};
+	VkAllocatorAllocation  allocation;
 };
 
-struct CudaAccessibleMemoryAllocatorHelper
+struct CudaAccessibleAllocator
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              vk::Buffer *          buffer,
@@ -68,11 +77,14 @@ struct CudaAccessibleMemoryAllocatorHelper
 
 	void unmap() { allocator->device.unmapMemory(allocation.memory); }
 
-	VkAllocator *         allocator;
-	VkAllocatorAllocation allocation;
+	SimpleVulkanAllocator *               allocator;
+	VkAllocatorAllocation                 allocation;
+
+	static constexpr VulkanAllocationType type =
+	    VulkanAllocationType::EXTERN_VISIBLE;
 };
 
-struct VmaAllocatorHelper
+struct VmaVulkanAllocator
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              vk::Buffer *          buffer,
@@ -99,6 +111,8 @@ struct VmaAllocatorHelper
 
 	void unmap() { vmaUnmapMemory(allocator, allocation); }
 
-	VmaAllocator  allocator{nullptr};
-	VmaAllocation allocation{nullptr};
+	VmaAllocator                allocator{nullptr};
+	VmaAllocation               allocation{nullptr};
+
+	static constexpr VulkanAllocationType type = VulkanAllocationType::DEFAULT;
 };

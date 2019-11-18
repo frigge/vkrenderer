@@ -121,8 +121,8 @@ struct Device
 	vk::Queue graphicsQueue;
 	vk::Queue presentQueue;
 
-	VkAllocator  custom_allocator;
-	VmaAllocator allocator;
+	SimpleVulkanAllocator  simple_allocator;
+	VmaAllocator           vma_allocator;
 
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;

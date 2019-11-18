@@ -17,7 +17,7 @@ void RenderPass::init(Device &                   device,
 
 	if (depth) {
 		setDepthAttachment();
-		depthImage = DepthImage(device.allocator, *device.dev, width, height);
+		depthImage = DepthImage(device.vma_allocator, *device.dev, width, height);
 		device.setDepthImageLayoutTransition(depthImage.image);
 	}
 

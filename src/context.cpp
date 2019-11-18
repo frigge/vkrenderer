@@ -135,7 +135,7 @@ Device::~Device()
 	instance->destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
 #endif
 
-	vmaDestroyAllocator(allocator);
+	vmaDestroyAllocator(vma_allocator);
 	instance->destroySurfaceKHR(surface);
 }
 
@@ -150,11 +150,11 @@ void Device::initAllocator()
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
 	allocatorInfo.device                 = *dev;
-	vmaCreateAllocator(&allocatorInfo, &allocator);
+	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 
-	custom_allocator.device         = *dev;
-	custom_allocator.physicalDevice = physicalDevice;
-	custom_allocator.dldi           = dldi;
+	simple_allocator.device         = *dev;
+	simple_allocator.physicalDevice = physicalDevice;
+	simple_allocator.dldi           = dldi;
 }
 
 void Device::setupDebugCallback()
