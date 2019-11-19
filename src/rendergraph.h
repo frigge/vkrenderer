@@ -67,13 +67,13 @@ struct DescriptorSetNode
 
 struct VertexAttributeNode
 {
-	void createBuffer(Renderer *renderer);
+	void uploadToBuffer(Graph *graph, Renderer *renderer);
 
 	std::string             name;
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
-	VertexBuffer            buffer;
 	std::vector<float>      data;
+	uint32_t                bufferIdx;
 };
 
 struct ImageNode
@@ -211,6 +211,11 @@ struct PipelineNode
 	                     Renderer *        renderer,
 	                     uint32_t          i,
 	                     vk::CommandBuffer cmd);
+
+	void executeCompute(Graph *           graph,
+	                    Renderer *        renderer,
+	                    uint32_t          i,
+	                    vk::CommandBuffer cmd);
 
 	void executeRaytracing(Graph *           graph,
 	                       Renderer *        renderer,

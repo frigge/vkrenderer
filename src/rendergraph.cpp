@@ -27,7 +27,8 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	auto &vertexAttributeNode =
 	    graph->vertexAttributeNodes[assetNode.vertexAttributes[0]];
 
-	BufferRef vertexBuffer = vertexAttributeNode.buffer.ref;
+	auto &bufferNode = graph->bufferNodes[vertexAttributeNode.bufferIdx];
+	BufferRef vertexBuffer = bufferNode.buffers[0].ref;
 	BufferRef indexBuffer  = assetNode.indexBuffer.ref;
 
 	assert(vertexBuffer.size);
@@ -218,14 +219,16 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
-void VertexAttributeNode::createBuffer(Renderer *renderer)
+void VertexAttributeNode::uploadToBuffer(Graph *graph, Renderer *renderer)
 {
-	if (size > 0 && !buffer.ref.vkbuffer) {
-		buffer = VertexBuffer(renderer->ctx.allocator, size);
+	auto &bufferNode = graph->bufferNodes[bufferIdx];
+	if (size > 0 && bufferNode.buffers.empty()) {
+		bufferNode.buffers.emplace_back(VertexBuffer(
+		    VmaVulkanAllocator{renderer->ctx.vma_allocator}, size));
 	}
 	if (!data.empty()) {
 		RenderGraph::AssetNode::uploadData(
-		    renderer, data, buffer);
+		    renderer, data, bufferNode.buffers[0]);
 	}
 }
 
@@ -281,8 +284,8 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 		                         renderer->ctx.graphicsQueue};
 
 		vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-		if (!sampled && storage)
-			newLayout = vk::ImageLayout::eGeneral;
+		// if (!sampled && storage)
+		// 	newLayout = vk::ImageLayout::eGeneral;
 
 		renderer->ctx.setColorImageLayoutTransition(
 		    cmd.cmd,
@@ -331,8 +334,8 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			                                              renderer->ctx.dldi);
 #endif
 			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-			if (!sampled && storage)
-				newLayout = vk::ImageLayout::eGeneral;
+			// if (!sampled && storage)
+			// 	newLayout = vk::ImageLayout::eGeneral;
 
 			renderer->ctx.setColorImageLayoutTransition(
 			    cmd.cmd,
@@ -350,7 +353,7 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
 		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
-		attribNode.createBuffer(renderer);
+		attribNode.uploadToBuffer(graph, renderer);
 	}
 }
 
@@ -363,9 +366,10 @@ void AssetNode::bindAttributes(Graph *           graph,
 	buffers.reserve((vertexAttributes.size()));
 	for (auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
-		if (!attrib.buffer.ref.size) continue;
+		auto &bufferNode = graph->bufferNodes[attrib.bufferIdx];
+		if (!bufferNode.buffers[0].ref.size) continue;
 
-		buffers.push_back(attrib.buffer.ref.vkbuffer);
+		buffers.push_back(bufferNode.buffers[0].ref.vkbuffer);
 		offsets.push_back(0);
 	}
 
@@ -880,6 +884,19 @@ void PipelineNode::executeGraphics(Graph *           graph,
 	}
 }
 
+void PipelineNode::executeCompute(Graph *           graph,
+                                  Renderer *        renderer,
+                                  uint32_t          i,
+                                  vk::CommandBuffer cmd)
+{
+	bindDescriptorSets(graph, renderer, i, cmd);
+
+	auto width  = renderer->ctx.swapchain.width;
+	auto height = renderer->ctx.swapchain.height;
+
+	cmd.dispatch((width * height) / 64, 1, 1);
+}
+
 void PipelineNode::executeRaytracing(Graph *           graph,
                                      Renderer *        renderer,
                                      uint32_t          i,
@@ -935,9 +952,9 @@ void PipelineNode::execute(Graph *           graph,
 	}
 	case PipelineType::Compute:
 	{
-		auto &pipeline = renderer->graphicsPipelines[idx];
-		pipeline.bind(cmd, width, height);
-		executeGraphics(graph, renderer, i, cmd);
+		auto &pipeline = renderer->computePipelines[idx];
+		pipeline.bind(cmd);
+		executeCompute(graph, renderer, i, cmd);
 		break;
 	}
 	case PipelineType::Raytracing:

@@ -36,8 +36,8 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 
 	Texture tx(width, height, VK_FORMAT_R8G8B8A8_UNORM);
 	std::memcpy(tx.data(), pixels, tx.size());
-	auto &   imguiAssetNode = graph.getAssetNode("imgui");
-	auto &   fontImageNode  = graph.getImageNode("imguifonts");
+	auto &   imguiAssetNode = graph.getAssetNode("imgui_asset");
+	auto &   fontImageNode  = graph.getImageNode("imgui_fonts");
 	intptr_t fontDescriptorSetIdx =
 	    graph.getDescriptorSetNode("imgui").idx;
 
@@ -51,12 +51,13 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
 	imguiAssetNode.uploadTexture(&renderer, tx, graph.imageStore.back());
 
-	auto &posNode = graph.getVertexAttributeNode("vertex");
+	auto &posNode = graph.getVertexAttributeNode("imgui_vertex_attribute");
+	auto &posBuffer = graph.bufferNodes[posNode.bufferIdx];
 
-	posNode.buffer =
+	posBuffer.buffers.emplace_back(
 	    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
 	                 10000 * sizeof(ImDrawVert),
-	                 HostVisible::flags);
+	                 HostVisible::flags));
 	imguiAssetNode.indexBuffer =
 	    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
 	                10000 * sizeof(ImDrawIdx),
@@ -109,11 +110,12 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
     size_t vertex_size = draw_data->TotalVtxCount * sizeof(ImDrawVert);
     size_t index_size = draw_data->TotalIdxCount * sizeof(ImDrawIdx);
 
-	auto &imguiAssetNode = graph.getAssetNode("imgui");
-	auto &posNode        = graph.getVertexAttributeNode("vertex");
+	auto &imguiAssetNode = graph.getAssetNode("imgui_asset");
+	auto &posNode        = graph.getVertexAttributeNode("imgui_vertex_attribute");
+	auto &posBufferNode  = graph.bufferNodes[posNode.bufferIdx];
 
-	if (posNode.buffer.ref.size < vertex_size)
-		posNode.buffer =
+	if (posBufferNode.buffers[0].ref.size < vertex_size)
+		posBufferNode.buffers[0] =
 		    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
 		                 vertex_size,
 		                 HostVisible::flags);
@@ -126,7 +128,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 
 	// Upload vertex/index data into a single contiguous GPU buffer
     {
-		BufferMapper vertMapper(*renderer.ctx.dev, posNode.buffer);
+		BufferMapper vertMapper(*renderer.ctx.dev, posBufferNode.buffers[0]);
 		BufferMapper idxMapper(*renderer.ctx.dev, imguiAssetNode.indexBuffer);
         ImDrawVert* vtx_dst = (ImDrawVert*)vertMapper.data;
         ImDrawIdx* idx_dst = (ImDrawIdx*)idxMapper.data;

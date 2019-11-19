@@ -337,6 +337,10 @@ void ComputePipeline::init(
 {
 	Pipeline::init(
 	    device, descriptorSetLayouts, vk::PipelineBindPoint::eCompute);
+
+	vk::ComputePipelineCreateInfo createInfo;
+	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
+	pipeline = device.dev->createComputePipeline(vk::PipelineCache(), createInfo);
 }
 
 void RaytracingPipeline::init(

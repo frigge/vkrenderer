@@ -205,6 +205,19 @@ void parse_vertexattribute_nodes(Graph &graph, std::vector<Node> &nodes)
 					}
 				}
 			}
+			if (kv.key == "buffer") {
+				kv.value_parser.str = kv.value;
+				auto bufferName = parse_next_token(kv.value_parser);
+				vertexAttribute.bufferIdx =
+				    get_node_idx(graph.bufferNodeMap,
+				                 "BufferNode",
+				                 bufferName,
+				                 report_parser_error(kv.value_parser, ""));
+
+				auto &bufferNode = graph.bufferNodes[vertexAttribute.bufferIdx];
+				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+				bufferNode.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+			}
 			if (kv.key == "data") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -671,9 +684,10 @@ void parse_graph(Graph &            graph,
 
 	}
 
-	parse_vertexattribute_nodes(graph, nodes);
 	parse_image_nodes(graph, nodes);
 	parse_buffer_nodes(graph, nodes);
+
+	parse_vertexattribute_nodes(graph, nodes);
 	parse_shader_nodes(graph, nodes);
 
 	parse_asset_nodes(graph, nodes);
