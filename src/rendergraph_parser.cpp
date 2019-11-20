@@ -215,8 +215,8 @@ void parse_vertexattribute_nodes(Graph &graph, std::vector<Node> &nodes)
 				                 report_parser_error(kv.value_parser, ""));
 
 				auto &bufferNode = graph.bufferNodes[vertexAttribute.bufferIdx];
-				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-				bufferNode.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+				                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
 			}
 			if (kv.key == "data") {
 				for (kv.value_parser.str = kv.value;
@@ -247,6 +247,17 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    std::string(parse_next_token(kv.value_parser)).data());
 					asset.objects.meshData.perTriangle.indices.push_back(idx);
 				}
+			}
+			if (kv.key == "index_buffer") {
+				asset.indexBufferIdx =
+				    get_node_idx(graph.bufferNodeMap,
+				                 "BufferNode",
+				                 kv.value,
+				                 report_parser_error(kv.value_parser, ""));
+
+				auto &indexBufferNode = graph.bufferNodes[asset.indexBufferIdx];
+				indexBufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+				                         VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
 			}
 			if (kv.key == "indextype")
 				asset.indexType = parse_indextype(kv.value);
@@ -309,15 +320,19 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
-					auto &      bufferNode = graph.getBufferNode(name);
-					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
+					auto bufferNodeIdx =
+					    get_node_idx(graph.bufferNodeMap,
+					                 "BufferNode",
+					                 name,
+					                 report_parser_error(kv.value_parser, ""));
+
+					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
+					bufferNode.usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+
 					descriptorSetNode.descriptors.push_back(
-					    {get_node_idx(graph.bufferNodeMap,
-					                  "BufferNode",
-					                  name,
-					                  report_parser_error(kv.value_parser, "")),
+					    {bufferNodeIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageBuffer,
 					     shaderStages});
@@ -702,7 +717,8 @@ void parse_graph(Graph &            graph,
 Graph load_graph(std::string filename, uint32_t width, uint32_t height)
 {
 	std::vector<Node> nodes;
-	parse_file(filename, nodes);
+	Parser parser;
+	parser.parse_file(filename, nodes);
 
 	RenderGraph::Graph graph;
 	parse_graph(graph, nodes, width, height);

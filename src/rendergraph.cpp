@@ -29,7 +29,8 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 
 	auto &bufferNode = graph->bufferNodes[vertexAttributeNode.bufferIdx];
 	BufferRef vertexBuffer = bufferNode.buffers[0].ref;
-	BufferRef indexBuffer  = assetNode.indexBuffer.ref;
+	BufferRef indexBuffer =
+	    graph->bufferNodes[assetNode.indexBufferIdx].buffers[0].ref;
 
 	assert(vertexBuffer.size);
 	assert(indexBuffer.size);
@@ -223,8 +224,14 @@ void VertexAttributeNode::uploadToBuffer(Graph *graph, Renderer *renderer)
 {
 	auto &bufferNode = graph->bufferNodes[bufferIdx];
 	if (size > 0 && bufferNode.buffers.empty()) {
-		bufferNode.buffers.emplace_back(VertexBuffer(
-		    VmaVulkanAllocator{renderer->ctx.vma_allocator}, size));
+		bufferNode.buffers.emplace_back(
+		    Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+		           size,
+		           vk::BufferUsageFlags(bufferNode.usage),
+		           GPUVisible::flags));
+
+		bufferNode.bufferRefs.push_back(bufferNode.buffers.back().ref);
+		bufferNode.bufferRefs.push_back(bufferNode.buffers.back().ref);
 	}
 	if (!data.empty()) {
 		RenderGraph::AssetNode::uploadData(
@@ -375,20 +382,9 @@ void AssetNode::bindAttributes(Graph *           graph,
 
 	if (!buffers.empty()) {
 		cmd.bindVertexBuffers(0, buffers, offsets);
-		cmd.bindIndexBuffer(indexBuffer.ref.vkbuffer, 0, indexType);
+		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].buffers[0];
+		cmd.bindIndexBuffer(idxBuffer.ref.vkbuffer, 0, indexType);
 	}
-}
-
-void AssetNode::uploadGeometry(Graph *graph, Renderer *renderer)
-{
-	if (objects.meshData.perTriangle.indices.empty())
-		return;
-	indexBuffer = IndexBuffer(
-	    VmaVulkanAllocator{renderer->ctx.vma_allocator},
-	    objects.meshData.perTriangle.indices.size() * sizeof(uint32_t));
-
-	RenderGraph::AssetNode::uploadData(
-	    renderer, objects.meshData.perTriangle.indices, indexBuffer);
 }
 
 void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
@@ -467,13 +463,14 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 	uint32_t i = 0;
 	for (const auto &tx : objects.textures) {
-		auto objIdx = material_to_object_mapping[i];
 		if (!tx.albedo.empty()) {
+			auto objIdx = material_to_object_mapping[i];
 			auto albedo = loadTexture(renderer, tx.albedo, graph->imageStore);
 			albedoViews.push_back(albedo);
 			textureIndices.albedo[objIdx] = i;
 		}
 		if (!tx.specular.empty()) {
+			auto objIdx = material_to_object_mapping[i];
 			auto specular = loadTexture(renderer, tx.specular, graph->imageStore);
 			specularViews.push_back(specular);
 			textureIndices.specular[objIdx] = i;
@@ -523,9 +520,6 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	createGeometryBuffers(graph, renderer);
-	uploadGeometry(graph, renderer);
-
 	if (objects.object_names.empty())
 		return;
 
@@ -579,7 +573,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 
 void BufferNode::createBuffer(Renderer *renderer)
 {
-	if (!usage) return;
+	if (!usage || !buffers.empty()) return;
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
@@ -867,19 +861,18 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		auto &assetNode = graph->assetNodes[assetIdx];
 		bindData(graph, renderer, assetNode, i, cmd);
 
+		auto & indexBufferNode = graph->bufferNodes[assetNode.indexBufferIdx];
+		auto &indexBuffer = indexBufferNode.buffers[0];
+
 		if (assetNode.indirectBuffer.ref.vkbuffer) {
 			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
 			                        0,
 			                        assetNode.indirectBuffer.ref.size /
 			                            sizeof(VkDrawIndexedIndirectCommand),
 			                        sizeof(VkDrawIndexedIndirectCommand));
-		} else if (assetNode.indexBuffer.ref.vkbuffer) {
+		} else if (indexBuffer.ref.vkbuffer) {
 			cmd.drawIndexed(
-			    assetNode.indexBuffer.ref.size / sizeof(uint32_t),
-			    1,
-			    0,
-			    0,
-			    0);
+			    indexBuffer.ref.size / sizeof(uint32_t), 1, 0, 0, 0);
 		}
 	}
 }

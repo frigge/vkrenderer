@@ -150,7 +150,7 @@ struct AssetNode
 	std::string            name;
 	std::string            filepath;
 	geometryloader::Scene  objects;
-	IndexBuffer            indexBuffer;
+	uint32_t               indexBufferIdx;
 	vk::IndexType          indexType{vk::IndexType::eUint32};
 	Buffer                 indirectBuffer;
 	std::vector<uint32_t>  material_to_object_mapping;

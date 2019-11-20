@@ -23,8 +23,20 @@ ParserState& advance(ParserState &state)
 
 std::string report_parser_error(const ParserState &state, const std::string msg)
 {
-	return fmt::format(
-	    "[{}:{}:{}] ERROR: {}", state.filename, state.line, state.col, msg);
+	std::string module_msg;
+	uint32_t prev = state.prev_state_idx;
+	while (prev != ~0u && !state.parser->parser_states[prev].filename.empty()) {
+		const ParserState &ps = state.parser->parser_states[prev];
+		module_msg += fmt::format(
+		    "module included at: {}:{}:{}\n", ps.filename, ps.line, ps.col);
+		prev = ps.prev_state_idx;
+	}
+	return fmt::format("\n{}[{}:{}:{}] ERROR: {}",
+	                   module_msg,
+	                   state.filename,
+	                   state.line,
+	                   state.col,
+	                   msg);
 }
 
 bool parse_bool(std::string_view val)
@@ -116,35 +128,50 @@ std::string_view parse_until(ParserState &state, char c)
 	return std::string_view(start, cnt);
 }
 
-void parse_file(ParserState &      prev_state,
-                std::string        filename,
-                std::vector<Node> &nodes);
+void parse_file_(Parser &           parser,
+                 uint32_t           prev_state_idx,
+                 std::string        filename,
+                 std::string        module_prefix,
+                 std::vector<Node> &nodes);
 
-void parse_module_node(ParserState &      state,
+void parse_module_node(Parser &           parser,
+                       ParserState &      state,
                        std::vector<Node> &nodes,
                        const Node &       node)
 {
 	const auto &settings = node.settings;
 	for (const auto &kv : node.settings) {
-		if (kv.key == "path") { parse_file(state, kv.value, nodes); }
+		if (kv.key == "path") {
+			parse_file_(parser, state.idx, kv.value, node.module_prefix, nodes);
+		}
 	}
 }
 
-void parse_file(std::string filename, std::vector<Node> &nodes)
+void Parser::parse_file(std::string filename, std::vector<Node> &nodes)
 {
-	ParserState state{"", "", 1, 1, 0};
-	parse_file(state, filename, nodes);
+	parser_states.emplace_back(ParserState{.parser         = this,
+	                                       .idx            = 0,
+	                                       .prev_state_idx = ~0u,
+	                                       .filename       = "",
+	                                       .str            = "",
+	                                       .line           = 1,
+	                                       .col            = 1,
+	                                       .i              = 0});
+	parse_file_(*this, 0, filename, "", nodes);
 }
 
-void parse_file(ParserState &      prev_state,
-                std::string        filename,
-                std::vector<Node> &nodes)
+void parse_file_(Parser &           parser,
+                 uint32_t           prev_state_idx,
+                 std::string        filename,
+                 std::string        module_prefix,
+                 std::vector<Node> &nodes)
 {
 	std::ifstream graph_file(filename, std::ios_base::ate);
 
 	if (!graph_file) {
 		throw std::runtime_error(report_parser_error(
-		    prev_state, fmt::format("Graph file \"{}\" not found", filename)));
+		    parser.parser_states[prev_state_idx],
+		    fmt::format("Graph file \"{}\" not found", filename)));
 	}
 
 	size_t end = graph_file.tellg();
@@ -155,7 +182,14 @@ void parse_file(ParserState &      prev_state,
 
 	std::string_view str(file_content.data(), file_content.size());
 
-	ParserState state{filename, str, 1, 1, 0};
+	uint32_t prev_idx{~0u};
+	if (!parser.parser_states[prev_state_idx].filename.empty())
+		prev_idx = prev_state_idx;
+
+	uint32_t idx = parser.parser_states.size();
+	parser.parser_states.emplace_back(
+	    ParserState{&parser, idx, prev_idx, filename, str, 1, 1, 0});
+	auto &state = parser.parser_states.back();
 	for (; state.i < state.str.size(); advance(state)) {
 		consume_all_ignorable(state);
 		switch (state.str[state.i]) {
@@ -170,16 +204,21 @@ void parse_file(ParserState &      prev_state,
 
 			if (node_type == "Module") {
 				Node moduleNode;
-				moduleNode.name        = node_name;
-				moduleNode.type_string = node_type;
+				moduleNode.name          = node_name;
+				moduleNode.type_string   = node_type;
+				if (!module_prefix.empty())
+					moduleNode.module_prefix =
+					    module_prefix + "_" + moduleNode.name;
+				else
+					moduleNode.module_prefix = node_name;
 				parse_key_values(advance(state), moduleNode);
-				parse_module_node(state, nodes, moduleNode);
-			}
-			else {
+				parse_module_node(parser, state, nodes, moduleNode);
+			} else {
 				nodes.emplace_back();
-				nodes.back().parser_state = node_state;
-				nodes.back().name         = node_name;
-				nodes.back().type_string  = node_type;
+				nodes.back().parser_state  = node_state;
+				nodes.back().name          = node_name;
+				nodes.back().type_string   = node_type;
+				nodes.back().module_prefix = module_prefix;
 
 				parse_key_values(advance(state), nodes.back());
 			}
@@ -222,8 +261,14 @@ void parse_key_values(ParserState &state, Node &node)
 		advance(state);  // jump over '='
 		consume_all_ignorable(state);
 		node.settings.back().value = strip_end(parse_until(state, ';'));
-		node.settings.back().value_parser =
-		    ParserState{state.filename, "", state.line, state.col, 0};
+		node.settings.back().value_parser = ParserState{state.parser,
+														state.idx,
+		                                                state.prev_state_idx,
+		                                                state.filename,
+		                                                "",
+		                                                state.line,
+		                                                state.col,
+		                                                0};
 		advance(state);  // jump over ';'
 	}
 }

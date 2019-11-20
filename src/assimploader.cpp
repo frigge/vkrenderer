@@ -42,22 +42,10 @@ public:
 private:
 	glm::mat4 convert(const aiMatrix4x4& ait) const
 	{
-		return glm::mat4(ait.a1,
-		                 ait.a2,
-		                 ait.a3,
-		                 ait.a4,
-		                 ait.b1,
-		                 ait.b2,
-		                 ait.b3,
-		                 ait.b4,
-		                 ait.c1,
-		                 ait.c2,
-		                 ait.c3,
-		                 ait.c4,
-		                 ait.d1,
-		                 ait.d2,
-		                 ait.d3,
-		                 ait.d4);
+		return glm::mat4(ait.a1, ait.a2, ait.a3, ait.a4,
+		                 ait.b1, ait.b2, ait.b3, ait.b4,
+		                 ait.c1, ait.c2, ait.c3, ait.c4,
+		                 ait.d1, ait.d2, ait.d3, ait.d4);
 	}
 
 	glm::mat4 worldTrans(const aiNode* n)

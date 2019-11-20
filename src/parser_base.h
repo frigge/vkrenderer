@@ -6,8 +6,13 @@
 
 namespace cfg
 {
+
+struct Parser;
 struct ParserState
 {
+	Parser *         parser;
+	uint32_t         idx;
+	uint32_t         prev_state_idx;
 	std::string      filename;
 	std::string_view str;
 	uint32_t         line;
@@ -27,13 +32,20 @@ struct Node
 	ParserState               parser_state;
 	std::string               name;
 	std::string               type_string;
-	uint32_t                  type;
+	std::string               module_prefix;
 	std::vector<KeyValuePair> settings;
+	uint32_t                  type;
+};
+
+struct Parser
+{
+	void parse_file(std::string filename, std::vector<Node> &nodes);
+
+	std::vector<ParserState> parser_states;
 };
 
 std::string report_parser_error(const ParserState &state, const std::string msg);
 ParserState &    advance(ParserState &state);
-void             parse_file(std::string filename, std::vector<Node> &nodes);
 bool             parse_bool(std::string_view val);
 bool             is_end_of_token(char c);
 bool             consume_comment(ParserState &state);
