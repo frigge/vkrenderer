@@ -36,10 +36,10 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 
 	Texture tx(width, height, VK_FORMAT_R8G8B8A8_UNORM);
 	std::memcpy(tx.data(), pixels, tx.size());
-	auto &   imguiAssetNode = graph.getAssetNode("imgui_asset");
-	auto &   fontImageNode  = graph.getImageNode("imgui_fonts");
+	auto &   imguiAssetNode = graph.getAssetNode("imgui/asset");
+	auto &   fontImageNode  = graph.getImageNode("imgui/fonts");
 	intptr_t fontDescriptorSetIdx =
-	    graph.getDescriptorSetNode("imgui").idx;
+	    graph.getDescriptorSetNode("imgui/imgui").idx;
 
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
@@ -51,25 +51,27 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
 	imguiAssetNode.uploadTexture(&renderer, tx, graph.imageStore.back());
 
-	auto &posNode   = graph.getVertexAttributeNode("imgui_vertex_attribute");
+	auto &posNode   = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBuffer = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
 	posBuffer.buffers.emplace_back(
-	    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
-	                 10000 * sizeof(ImDrawVert),
-	                 HostVisible::flags));
+	    Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+	           10000 * sizeof(ImDrawVert),
+	           vk::BufferUsageFlags(posBuffer.usage),
+	           HostVisible::flags));
 	posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
 	posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
 
 	indexBufferNode.buffers.emplace_back(
-	    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
-	                10000 * sizeof(ImDrawIdx),
-	                HostVisible::flags));
+	    Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+	           10000 * sizeof(ImDrawIdx),
+	           vk::BufferUsageFlags(indexBufferNode.usage),
+	           HostVisible::flags));
 	indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
 	indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
 
-	auto &renderPassNode = graph.getRenderPassNode("imgui");
+	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
 	renderPassNode.customDraw = [&graph, &renderPassNode](Renderer *,
 	                                                      uint32_t) {};
@@ -89,9 +91,9 @@ private:
 
 void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 {
-	auto &renderPassNode = graph.getRenderPassNode("imgui");
+	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 	auto &pass = renderer.passes[renderPassNode.renderPassIdx];
-	auto &pipelineNode = graph.getPipelineNode("imgui");
+	auto &pipelineNode = graph.getPipelineNode("imgui/imgui");
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
 	auto cmd = renderPassNode.beginSubCommandBuffer(&graph, &renderer, i);
@@ -102,7 +104,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	assert(draw_data);
 
 	intptr_t fontDescriptorSetIdx =
-	    graph.getDescriptorSetNode("imgui").idx;
+	    graph.getDescriptorSetNode("imgui/imgui").idx;
 
 	auto &fontDescriptorSet = renderer.descriptorSets[fontDescriptorSetIdx];
 
@@ -116,8 +118,8 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
     size_t vertex_size = draw_data->TotalVtxCount * sizeof(ImDrawVert);
     size_t index_size = draw_data->TotalIdxCount * sizeof(ImDrawIdx);
 
-	auto &imguiAssetNode = graph.getAssetNode("imgui_asset");
-	auto &posNode = graph.getVertexAttributeNode("imgui_vertex_attribute");
+	auto &imguiAssetNode = graph.getAssetNode("imgui/asset");
+	auto &posNode = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 

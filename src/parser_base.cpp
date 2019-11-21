@@ -4,9 +4,6 @@
 #include <fmt/format.h>
 #include "parser_base.h"
 
-//TODO: refactor parser to respect ParserInfo for column/line info
-//TODO: token type to be able to add meta info to tokens, like column/line info
-
 namespace cfg
 {
 ParserState& advance(ParserState &state)
@@ -189,7 +186,7 @@ void parse_file_(Parser &           parser,
 	uint32_t idx = parser.parser_states.size();
 	parser.parser_states.emplace_back(
 	    ParserState{&parser, idx, prev_idx, filename, str, 1, 1, 0});
-	auto &state = parser.parser_states.back();
+	auto state = parser.parser_states.back();
 	for (; state.i < state.str.size(); advance(state)) {
 		consume_all_ignorable(state);
 		switch (state.str[state.i]) {
@@ -206,17 +203,14 @@ void parse_file_(Parser &           parser,
 				Node moduleNode;
 				moduleNode.name          = node_name;
 				moduleNode.type_string   = node_type;
-				if (!module_prefix.empty())
-					moduleNode.module_prefix =
-					    module_prefix + "_" + moduleNode.name;
-				else
-					moduleNode.module_prefix = node_name;
+				moduleNode.module_prefix =
+				    module_prefix + moduleNode.name + "/";
 				parse_key_values(advance(state), moduleNode);
 				parse_module_node(parser, state, nodes, moduleNode);
 			} else {
 				nodes.emplace_back();
 				nodes.back().parser_state  = node_state;
-				nodes.back().name          = node_name;
+					nodes.back().name = module_prefix + std::string(node_name);
 				nodes.back().type_string   = node_type;
 				nodes.back().module_prefix = module_prefix;
 

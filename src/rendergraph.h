@@ -11,7 +11,8 @@
 //TODO: move resources entirely to the renderer to make the whole
 //rendergraph a lightweight representation of a potential rendering
 //system and have the constructed renderer including all of its
-//resources be entirely separate
+//resources be entirely separate. This would hopefully simplify
+//creating and recreating rendergraphs on the fly
 
 namespace RenderGraph
 {
@@ -67,12 +68,9 @@ struct DescriptorSetNode
 
 struct VertexAttributeNode
 {
-	void uploadToBuffer(Graph *graph, Renderer *renderer);
-
 	std::string             name;
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
-	std::vector<float>      data;
 	uint32_t                bufferIdx;
 };
 
@@ -147,6 +145,7 @@ struct AssetNode
 	std::vector<uint32_t>      images;
 
 	std::vector<uint32_t>  vertexAttributes;
+
 	std::string            name;
 	std::string            filepath;
 	geometryloader::Scene  objects;
@@ -182,13 +181,15 @@ enum class BufferType
 struct BufferNode
 {
 	void createBuffer(Renderer *renderer);
+	void createBufferPerSwapchainImage(Renderer *renderer);
 
 	std::string            name;
 	std::vector<Buffer>    buffers;
 	std::vector<BufferRef> bufferRefs;
 	VkBufferUsageFlags     usage;
-	size_t                 byteSize;
+	size_t                 size;
 	bool                   external{false};
+	bool                   per_swapchain_image{false};
 };
 
 enum class PipelineType {
@@ -339,7 +340,14 @@ struct Graph
 	hashmap<std::string, uint32_t> descriptorSetNodeMap;
 	hashmap<std::string, uint32_t> accelerationStructureNodeMap;
 
-	std::vector<Image> imageStore;
+	//TODO move this to its own resource structure and store it in the
+	//renderer. Eventually the plan should be that the rendergraph
+	//doesn't own any resources at all.
+	std::vector<Image>  imageStore;
+
+	//TODO use this for buffers instead of storing them locally
+	//similar to imageStore
+	std::vector<Buffer> bufferStore;
 
 	std::vector<VertexAttributeNode>       vertexAttributeNodes;
 	std::vector<AssetNode>                 assetNodes;

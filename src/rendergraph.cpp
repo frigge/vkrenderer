@@ -220,25 +220,6 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
-void VertexAttributeNode::uploadToBuffer(Graph *graph, Renderer *renderer)
-{
-	auto &bufferNode = graph->bufferNodes[bufferIdx];
-	if (size > 0 && bufferNode.buffers.empty()) {
-		bufferNode.buffers.emplace_back(
-		    Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-		           size,
-		           vk::BufferUsageFlags(bufferNode.usage),
-		           GPUVisible::flags));
-
-		bufferNode.bufferRefs.push_back(bufferNode.buffers.back().ref);
-		bufferNode.bufferRefs.push_back(bufferNode.buffers.back().ref);
-	}
-	if (!data.empty()) {
-		RenderGraph::AssetNode::uploadData(
-		    renderer, data, bufferNode.buffers[0]);
-	}
-}
-
 void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 {
 	if (!views.empty()) return;
@@ -360,8 +341,15 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
 		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
-		attribNode.uploadToBuffer(graph, renderer);
+		auto &bufferNode = graph->bufferNodes[attribNode.bufferIdx];
+		if (bufferNode.size > 0 && bufferNode.buffers.empty()) {
+			bufferNode.createBuffer(renderer);
+		}
 	}
+
+	auto &indexBufferNode = graph->bufferNodes[indexBufferIdx];
+	if (indexBufferNode.size > 0 && indexBufferNode.buffers.empty())
+		indexBufferNode.createBuffer(renderer);
 }
 
 void AssetNode::bindAttributes(Graph *           graph,
@@ -463,14 +451,13 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 	uint32_t i = 0;
 	for (const auto &tx : objects.textures) {
+		auto objIdx = material_to_object_mapping[i];
 		if (!tx.albedo.empty()) {
-			auto objIdx = material_to_object_mapping[i];
 			auto albedo = loadTexture(renderer, tx.albedo, graph->imageStore);
 			albedoViews.push_back(albedo);
 			textureIndices.albedo[objIdx] = i;
 		}
 		if (!tx.specular.empty()) {
-			auto objIdx = material_to_object_mapping[i];
 			auto specular = loadTexture(renderer, tx.specular, graph->imageStore);
 			specularViews.push_back(specular);
 			textureIndices.specular[objIdx] = i;
@@ -571,7 +558,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 	loadTextures(graph, renderer);
 }
 
-void BufferNode::createBuffer(Renderer *renderer)
+void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 {
 	if (!usage || !buffers.empty()) return;
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -579,12 +566,33 @@ void BufferNode::createBuffer(Renderer *renderer)
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
 			memoryProperties = HostVisible::flags;
 		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-		                         byteSize,
+		                         size,
 		                         vk::BufferUsageFlags(usage),
 		                         memoryProperties,
 		                         true));
 		bufferRefs.push_back(buffers.back().ref);
 	}
+}
+
+void BufferNode::createBuffer(Renderer *renderer)
+{
+	if (!usage || !buffers.empty()) return;
+
+	if (per_swapchain_image) {
+		createBufferPerSwapchainImage(renderer);
+		return;
+	}
+
+	VkFlags memoryProperties = GPUVisible::flags;
+	if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+		memoryProperties = HostVisible::flags;
+	buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+								size,
+								vk::BufferUsageFlags(usage),
+								memoryProperties,
+								true));
+	bufferRefs.push_back(buffers.back().ref);
+	bufferRefs.push_back(buffers.back().ref);
 }
 
 void ShaderNode::init(Renderer *renderer)
@@ -685,7 +693,6 @@ void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
 	auto &pipeline = renderer->raytracingPipelines.back();
 
-	//TODO init shader binding tables
 	for (auto &shaderInfo : shaders) {
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
@@ -1070,46 +1077,85 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 
 VertexAttributeNode& Graph::getVertexAttributeNode(std::string name)
 {
+	if (!vertexAttributeNodeMap.contains(name)) {
+		auto msg =
+		    fmt::format("ERROR: No VertexAttributeNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
 }
 
 AssetNode& Graph::getAssetNode(std::string name)
 {
+	if (!assetNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No AssetNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return assetNodes[assetNodeMap[name]];
 }
 
 RenderPassNode& Graph::getRenderPassNode(std::string name)
 {
+	if (!renderPassNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No RenderPassNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return renderPassNodes[renderPassNodeMap[name]];
 }
 
 BufferNode& Graph::getBufferNode(std::string name)
 {
+	if (!bufferNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No BufferNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
 }
 
 ShaderNode& Graph::getShaderNode(std::string name)
 {
+	if (!shaderNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No ShaderNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return shaderNodes[shaderNodeMap[name]];
 }
 
 ImageNode& Graph::getImageNode(std::string name)
 {
+	if (!imageNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No ImageNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return imageNodes[imageNodeMap[name]];
 }
 
-PipelineNode& Graph::getPipelineNode(std::string name)
+PipelineNode &Graph::getPipelineNode(std::string name)
 {
+	if (!pipelineNodeMap.contains(name)) {
+		auto msg = fmt::format("ERROR: No PipelineNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return pipelineNodes[pipelineNodeMap[name]];
 }
 
 DescriptorSetNode& Graph::getDescriptorSetNode(std::string name)
 {
+	if (!descriptorSetNodeMap.contains(name)) {
+		auto msg =
+		    fmt::format("ERROR: No DescriptorSetNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
 }
 
 AccelerationStructureNode& Graph::getAccelerationStructureNode(std::string name)
 {
+	if (!accelerationStructureNodeMap.contains(name)) {
+		auto msg = fmt::format(
+		    "ERROR: No AccelerationStructureNode named {} found", name);
+		throw std::runtime_error(msg);
+	}
 	return accelerationStructureNodes[accelerationStructureNodeMap[name]];
 }
 
