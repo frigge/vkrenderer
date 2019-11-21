@@ -6,6 +6,20 @@
 
 namespace cfg
 {
+std::string_view extract_folder(std::string_view filepath)
+{
+	size_t i = filepath.size();
+	for (; i > 0; --i) {
+		if (filepath[i - 1] == '/') break;
+	}
+	return std::string_view(filepath.data(), i);
+}
+
+bool is_relative_path(std::string_view filepath)
+{
+	return filepath[0] != '/';
+}
+
 ParserState& advance(ParserState &state)
 {
 	if (state.i < state.str.size() && state.str[state.i] == '\n') {
