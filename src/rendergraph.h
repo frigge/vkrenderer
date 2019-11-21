@@ -263,6 +263,8 @@ struct PipelineNode
 	size_t raygenShaderOffset{0};
 	size_t missShaderOffset{0};
 	size_t hitShaderOffset{0};
+
+	vk::PolygonMode polygonMode;
 };
 
 struct RenderPassNode
@@ -282,7 +284,6 @@ struct RenderPassNode
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	uint32_t              renderPassIdx{~0u};
 	std::string           name;
 	std::vector<uint32_t> outputs;
 	bool                  depth{true};
@@ -312,13 +313,8 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-
-	void updateRenderPassStack(
-	    Stack<uint32_t, 16> &            renderPassStack,
-	    hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
-
-	void applyRenderPassQueue(Renderer *           renderer,
-	                          Stack<uint32_t, 16> &renderPassStack);
+	void createRenderQueue(Array<uint32_t> &queue, std::string entry);
+	void buildDependencyList();
 
 	VertexAttributeNode &      getVertexAttributeNode(std::string name);
 	AssetNode &                getAssetNode(std::string name);

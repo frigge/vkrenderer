@@ -207,7 +207,7 @@ void DescriptorSetNode::create(Renderer *renderer)
 	descriptorSet.init(renderer->ctx);
 
 #ifdef DEBUG
-	if (!descriptors.empty()) {
+	if (!descriptors.empty() && !descriptorSet.descriptorSets.empty()) {
 		for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 			    vk::ObjectType::eDescriptorSet,
@@ -272,8 +272,8 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 		                         renderer->ctx.graphicsQueue};
 
 		vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-		// if (!sampled && storage)
-		// 	newLayout = vk::ImageLayout::eGeneral;
+		if (!sampled && storage)
+			newLayout = vk::ImageLayout::eGeneral;
 
 		renderer->ctx.setColorImageLayoutTransition(
 		    cmd.cmd,
@@ -576,7 +576,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 
 void BufferNode::createBuffer(Renderer *renderer)
 {
-	if (!usage || !buffers.empty()) return;
+	if (!usage || !buffers.empty() || size == 0) return;
 
 	if (per_swapchain_image) {
 		createBufferPerSwapchainImage(renderer);
@@ -591,8 +591,10 @@ void BufferNode::createBuffer(Renderer *renderer)
 								vk::BufferUsageFlags(usage),
 								memoryProperties,
 								true));
-	bufferRefs.push_back(buffers.back().ref);
-	bufferRefs.push_back(buffers.back().ref);
+
+	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		bufferRefs.push_back(buffers.back().ref);
+	}
 }
 
 void ShaderNode::init(Renderer *renderer)
@@ -670,6 +672,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
+	pipeline.rasterizer.setPolygonMode(polygonMode);
 }
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
@@ -975,6 +978,7 @@ RenderPassNode::RenderPassNode(std::string name, uint32_t width, uint32_t height
 void RenderPassNode::buildDependencyList(
     Graph *graph, const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages)
 {
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	for (auto pipelineIdx : pipelines) {
 		for (auto &descriptorSetIdx : graph->pipelineNodes[pipelineIdx].descriptorSets) {
 			for (auto desc : graph->descriptorSetNodes[descriptorSetIdx].descriptors) {
@@ -990,7 +994,7 @@ void RenderPassNode::buildDependencyList(
 
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
-	renderPassIdx = renderer->passes.size();
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	renderer->passes.emplace_back(name);
 	auto &pass = renderer->passes.back();
 
@@ -1022,6 +1026,7 @@ vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
                                                         Renderer *renderer,
                                                         uint32_t  i)
 {
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	auto &pass = renderer->passes[renderPassIdx];
 	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
 	vk::CommandBufferBeginInfo       beginInfo;
@@ -1048,6 +1053,7 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
 
 void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 {
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	auto cmd = beginSubCommandBuffer(graph, renderer, i);
 	for (const auto &transition : pre_transitions) {
 		const auto &imageNode = graph->imageNodes[transition.image];
@@ -1167,28 +1173,38 @@ Graph::Graph()
 	imageNodeMap.insert("swapchain", 0);
 }
 
-void Graph::updateRenderPassStack(
-    Stack<uint32_t, 16> &            renderPassStack,
-    hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages)
+void Graph::buildDependencyList()
 {
-	//find output node and map images of renderpass outputs to the
-	//renderpasses in which they're written to
+	hashmap<uint32_t, uint32_t, 16> renderPassOutputImages;
 	for (uint32_t i = 0; i < renderPassNodes.size(); ++i) {
 		auto &node = renderPassNodes[i];
 		for (uint32_t outputIdx : node.outputs) {
-			if (outputIdx == 0) {
-				renderPassStack.push(i);
-			}
-			else {
-				renderPassOutputImages.insert(outputIdx, i);
-			}
+			renderPassOutputImages.insert(outputIdx, i);
 		}
+	}
+
+	for (auto &passNode : renderPassNodes) {
+		passNode.buildDependencyList(this, renderPassOutputImages);
 	}
 }
 
-void Graph::applyRenderPassQueue(Renderer *           renderer,
-                                 Stack<uint32_t, 16> &renderPassStack)
+void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry)
 {
+	Stack<uint32_t, 16>             renderPassStack;
+
+	//find output node and map images of renderpass outputs to the
+	//renderpasses in which they're written to
+
+	auto entryIdx = imageNodeMap[entry];
+	for (uint32_t i = 0; i < renderPassNodes.size(); ++i) {
+		auto &node = renderPassNodes[i];
+		for (uint32_t outputIdx : node.outputs) {
+			if (outputIdx == entryIdx) {
+				renderPassStack.push(i);
+			}
+		}
+	}
+
 	Array<uint32_t> renderQueue;
 	//fill remaining queue recursively
 	while (!renderPassStack.empty()) {
@@ -1200,12 +1216,12 @@ void Graph::applyRenderPassQueue(Renderer *           renderer,
 	}
 
 	hashmap<uint32_t, bool, 16> added;
-	renderer->queue.clear();
+	queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx) || !renderPassNodes[idx].enabled) continue;
 		added.insert(idx, true);
-		renderer->queue.add(renderPassNodes[idx].renderPassIdx);
+		queue.add(idx);
 	}
 }
 
@@ -1223,14 +1239,6 @@ void Graph::configureRenderer(Renderer *renderer)
 	}
 	for (auto &shaderNode : shaderNodes) { shaderNode.init(renderer); }
 	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
-
-	Stack<uint32_t, 16>             renderPassStack;
-	hashmap<uint32_t, uint32_t, 16> renderPassOutputImages;
-	updateRenderPassStack(renderPassStack, renderPassOutputImages);
-
-	for (auto &passNode : renderPassNodes) {
-		passNode.buildDependencyList(this, renderPassOutputImages);
-	}
 
 	for (auto &descriptorSetNode : descriptorSetNodes) {
 		descriptorSetNode.init(this, renderer);
@@ -1261,6 +1269,4 @@ void Graph::configureRenderer(Renderer *renderer)
 			node.fillCommandBuffer(this, renderer, i);
 		}
 	}
-
-	applyRenderPassQueue(renderer, renderPassStack);
 }

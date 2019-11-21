@@ -92,7 +92,7 @@ private:
 void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 {
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
-	auto &pass = renderer.passes[renderPassNode.renderPassIdx];
+	auto &pass = renderer.passes[graph.renderPassNodeMap["imgui/imgui"]];
 	auto &pipelineNode = graph.getPipelineNode("imgui/imgui");
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 

@@ -8,10 +8,13 @@ namespace cfg
 {
 ParserState& advance(ParserState &state)
 {
+	if (state.i < state.str.size() && state.str[state.i] == '\n') {
+		state.col = 0;
+	}
+
 	++state.i;
 	++state.col;
 	if (state.i < state.str.size() && state.str[state.i] == '\n') {
-		state.col = -1;
 		++state.line;
 	}
 
@@ -89,6 +92,10 @@ std::string_view peek_next_token(ParserState state)
 
 std::string_view parse_next_token(ParserState &state)
 {
+	if (state.i >= state.str.size()) {
+		throw std::runtime_error(
+		    report_parser_error(state, "Unexpected end of parser input"));
+	}
 	assert(state.i < state.str.size());
 	consume_all_ignorable(state);
 	const char *token_start = &state.str[state.i];

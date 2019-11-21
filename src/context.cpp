@@ -289,6 +289,7 @@ void Device::setupDevice()
 	vk::PhysicalDeviceFeatures deviceFeatures = {};
 	deviceFeatures.multiDrawIndirect          = VK_TRUE;
 	deviceFeatures.fragmentStoresAndAtomics   = VK_TRUE;
+	deviceFeatures.fillModeNonSolid           = VK_TRUE;
 
 	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
 	std::vector<const char *> enabledDeviceExtensions;

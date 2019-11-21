@@ -158,6 +158,22 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 		if (node.type != NODETYPE_Image) continue;
 		auto &imageNode = graph.getImageNode(std::string(node.name));
 		for (auto &kv : node.settings) {
+			if (kv.key == "size") {
+				int dim = 0;
+				for (kv.value_parser.str = kv.value;
+				     kv.value_parser.i < kv.value.size();
+				     ++dim) {
+					int value = std::atoi(parse_next_token(kv.value_parser).data());
+					switch (dim) {
+					case 0: imageNode.width = value; break;
+					case 1: imageNode.height = value; break;
+					case 2: imageNode.depth = value; break;
+					default:
+						throw std::runtime_error(report_parser_error(
+						    kv.value_parser, "Too many dimensions"));
+					}
+				}
+			}
 			if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			}
@@ -378,6 +394,15 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 	}
 }
 
+vk::PolygonMode parse_polygon_mode(ParserState &state, std::string_view str)
+{
+	if (str == "fill") { return vk::PolygonMode::eFill; }
+	if (str == "line") { return vk::PolygonMode::eLine; }
+	if (str == "point") { return vk::PolygonMode::ePoint; }
+	throw std::runtime_error(report_parser_error(
+	    state, fmt::format("Unknown Polygon Mode: {}", str)));
+}
+
 void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 {
 	for (auto &node : nodes) {
@@ -395,28 +420,31 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					pipelineNode.assets.emplace_back(assetNodeIdx);
 				}
 			}
-			if (kv.key == "color_blend_factors") {
+			else if (kv.key == "polygonmode") {
+				pipelineNode.polygonMode = parse_polygon_mode(kv.value_parser, kv.value);
+			}
+			else if (kv.key == "color_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.colorBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser));
 				pipelineNode.colorBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser));
 			}
-			if (kv.key == "alpha_blend_factors") {
+			else if (kv.key == "alpha_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.alphaBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser));
 				pipelineNode.alphaBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser));
 			}
-			if (kv.key == "type") {
+			else if (kv.key == "type") {
 				pipelineNode.type = parse_pipeline_type(kv.value);
 			}
-			if (kv.key == "maxrecursiondepth") {
+			else if (kv.key == "maxrecursiondepth") {
 				pipelineNode.maxRecursionDepth =
 				    std::atoi(std::string(kv.value).data());
 			}
-			if (kv.key == "shaders") {
+			else if (kv.key == "shaders") {
 				pipelineNode.shaders.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -428,7 +456,14 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					    report_parser_error(kv.value_parser, ""));
 
 					auto stage_parser = kv.value_parser;
-					stage_parser.str = parse_next_token(advance(kv.value_parser));
+					if (kv.value_parser.str[kv.value_parser.i] != ':')
+						throw std::runtime_error(report_parser_error(
+						    kv.value_parser, "missing shader stage"));
+					stage_parser.str =
+					    parse_next_token(advance(kv.value_parser));
+					if (kv.value_parser.str[kv.value_parser.i] != ':')
+						throw std::runtime_error(report_parser_error(
+						    kv.value_parser, "missing entry point"));
 					auto entry = parse_next_token(advance(kv.value_parser));
 					pipelineNode.shaders.push_back(
 					    {idx,
@@ -436,7 +471,7 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					     std::string(entry)});
 				}
 			}
-			if (kv.key == "pushconstants") {
+			else if (kv.key == "pushconstants") {
 				pipelineNode.pushConstants.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -445,7 +480,7 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					pipelineNode.pushConstants.push_back(size);
 				}
 			}
-			if (kv.key == "descriptorsets") {
+			else if (kv.key == "descriptorsets") {
 				pipelineNode.descriptorSets.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -457,6 +492,10 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					    report_parser_error(kv.value_parser, ""));
 					pipelineNode.descriptorSets.push_back(idx);
 				}
+			}
+			else {
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
 			}
 		}
 	}
@@ -510,8 +549,9 @@ void parse_renderpass_nodes(Graph &            graph,
 		if (node.type != NODETYPE_RenderPass) continue;
 		auto &renderPassNode = graph.getRenderPassNode(std::string(node.name));
 		for (auto &kv : node.settings) {
-			if (kv.key == "depth") { renderPassNode.depth = parse_bool(kv.value); }
-			if (kv.key == "pretransitions") {
+			if (kv.key == "depth") {
+				renderPassNode.depth = parse_bool(kv.value);
+			} else if (kv.key == "pretransitions") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					parse_image_transition(graph,
@@ -519,8 +559,7 @@ void parse_renderpass_nodes(Graph &            graph,
 					                       node,
 					                       renderPassNode.pre_transitions);
 				}
-			}
-			if (kv.key == "posttransitions") {
+			} else if (kv.key == "posttransitions") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					parse_image_transition(graph,
@@ -528,8 +567,7 @@ void parse_renderpass_nodes(Graph &            graph,
 					                       node,
 					                       renderPassNode.post_transitions);
 				}
-			}
-			if (kv.key == "clearcolor") {
+			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};
 				for (kv.value_parser.str = kv.value;
@@ -541,7 +579,7 @@ void parse_renderpass_nodes(Graph &            graph,
 				renderPassNode.clearSettings.clear = true;
 			}
 
-			if (kv.key == "dependencies") {
+			else if (kv.key == "dependencies") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					uint32_t depIdx = get_node_idx(
@@ -554,22 +592,22 @@ void parse_renderpass_nodes(Graph &            graph,
 				}
 			}
 
-			if (kv.key == "cleardepth") {
+			else if (kv.key == "cleardepth") {
 				renderPassNode.clearSettings.depth =
-					std::atof(std::string(kv.value).data());
+				    std::atof(std::string(kv.value).data());
 				renderPassNode.clearSettings.clear = true;
 			}
 
-			if (kv.key == "enabled") {
+			else if (kv.key == "enabled") {
 				renderPassNode.enabled = parse_bool(kv.value);
 			}
 
-			if (kv.key == "outputs") {
+			else if (kv.key == "outputs") {
 				// the last "outputs" wins
 				renderPassNode.outputs.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-					auto output_name = parse_next_token(kv.value_parser);
+					auto        output_name = parse_next_token(kv.value_parser);
 					std::string node_name;
 					if (output_name == "swapchain")
 						node_name = output_name;
@@ -582,7 +620,7 @@ void parse_renderpass_nodes(Graph &            graph,
 					                 node_name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					auto &imageNode = graph.imageNodes[imageNodeIdx];
+					auto &imageNode            = graph.imageNodes[imageNodeIdx];
 					imageNode.color_attachment = true;
 					imageNode.inherit_swapchain_resolution = true;
 					imageNode.per_swapchain_image          = true;
@@ -590,7 +628,7 @@ void parse_renderpass_nodes(Graph &            graph,
 				}
 			}
 
-			if (kv.key == "pipelines") {
+			else if (kv.key == "pipelines") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto pipeline_idx = get_node_idx(
@@ -601,6 +639,9 @@ void parse_renderpass_nodes(Graph &            graph,
 					    report_parser_error(kv.value_parser, ""));
 					renderPassNode.pipelines.push_back(pipeline_idx);
 				}
+			} else {
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
 			}
 		}
 	}
