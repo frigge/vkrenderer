@@ -240,10 +240,13 @@ struct PipelineNode
 	                        uint32_t          i,
 	                        vk::CommandBuffer cmd);
 
-	std::string           name;
-	uint32_t              idx;
-	uint32_t              renderPassIdx;
-	uint32_t              maxRecursionDepth;
+	std::string name;
+
+	uint32_t idx;
+	uint32_t renderPassIdx;
+	uint32_t maxRecursionDepth;
+	uint32_t compute_threads;
+
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;
 	std::vector<uint32_t> descriptorSets;
@@ -313,7 +316,7 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void createRenderQueue(Array<uint32_t> &queue, std::string entry);
+	void createRenderQueue(Array<uint32_t> &queue, std::string entry) const;
 	void buildDependencyList();
 
 	VertexAttributeNode &      getVertexAttributeNode(std::string name);

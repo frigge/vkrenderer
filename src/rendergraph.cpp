@@ -897,7 +897,11 @@ void PipelineNode::executeCompute(Graph *           graph,
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
-	cmd.dispatch((width * height) / 64, 1, 1);
+	uint32_t threadCnt = width * height;
+	if (compute_threads > 0)
+		threadCnt = compute_threads;
+
+	cmd.dispatch(threadCnt / 64, 1, 1);
 }
 
 void PipelineNode::executeRaytracing(Graph *           graph,
@@ -1188,22 +1192,14 @@ void Graph::buildDependencyList()
 	}
 }
 
-void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry)
+void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry) const
 {
-	Stack<uint32_t, 16>             renderPassStack;
+	Stack<uint32_t, 16> renderPassStack;
 
 	//find output node and map images of renderpass outputs to the
 	//renderpasses in which they're written to
 
-	auto entryIdx = imageNodeMap[entry];
-	for (uint32_t i = 0; i < renderPassNodes.size(); ++i) {
-		auto &node = renderPassNodes[i];
-		for (uint32_t outputIdx : node.outputs) {
-			if (outputIdx == entryIdx) {
-				renderPassStack.push(i);
-			}
-		}
-	}
+	renderPassStack.push(renderPassNodeMap[entry]);
 
 	Array<uint32_t> renderQueue;
 	//fill remaining queue recursively
