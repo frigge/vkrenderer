@@ -39,6 +39,8 @@ struct RenderPass
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 	void setupCommandBuffers(Device &device);
 
+	void execute(vk::CommandBuffer cmd, uint32_t imageIndex);
+
 	//members
 	vk::UniqueRenderPass renderPass;
 
@@ -46,7 +48,7 @@ struct RenderPass
 	std::string fragmentShader;
 
 	std::vector<vk::ImageView> framebufferOutputs;
-	DepthImage                 depthImage;
+	Image                      depthImage;
 
 	std::vector<vk::AttachmentDescription> attachments;
 	std::vector<vk::AttachmentReference>   attachmentRefs;

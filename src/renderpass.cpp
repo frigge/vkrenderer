@@ -17,7 +17,15 @@ void RenderPass::init(Device &                   device,
 
 	if (depth) {
 		setDepthAttachment();
-		depthImage = DepthImage(device.vma_allocator, *device.dev, width, height);
+		depthImage = Image(device.vma_allocator,
+		                   *device.dev,
+		                   width,
+		                   height,
+		                   1,
+		                   1,
+		                   vk::Format::eD32Sfloat,
+		                   vk::ImageUsageFlagBits::eDepthStencilAttachment,
+		                   vk::ImageAspectFlagBits::eDepth);
 		device.setDepthImageLayoutTransition(depthImage.image);
 	}
 
@@ -89,6 +97,13 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 {
 	if (isGraphicsPass) { cmd.endRenderPass(); }
+}
+
+void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
+{
+	beginRenderPass(cmd, imageIndex);
+	cmd.executeCommands(*commandBuffers[imageIndex]);
+	endRenderPass(cmd);
 }
 
 void RenderPass::addOutput(vk::Format format, bool present)

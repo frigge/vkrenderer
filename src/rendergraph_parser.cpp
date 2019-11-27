@@ -46,6 +46,7 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rg32") return vk::Format::eR32G32Sfloat;
 	if (str == "r8") return vk::Format::eR8Unorm;
+	if (str == "d32") return vk::Format::eD32Sfloat;
 
 	auto msg = fmt::format("Unknown format: {}", str);
 	throw std::runtime_error(msg);
@@ -178,7 +179,8 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 				imageNode.format = parse_format(kv.value);
 			}
 			if (kv.key == "transfer_destination") {
-				imageNode.transfer_destination = parse_bool(kv.value);
+				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+				// imageNode.transfer_destination = parse_bool(kv.value);
 			}
 			if (kv.key == "per_swapchain_image") {
 				imageNode.per_swapchain_image = parse_bool(kv.value);
@@ -220,8 +222,8 @@ void parse_vertexattribute_nodes(Graph &graph, std::vector<Node> &nodes)
 				                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
 			}
 			else {
-				throw report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key));
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
 			}
 		}
 	}
@@ -260,8 +262,8 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 				}
 			}
 			else {
-				throw report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key));
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
 			}
 		}
 	}
@@ -310,7 +312,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 				}
 			}
 
-			if (kv.key == "storagebuffers") {
+			else if (kv.key == "storagebuffers") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
@@ -332,7 +334,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					     shaderStages});
 				}
 			}
-			if (kv.key == "textures") {
+			else if (kv.key == "textures") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
@@ -345,7 +347,8 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					                 node.module_prefix + name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					graph.imageNodes[imageIdx].sampled = true;
+					// graph.imageNodes[imageIdx].sampled = true;
+					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 					descriptorSetNode.descriptors.push_back(
 					    {imageIdx,
 					     bindingOffset++,
@@ -353,7 +356,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					     shaderStages});
 				}
 			}
-			if (kv.key == "storageimages") {
+			else if (kv.key == "storageimages") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
@@ -366,7 +369,8 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					                 node.module_prefix + name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					graph.imageNodes[imageIdx].storage = true;
+					// graph.imageNodes[imageIdx].storage = true;
+					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
 					descriptorSetNode.descriptors.push_back(
 					    {imageIdx,
 					     bindingOffset++,
@@ -374,7 +378,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					     shaderStages});
 				}
 			}
-			if (kv.key == "accelerationstructures") {
+			else if (kv.key == "accelerationstructures") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
@@ -389,6 +393,10 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					     vk::DescriptorType::eAccelerationStructureNV,
 					     shaderStages});
 				}
+			}
+			else {
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
 			}
 		}
 	}
@@ -551,6 +559,14 @@ void parse_renderpass_nodes(Graph &            graph,
 		for (auto &kv : node.settings) {
 			if (kv.key == "depth") {
 				renderPassNode.depth = parse_bool(kv.value);
+			} else if (kv.key == "depthimage") {
+				renderPassNode.depthImageIdx =
+				    get_node_idx(graph.imageNodeMap,
+				                 "ImageNode",
+				                 node.module_prefix + std::string(kv.value),
+				                 report_parser_error(kv.value_parser, ""));
+				auto &imageNode = graph.imageNodes[renderPassNode.depthImageIdx];
+				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 			} else if (kv.key == "pretransitions") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -620,8 +636,9 @@ void parse_renderpass_nodes(Graph &            graph,
 					                 node_name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					auto &imageNode            = graph.imageNodes[imageNodeIdx];
-					imageNode.color_attachment = true;
+					auto &imageNode = graph.imageNodes[imageNodeIdx];
+					// imageNode.color_attachment = true;
+					imageNode.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 					imageNode.inherit_swapchain_resolution = true;
 					imageNode.per_swapchain_image          = true;
 					renderPassNode.outputs.push_back(imageNodeIdx);

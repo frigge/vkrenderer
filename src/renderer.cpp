@@ -45,16 +45,20 @@ void Renderer::endRecordCommandBuffer(vk::CommandBuffer cmd)
 	cmd.end();
 }
 
+void Renderer::executeQueue(vk::CommandBuffer      cmd,
+                            const Array<uint32_t> &queue,
+                            uint32_t               imageIndex)
+{
+	for (auto &passIdx : queue) {
+		passes[passIdx].execute(cmd, imageIndex);
+	}
+}
+
 void Renderer::draw(uint32_t imageIndex)
 {
 	ctx.waitForLastFrame();
 	auto cmd = beginRecordCommandBuffer(imageIndex);
-	for (auto &passIdx : queue) {
-		auto &pass = passes[passIdx];
-		pass.beginRenderPass(cmd, imageIndex);
-		cmd.executeCommands(*pass.commandBuffers[imageIndex]);
-		pass.endRenderPass(cmd);
-	}
+	executeQueue(cmd, queue, imageIndex);
 	endRecordCommandBuffer(cmd);
 	try {
 		vk::SubmitInfo         submitInfo;

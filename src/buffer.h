@@ -299,27 +299,6 @@ struct Image
 	}
 };
 
-struct DepthImage : Image
-{
-	using Image::Image;
-
-	DepthImage(VmaAllocator allocator,
-	           vk::Device   device,
-	           uint32_t     width,
-	           uint32_t     height) :
-	    Image(allocator,
-	          device,
-	          width,
-	          height,
-			  1,
-			  1,
-	          vk::Format::eD32Sfloat,
-	          vk::ImageUsageFlagBits::eDepthStencilAttachment,
-	          vk::ImageAspectFlagBits::eDepth)
-	{
-	}
-};
-
 struct AccelerationStructure
 {
 	AccelerationStructure() {}

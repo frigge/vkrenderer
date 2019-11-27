@@ -160,7 +160,11 @@ void parse_module_node(Parser &           parser,
 	const auto &settings = node.settings;
 	for (const auto &kv : node.settings) {
 		if (kv.key == "path") {
-			parse_file_(parser, state.idx, kv.value, node.module_prefix, nodes);
+			std::string path = kv.value;
+			if (is_relative_path(kv.value)) {
+				path = std::string(extract_folder(state.filename)) + path;
+			}
+			parse_file_(parser, state.idx, path, node.module_prefix, nodes);
 		}
 	}
 }

@@ -77,9 +77,7 @@ struct VertexAttributeNode
 struct ImageNode
 {
 	void createImage(Graph *graph, Renderer *renderer, bool setLayout = true);
-	void createImagePerSwapchain(Graph *             graph,
-	                             Renderer *          renderer,
-	                             vk::ImageUsageFlags imageUsage);
+	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
 	std::string                name;
 	std::vector<uint32_t>      idx;
@@ -88,12 +86,10 @@ struct ImageNode
 	uint32_t                   depth{1};
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
-	bool                       transfer_destination{false};
-	bool                       storage{false};
-	bool                       sampled{false};
-	bool                       color_attachment{false};
-	bool                       inherit_swapchain_resolution{false};
-	bool                       per_swapchain_image{false};
+	VkFlags                    usage;
+
+	bool inherit_swapchain_resolution{false};
+	bool per_swapchain_image{false};
 };
 
 struct RenderPassNode;
@@ -290,6 +286,7 @@ struct RenderPassNode
 	std::string           name;
 	std::vector<uint32_t> outputs;
 	bool                  depth{true};
+	uint32_t              depthImageIdx;
 	std::vector<uint32_t> pipelines;
 	Array<uint32_t>       dependencies;
 

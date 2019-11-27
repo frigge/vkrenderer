@@ -44,8 +44,8 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
-	fontImageNode.sampled = true;
-	fontImageNode.transfer_destination = true;
+	fontImageNode.usage |=
+	    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 	fontImageNode.createImage(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;

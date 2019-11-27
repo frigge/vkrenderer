@@ -232,15 +232,13 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 		height = renderer->ctx.swapchain.height;
 	}
 
-	vk::ImageUsageFlags imageUsage;
-	if (color_attachment) imageUsage |= vk::ImageUsageFlagBits::eColorAttachment;
-	if (sampled) imageUsage |= vk::ImageUsageFlagBits::eSampled;
-	if (storage) imageUsage |= vk::ImageUsageFlagBits::eStorage;
-	if (transfer_destination)
-		imageUsage |= vk::ImageUsageFlagBits::eTransferDst;
+	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
+	if (format == vk::Format::eD32Sfloat) {
+		imageAspect = vk::ImageAspectFlagBits::eDepth;
+	}
 
 	if (per_swapchain_image) {
-		createImagePerSwapchain(graph, renderer, imageUsage);
+		createImagePerSwapchain(graph, renderer);
 		return;
 	}
 
@@ -254,7 +252,7 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 	                               depth,
 	                               1,
 	                               vk::Format(format),
-	                               imageUsage,
+	                               vk::ImageUsageFlags(usage),
 	                               vk::ImageAspectFlagBits::eColor);
 
 #ifdef DEBUG
@@ -272,7 +270,7 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 		                         renderer->ctx.graphicsQueue};
 
 		vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-		if (!sampled && storage)
+		if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (usage & VK_IMAGE_USAGE_STORAGE_BIT))
 			newLayout = vk::ImageLayout::eGeneral;
 
 		renderer->ctx.setColorImageLayoutTransition(
@@ -289,8 +287,7 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 }
 
 void ImageNode::createImagePerSwapchain(Graph *             graph,
-                                        Renderer *          renderer,
-                                        vk::ImageUsageFlags imageUsage)
+                                        Renderer *          renderer)
 {
 	OneShotCommandBuffer cmd{*renderer->ctx.dev,
 	                         *renderer->ctx.commandPool,
@@ -310,7 +307,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 				depth,
 			    1,
 			    vk::Format(format),
-				imageUsage,
+				vk::ImageUsageFlags(usage),
 			    vk::ImageAspectFlagBits::eColor);
 
 #ifdef DEBUG
@@ -570,6 +567,15 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 		                         vk::BufferUsageFlags(usage),
 		                         memoryProperties,
 		                         true));
+#ifdef DEBUG
+	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	    vk::ObjectType::eBuffer,
+	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
+	    name.c_str());
+	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	                                              renderer->ctx.dldi);
+#endif
+
 		bufferRefs.push_back(buffers.back().ref);
 	}
 }
@@ -591,6 +597,15 @@ void BufferNode::createBuffer(Renderer *renderer)
 								vk::BufferUsageFlags(usage),
 								memoryProperties,
 								true));
+
+#ifdef DEBUG
+	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	    vk::ObjectType::eBuffer,
+	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
+	    name.c_str());
+	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	                                              renderer->ctx.dldi);
+#endif
 
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		bufferRefs.push_back(buffers.back().ref);
@@ -738,29 +753,34 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		if (descriptorSet.descriptorSetLayout)
 			descriptorSetLayouts.push_back(*descriptorSet.descriptorSetLayout);
 	}
+
+	Pipeline *pipeline;
 	switch(type) {
 	case PipelineType::Graphics:
 	{
-		auto &pipeline = renderer->graphicsPipelines[idx];
-		pipeline.init(renderer->ctx,
-		              *pass.renderPass,
-		              descriptorSetLayouts,
-		              pass.attachmentRefs.size(),
-		              pass.width,
-		              pass.height,
-		              (bool)pass.depthImage.image);
+		auto *p = &renderer->graphicsPipelines[idx];
+		p->init(renderer->ctx,
+		               *pass.renderPass,
+		               descriptorSetLayouts,
+		               pass.attachmentRefs.size(),
+		               pass.width,
+		               pass.height,
+		               (bool)pass.depthImage.image);
+		pipeline = p;
 		break;
 	}
 	case PipelineType::Compute:
 	{
-		auto &pipeline = renderer->computePipelines[idx];
-		pipeline.init(renderer->ctx, descriptorSetLayouts);
+		auto *p = &renderer->computePipelines[idx];
+		p->init(renderer->ctx, descriptorSetLayouts);
+		pipeline = p;
 		break;
 	}
 	case PipelineType::Raytracing:
 	{
-		auto &pipeline = renderer->raytracingPipelines[idx];
-		pipeline.init(renderer->ctx, descriptorSetLayouts);
+		auto *p = &renderer->raytracingPipelines[idx];
+		p->init(renderer->ctx, descriptorSetLayouts);
+		pipeline = p;
 
 		vk::PhysicalDeviceRayTracingPropertiesNV raytracingProperties;
 		vk::PhysicalDeviceProperties2            deviceProperties;
@@ -777,7 +797,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 
 			BufferMapper mapper(*renderer->ctx.dev, shaderBindingTable);
 			renderer->ctx.dev->getRayTracingShaderGroupHandlesNV(
-			    pipeline.pipeline,
+			    pipeline->pipeline,
 			    0,
 			    shaders.size(),
 			    shaderBindingTable.ref.size,
@@ -811,6 +831,15 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		break;
 	}
 	}
+
+#ifdef DEBUG
+	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+		vk::ObjectType::ePipeline,
+		(uint64_t)VkPipeline(pipeline->pipeline),
+		name.c_str());
+	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+												renderer->ctx.dldi);
+#endif
 }
 
 void PipelineNode::bindData(Graph *           graph,
