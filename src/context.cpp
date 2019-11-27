@@ -384,25 +384,26 @@ void Device::setupDescriptorPool()
 	}
 }
 
-void Device::setDepthImageLayoutTransition(vk::Image image)
+void Device::setDepthImageLayoutTransition(vk::CommandBuffer cmd,
+                                           vk::Image         image,
+                                           vk::ImageLayout   oldLayout,
+                                           vk::ImageLayout   newLayout)
 {
-	OneShotCommandBuffer cmd{
-	    *dev, *commandPool, graphicsQueue};
 	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(vk::ImageLayout::eUndefined)
-	    .setNewLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+	barrier.setOldLayout(oldLayout)
+	    .setNewLayout(newLayout)
 	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setImage(image)
 	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
 	    .setDstAccessMask(vk::AccessFlagBits::eDepthStencilAttachmentRead |
 	                      vk::AccessFlagBits::eDepthStencilAttachmentWrite);
-	cmd.cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                        vk::PipelineStageFlagBits::eEarlyFragmentTests,
-	                        {},
-	                        {},
-	                        {},
-	                        {barrier});
+	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+	                    vk::PipelineStageFlagBits::eEarlyFragmentTests,
+	                    {},
+	                    {},
+	                    {},
+	                    {barrier});
 }
 
 void Device::setColorImageLayoutTransition(vk::CommandBuffer cmd,

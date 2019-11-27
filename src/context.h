@@ -73,7 +73,12 @@ struct Device
 
 	void waitForLastFrame();
 
-	void setDepthImageLayoutTransition(vk::Image image);
+	void setDepthImageLayoutTransition(
+	    vk::CommandBuffer cmd,
+	    vk::Image         image,
+	    vk::ImageLayout   oldLayout = vk::ImageLayout::eUndefined,
+	    vk::ImageLayout   newLayout =
+	        vk::ImageLayout::eDepthStencilAttachmentOptimal);
 
 	void setColorImageLayoutTransition(
 	    vk::CommandBuffer cmd,

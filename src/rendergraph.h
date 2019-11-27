@@ -285,8 +285,8 @@ struct RenderPassNode
 
 	std::string           name;
 	std::vector<uint32_t> outputs;
-	bool                  depth{true};
-	uint32_t              depthImageIdx;
+	bool                  depth{false};
+	uint32_t              depthImageIdx{~0u};
 	std::vector<uint32_t> pipelines;
 	Array<uint32_t>       dependencies;
 

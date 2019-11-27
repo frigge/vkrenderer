@@ -10,23 +10,15 @@ void RenderPass::init(Device &                   device,
                       uint32_t                   w,
                       uint32_t                   h,
                       std::vector<vk::ImageView> views,
-                      bool                       depth)
+                      Array<vk::ImageView>       depth)
 {
 	width = w;
 	height = h;
 
-	if (depth) {
+	depthImages = depth;
+
+	if (depth.size() > 0) {
 		setDepthAttachment();
-		depthImage = Image(device.vma_allocator,
-		                   *device.dev,
-		                   width,
-		                   height,
-		                   1,
-		                   1,
-		                   vk::Format::eD32Sfloat,
-		                   vk::ImageUsageFlagBits::eDepthStencilAttachment,
-		                   vk::ImageAspectFlagBits::eDepth);
-		device.setDepthImageLayoutTransition(depthImage.image);
 	}
 
 	// subpasses
@@ -35,7 +27,7 @@ void RenderPass::init(Device &                   device,
 	    .setColorAttachmentCount(attachmentRefs.size())
 	    .setPColorAttachments(attachmentRefs.data());
 
-	if (depth)
+	if (depth.size() > 0)
 	    subpass.setPDepthStencilAttachment(&depthAttachmentRef);
 
 	vk::SubpassDependency dependency;
@@ -136,6 +128,7 @@ void RenderPass::setDepthAttachment()
 	                                   : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 	    .setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+		//TODO pass depth image format
 	    .setFormat(vk::Format::eD32Sfloat)
 	    .setStoreOp(vk::AttachmentStoreOp::eDontCare);
 
@@ -160,7 +153,7 @@ void RenderPass::setupFramebuffers(Device &device)
 			attachments.push_back(framebufferOutputs[j + i * attachmentCnt]);
 		}
 		if (depthAttachmentIdx > -1)
-			attachments.push_back(depthImage.view);
+			attachments.push_back(depthImages[i]);
 
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())

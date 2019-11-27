@@ -233,8 +233,10 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 	}
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
+	bool depthImage = false;
 	if (format == vk::Format::eD32Sfloat) {
 		imageAspect = vk::ImageAspectFlagBits::eDepth;
+		depthImage = true;
 	}
 
 	if (per_swapchain_image) {
@@ -253,7 +255,7 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 	                               1,
 	                               vk::Format(format),
 	                               vk::ImageUsageFlags(usage),
-	                               vk::ImageAspectFlagBits::eColor);
+	                               imageAspect);
 
 #ifdef DEBUG
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -270,15 +272,22 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 		                         renderer->ctx.graphicsQueue};
 
 		vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-		if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) && (usage & VK_IMAGE_USAGE_STORAGE_BIT))
+		if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+		    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 			newLayout = vk::ImageLayout::eGeneral;
+		}
 
-		renderer->ctx.setColorImageLayoutTransition(
-		    cmd.cmd,
-		    graph->imageStore.back().image,
-		    1,
-		    vk::ImageLayout::eUndefined,
-		    newLayout);
+		if (depthImage) {
+			renderer->ctx.setDepthImageLayoutTransition(
+			    cmd.cmd, graph->imageStore.back().image);
+		} else {
+			renderer->ctx.setColorImageLayoutTransition(
+			    cmd.cmd,
+			    graph->imageStore.back().image,
+			    1,
+			    vk::ImageLayout::eUndefined,
+			    newLayout);
+		}
 	}
 
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
@@ -293,6 +302,12 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 	                         *renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
 
+	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
+	bool depthImage = false;
+	if (format == vk::Format::eD32Sfloat) {
+		imageAspect = vk::ImageAspectFlagBits::eDepth;
+		depthImage = true;
+	}
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		if (name == "swapchain") {
 			format = renderer->ctx.getSwapchainFormat().format;
@@ -308,7 +323,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			    1,
 			    vk::Format(format),
 				vk::ImageUsageFlags(usage),
-			    vk::ImageAspectFlagBits::eColor);
+			    imageAspect);
 
 #ifdef DEBUG
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -319,15 +334,22 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			                                              renderer->ctx.dldi);
 #endif
 			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-			// if (!sampled && storage)
-			// 	newLayout = vk::ImageLayout::eGeneral;
+			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+				newLayout = vk::ImageLayout::eGeneral;
+			}
 
-			renderer->ctx.setColorImageLayoutTransition(
-			    cmd.cmd,
-			    graph->imageStore.back().image,
-			    1,
-			    vk::ImageLayout::eUndefined,
-			    newLayout);
+			if (depthImage) {
+				renderer->ctx.setDepthImageLayoutTransition(
+				    cmd.cmd, graph->imageStore.back().image);
+			} else {
+				renderer->ctx.setColorImageLayoutTransition(
+				    cmd.cmd,
+				    graph->imageStore.back().image,
+				    1,
+				    vk::ImageLayout::eUndefined,
+				    newLayout);
+			}
 
 			views.push_back(graph->imageStore.back().view);
 		}
@@ -760,12 +782,12 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	{
 		auto *p = &renderer->graphicsPipelines[idx];
 		p->init(renderer->ctx,
-		               *pass.renderPass,
-		               descriptorSetLayouts,
-		               pass.attachmentRefs.size(),
-		               pass.width,
-		               pass.height,
-		               (bool)pass.depthImage.image);
+		        *pass.renderPass,
+		        descriptorSetLayouts,
+		        pass.attachmentRefs.size(),
+		        pass.width,
+		        pass.height,
+		        pass.depthImages.size());
 		pipeline = p;
 		break;
 	}
@@ -1052,7 +1074,35 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			views.push_back(output.views[i]);
 		}
 	}
-	renderer->passes[renderPassIdx].init(renderer->ctx, width, height, views, depth);
+
+	Array<vk::ImageView> depthImages;
+	if (depth && depthImageIdx == ~0u) {
+		OneShotCommandBuffer cmd{*renderer->ctx.dev,
+		                         *renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+		for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+			graph->imageStore.emplace_back(
+			    renderer->ctx.vma_allocator,
+			    *renderer->ctx.dev,
+			    width,
+			    height,
+			    1,
+			    1,
+			    vk::Format::eD32Sfloat,
+			    vk::ImageUsageFlagBits::eDepthStencilAttachment,
+			    vk::ImageAspectFlagBits::eDepth);
+			depthImages.add(graph->imageStore.back().view);
+			renderer->ctx.setDepthImageLayoutTransition(
+			    cmd.cmd, graph->imageStore.back().image);
+		}
+	} else if (depthImageIdx != ~0u) {
+		auto &imageNode = graph->imageNodes[depthImageIdx];
+		for (uint32_t idx : imageNode.idx)
+			depthImages.add(graph->imageStore[idx].view);
+	}
+
+	renderer->passes[renderPassIdx].init(
+	    renderer->ctx, width, height, views, depthImages);
 }
 
 vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
@@ -1090,12 +1140,17 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 	auto cmd = beginSubCommandBuffer(graph, renderer, i);
 	for (const auto &transition : pre_transitions) {
 		const auto &imageNode = graph->imageNodes[transition.image];
-		renderer->ctx.setColorImageLayoutTransition(
-		    cmd,
-		    graph->imageStore[imageNode.idx[i]].image,
-		    1,
-		    transition.oldLayout,
-		    transition.newLayout);
+		auto &image = graph->imageStore[imageNode.idx[i]];
+		if (imageNode.format != vk::Format::eD32Sfloat) {
+			renderer->ctx.setColorImageLayoutTransition(cmd,
+			                                            image.image,
+			                                            1,
+			                                            transition.oldLayout,
+			                                            transition.newLayout);
+		} else {
+			renderer->ctx.setDepthImageLayoutTransition(
+			    cmd, image.image, transition.oldLayout, transition.newLayout);
+		}
 	}
 	auto &pass = renderer->passes[renderPassIdx];
 	for (uint32_t pipelineIdx : pipelines) {
@@ -1104,12 +1159,17 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 	}
 	for (const auto &transition : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transition.image];
-		renderer->ctx.setColorImageLayoutTransition(
-		    cmd,
-		    graph->imageStore[imageNode.idx[i]].image,
-		    1,
-		    transition.oldLayout,
-		    transition.newLayout);
+		auto &image = graph->imageStore[imageNode.idx[i]];
+		if (imageNode.format != vk::Format::eD32Sfloat) {
+			renderer->ctx.setColorImageLayoutTransition(cmd,
+			                                            image.image,
+			                                            1,
+			                                            transition.oldLayout,
+			                                            transition.newLayout);
+		} else {
+			renderer->ctx.setDepthImageLayoutTransition(
+			    cmd, image.image, transition.oldLayout, transition.newLayout);
+		}
 	}
 	cmd.end();
 }

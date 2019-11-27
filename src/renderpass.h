@@ -29,7 +29,7 @@ struct RenderPass
 	          uint32_t                   w,
 	          uint32_t                   h,
 	          std::vector<vk::ImageView> views,
-	          bool                       depth);
+	          Array<vk::ImageView>       depth);
 
 	void addOutput(vk::Format format, bool present);
 	void setDepthAttachment();
@@ -48,7 +48,8 @@ struct RenderPass
 	std::string fragmentShader;
 
 	std::vector<vk::ImageView> framebufferOutputs;
-	Image                      depthImage;
+
+	Array<vk::ImageView> depthImages;
 
 	std::vector<vk::AttachmentDescription> attachments;
 	std::vector<vk::AttachmentReference>   attachmentRefs;

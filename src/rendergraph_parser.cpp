@@ -47,6 +47,7 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rg32") return vk::Format::eR32G32Sfloat;
 	if (str == "r8") return vk::Format::eR8Unorm;
 	if (str == "d32") return vk::Format::eD32Sfloat;
+	if (str == "r32") return vk::Format::eR32Sfloat;
 
 	auto msg = fmt::format("Unknown format: {}", str);
 	throw std::runtime_error(msg);
@@ -513,6 +514,8 @@ vk::ImageLayout parse_image_layout(ParserState state, std::string_view str)
 {
 	if (str == "shaderreadonlyoptimal")
 		return vk::ImageLayout::eShaderReadOnlyOptimal;
+	if (str == "depthstencilattachment")
+		return vk::ImageLayout::eDepthStencilAttachmentOptimal;
 	if (str == "general")
 		return vk::ImageLayout::eGeneral;
 
@@ -567,6 +570,7 @@ void parse_renderpass_nodes(Graph &            graph,
 				                 report_parser_error(kv.value_parser, ""));
 				auto &imageNode = graph.imageNodes[renderPassNode.depthImageIdx];
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+				imageNode.inherit_swapchain_resolution = true;
 			} else if (kv.key == "pretransitions") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
