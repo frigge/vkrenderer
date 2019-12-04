@@ -35,7 +35,8 @@ void Renderer::setupCommandBuffers()
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
 	auto cmd = *commandBuffers[i];
-	cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
+	// cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
+	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
 	return cmd;
 }

@@ -176,18 +176,26 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 					}
 				}
 			}
-			if (kv.key == "format") {
+			else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			}
-			if (kv.key == "transfer_destination") {
+			else if (kv.key == "transfer_destination") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-				// imageNode.transfer_destination = parse_bool(kv.value);
 			}
-			if (kv.key == "per_swapchain_image") {
+			else if (kv.key == "per_swapchain_image") {
 				imageNode.per_swapchain_image = parse_bool(kv.value);
 			}
-			if (kv.key == "inherit_swapchain_resolution") {
+			else if (kv.key == "sampled") {
+				if (parse_bool(kv.value)) {
+					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+				}
+			}
+			else if (kv.key == "inherit_swapchain_resolution") {
 				imageNode.inherit_swapchain_resolution = parse_bool(kv.value);
+			}
+			else {
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
 			}
 		}
 	}

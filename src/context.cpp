@@ -216,6 +216,7 @@ vk::PresentModeKHR Device::getPresentMode()
 {
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
+	//not the best mode but works pretty much everywhere ...
 	vk::PresentModeKHR bestMode = vk::PresentModeKHR::eImmediate;
 
 	// for (const auto &mode : swapchainDetails.presentModes) {
@@ -475,14 +476,17 @@ void Device::createSyncObjects()
 
 void Device::waitForLastFrame()
 {
-	dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
+	dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0ul);
 	dev->resetFences({*inFlightFences[currentFrame]});
 }
 
 uint32_t Device::prepareDraw()
 {
-	auto imageIndex = dev->acquireNextImageKHR(
-	    *swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
+	auto imageIndex =
+	    dev->acquireNextImageKHR(*swapchain.swapchain,
+	                             ~0u,
+	                             *imageAvailableSemaphore[currentFrame],
+	                             nullptr);
 
 	nextImage = imageIndex.value;
 

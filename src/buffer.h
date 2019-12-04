@@ -361,17 +361,80 @@ struct AccelerationStructure
 	vk::GeometryNV                  geometry;
 };
 
-struct OneShotCommandBuffer
+struct CommandBuffer
 {
 	vk::Device        device;
 	vk::CommandPool   pool;
 	vk::CommandBuffer cmd;
 	vk::Queue         queue;
+	vk::Fence         fence;
 
-	OneShotCommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue) :
+	CommandBuffer() {}
+
+	CommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue) :
 		device(device),
 		pool(pool),
 		queue(queue)
+	{
+		vk::CommandBufferAllocateInfo allocInfo;
+		allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
+		.setCommandPool(pool)
+		.setCommandBufferCount(1);
+
+		{
+			std::vector<vk::CommandBuffer> commandBuffer =
+			    device.allocateCommandBuffers(allocInfo);
+			cmd = commandBuffer[0];
+		}
+	}
+
+	~CommandBuffer()
+	{
+		destroy();
+	}
+
+	void destroy()
+	{
+		wait();
+		device.freeCommandBuffers(pool, 1, &cmd);
+		if (fence)
+			device.destroyFence(fence);
+	}
+
+	void begin(vk::CommandBufferUsageFlags usageFlags =
+	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit)
+	{
+		cmd.begin(vk::CommandBufferBeginInfo{usageFlags});
+	}
+
+	void end()
+	{
+		cmd.end();
+	}
+
+	void submit()
+	{
+		vk::SubmitInfo submitInfo;
+		submitInfo.setCommandBufferCount(1)
+			.setPCommandBuffers(&cmd);
+		queue.submit(submitInfo, nullptr);
+	}
+
+	void wait()
+	{
+		if (!fence)
+			queue.waitIdle();
+		else
+			device.waitForFences({fence}, VK_TRUE, 0);
+	}
+};
+
+struct OneShotCommandBuffer : CommandBuffer
+{
+	OneShotCommandBuffer(vk::Device      device,
+	                     vk::CommandPool pool,
+	                     vk::Queue       queue) :
+	    CommandBuffer(device, pool, queue)
 	{
 		vk::CommandBufferAllocateInfo allocInfo;
 		allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
@@ -389,14 +452,8 @@ struct OneShotCommandBuffer
 
 	~OneShotCommandBuffer()
 	{
-		cmd.end();
-
-		vk::SubmitInfo submitInfo;
-		submitInfo.setCommandBufferCount(1)
-			.setPCommandBuffers(&cmd);
-		queue.submit(submitInfo, nullptr);
-		queue.waitIdle();
-
-		device.freeCommandBuffers(pool, 1, &cmd);
+		end();
+		submit();
+		wait();
 	}
 };
