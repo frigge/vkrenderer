@@ -176,6 +176,9 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 					}
 				}
 			}
+			else if (kv.key == "arraysize") {
+				imageNode.array_size = std::atoi(kv.value.c_str());
+			}
 			else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			}
