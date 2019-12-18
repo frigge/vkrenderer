@@ -3,29 +3,10 @@
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
+#include "swapchain.h"
 #include "str.h"
 
 struct Device;
-
-struct Swapchain
-{
-	void reset();
-	void setup(Device &device);
-	
-	struct SwapchainSupportDetails
-	{
-		vk::SurfaceCapabilitiesKHR        capabilities;
-		std::vector<vk::PresentModeKHR>   presentModes;
-		std::vector<vk::SurfaceFormatKHR> formats;
-	} details;
-
-	std::vector<vk::Image>           images;
-	std::vector<vk::UniqueImageView> views;
-	vk::UniqueSwapchainKHR           swapchain;
-
-	uint32_t width;
-	uint32_t height;
-};
 
 struct Device
 {
@@ -44,10 +25,8 @@ struct Device
 	bool     isDeviceSuitable(vk::PhysicalDevice device);
 	uint32_t findSuitableQueueFamily();
 
-	vk::SurfaceFormatKHR getSwapchainFormat();
 	vk::PresentModeKHR   getPresentMode();
 
-	bool checkSwapchainSupport();
 	void setupDevice();
 	void reset();
 	void resize();
@@ -64,14 +43,8 @@ struct Device
 	                                    uint32_t          width,
 	                                    uint32_t          height,
 	                                    vk::DeviceSize    offset);
-	void                setupCommandPool();
-	void createSyncObjects();
 
-	uint32_t prepareDraw();
-	void     submitDraw(vk::SubmitInfo submitInfo);
-	void     present(uint32_t imageIndex);
-
-	void waitForLastFrame();
+	void setupCommandPool();
 
 	void setDepthImageLayoutTransition(
 	    vk::CommandBuffer cmd,
@@ -102,7 +75,6 @@ struct Device
 
 	vk::SurfaceKHR surface;
 
-	const int                MAX_FRAMES_IN_FLIGHT{2};
 	vk::UniqueDevice         dev;
 	vk::PhysicalDevice       physicalDevice;
 
@@ -116,10 +88,7 @@ struct Device
 
 	vk::UniqueDescriptorPool descriptorPool;
 
-	vk::UniqueCommandPool            commandPool;
-	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
-	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;
-	std::vector<vk::UniqueFence>     inFlightFences;
+	vk::UniqueCommandPool commandPool;
 
 	Swapchain swapchain;
 
@@ -131,8 +100,6 @@ struct Device
 
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
-	uint32_t currentFrame{0};
-	uint32_t nextImage{0};
 
 	std::vector<const char *> layers;
 	hashset<String>  deviceExtensions;

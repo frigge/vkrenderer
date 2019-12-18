@@ -164,37 +164,83 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 		switch (desc.type) {
 		case vk::DescriptorType::eUniformBuffer: {
 			auto &bufferNode = graph->bufferNodes[desc.idx];
-			descriptorSet.addUniformBufferBinding(
-			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			if (bufferNode.bufferRefs.empty()) {
+				printf(
+				    "WARNING: BufferNode \"%s\"'s buffers are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    bufferNode.name.c_str(),
+				    name.c_str());
+			}
+			else {
+				descriptorSet.addUniformBufferBinding(
+					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eStorageBuffer: {
 			auto &bufferNode = graph->bufferNodes[desc.idx];
-			descriptorSet.addStorageBufferBinding(
-			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			if (bufferNode.bufferRefs.empty()) {
+				printf(
+				    "WARNING: BufferNode \"%s\"'s buffers are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    bufferNode.name.c_str(),
+				    name.c_str());
+			}
+			else {
+				descriptorSet.addStorageBufferBinding(
+					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eStorageImage: {
-			auto &image = graph->imageNodes[desc.idx];
-			if (!image.views.empty())
+			auto &imageNode = graph->imageNodes[desc.idx];
+			if (imageNode.views.empty()) {
+				printf(
+				    "WARNING: ImageNode \"%s\"'s images are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "\"%s\"\n",
+				    imageNode.name.c_str(),
+				    name.c_str());
+			} else {
 				descriptorSet.addStorageImageBinding(
-				    renderer->ctx, image.views, desc.shaderStages);
+				    renderer->ctx, imageNode.views, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eCombinedImageSampler: {
-			auto &image = graph->imageNodes[desc.idx];
-			if (!image.views.empty())
+			auto &imageNode = graph->imageNodes[desc.idx];
+			if (imageNode.views.empty()) {
+				printf(
+				    "WARNING: ImageNode \"%s\"'s images are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "\"%s\"\n",
+				    imageNode.name.c_str(),
+				    name.c_str());
+			} else {
 				descriptorSet.addTextureBinding(
-				    renderer->ctx, image.views, desc.shaderStages);
+				    renderer->ctx, imageNode.views, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eAccelerationStructureNV: {
 			auto &accelerationStructureNode =
 			    graph->accelerationStructureNodes[desc.idx];
-			descriptorSet.addAccelerationStructureBinding(
-			    renderer->ctx,
-			    accelerationStructureNode.topLevelRefs,
-			    desc.shaderStages);
+			if (accelerationStructureNode.topLevelRefs.empty()) {
+				printf(
+				    "WARNING: AccelerationStructureNode \"%s\"'s toplevel "
+				    "acceleration structures are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    accelerationStructureNode.name.c_str(),
+				    name.c_str());
+			} else {
+				descriptorSet.addAccelerationStructureBinding(
+				    renderer->ctx,
+				    accelerationStructureNode.topLevelRefs,
+				    desc.shaderStages);
+			}
 			break;
 		}
 		}
@@ -310,7 +356,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 	}
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		if (name == "swapchain") {
-			format = renderer->ctx.getSwapchainFormat().format;
+			format = renderer->ctx.swapchain.getFormat().format;
 			views.push_back(*renderer->ctx.swapchain.views[i]);
 		} else {
 			idx.push_back(graph->imageStore.size());
@@ -1130,7 +1176,7 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
                                        Renderer *renderer,
                                        uint32_t  i)
 {
-	if (customDraw) customDraw(renderer, i);
+	if (customDraw) customDraw(graph, renderer, i);
 	else defaultDraw(graph, renderer, i);
 }
 

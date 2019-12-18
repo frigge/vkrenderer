@@ -142,7 +142,6 @@ Device::~Device()
 void Device::init()
 {
 	swapchain.setup(*this);
-	createSyncObjects();
 }
 
 void Device::initAllocator()
@@ -200,18 +199,6 @@ uint32_t Device::findSuitableQueueFamily()
 	throw std::runtime_error("could not find suitable queue family");
 }
 
-vk::SurfaceFormatKHR Device::getSwapchainFormat()
-{
-	for (auto format : swapchain.details.formats) {
-		if (format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear &&
-		    format.format == vk::Format::eB8G8R8A8Unorm) {
-			return format;
-		}
-	}
-
-	return swapchain.details.formats[0];
-}
-
 vk::PresentModeKHR Device::getPresentMode()
 {
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
@@ -225,25 +212,6 @@ vk::PresentModeKHR Device::getPresentMode()
 	// }
 
 	return bestMode;
-}
-
-bool Device::checkSwapchainSupport()
-{
-	swapchain.details.capabilities =
-	    physicalDevice.getSurfaceCapabilitiesKHR(surface);
-
-	swapchain.details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
-
-	auto formatCnt = swapchain.details.formats.size();
-	printf("found %lu surface formats\n", formatCnt);
-
-	swapchain.details.presentModes =
-	    physicalDevice.getSurfacePresentModesKHR(surface);
-
-	auto presentCnt = swapchain.details.presentModes.size();
-	printf("found %lu presentModes\n", presentCnt);
-
-	return presentCnt > 0 && formatCnt > 0;
 }
 
 void Device::enableExtension(std::vector<const char *> &extensions,
@@ -321,16 +289,13 @@ void Device::reset()
 	swapchain.reset();
 
 	commandPool.reset();
-	imageAvailableSemaphore.clear();
-	renderFinishedSemaphore.clear();
-	inFlightFences.clear();
 }
 
 void Device::resize()
 {
 	dev->waitIdle();
-	swapchain.reset();
 
+	swapchain.reset();
 	swapchain.setup(*this);
 }
 
@@ -460,59 +425,3 @@ void Device::setupCommandPool()
 	.setQueueFamilyIndex(queueFamily);
 	commandPool = dev->createCommandPoolUnique(poolInfo);
 }
-
-void Device::createSyncObjects()
-{
-	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-		imageAvailableSemaphore.push_back(
-		    dev->createSemaphoreUnique({}));
-		renderFinishedSemaphore.push_back(
-		    dev->createSemaphoreUnique({}));
-		inFlightFences.push_back(dev->createFenceUnique(
-		    {vk::FenceCreateFlagBits::eSignaled}));
-	}
-}
-
-void Device::waitForLastFrame()
-{
-	dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
-	dev->resetFences({*inFlightFences[currentFrame]});
-}
-
-uint32_t Device::prepareDraw()
-{
-	auto imageIndex = dev->acquireNextImageKHR(
-	    *swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
-
-	nextImage = imageIndex.value;
-
-	return imageIndex.value;
-}
-
-void Device::submitDraw(vk::SubmitInfo submitInfo)
-{
-	graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
-
-}
-
-void Device::present(uint32_t imageIndex)
-{
-	vk::PresentInfoKHR presentInfo;
-	presentInfo.setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&(*renderFinishedSemaphore[currentFrame]))
-	    .setSwapchainCount(1)
-	    .setPSwapchains(&(*swapchain.swapchain))
-	    .setPImageIndices(&imageIndex);
-
-	try {
-		presentQueue.presentKHR(presentInfo);
-		vkQueueWaitIdle((VkQueue)presentQueue);
-		// presentQueue.waitIdle();
-	} catch (vk::OutOfDateKHRError &e) {
-		resize();
-		throw e;
-	}
-
-	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
-}
-

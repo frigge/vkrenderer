@@ -8,16 +8,49 @@ void Swapchain::reset()
 	views.clear();
 }
 
+bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
+                             vk::SurfaceKHR     surface)
+{
+	details.capabilities =
+	    physicalDevice.getSurfaceCapabilitiesKHR(surface);
+
+	details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
+
+	auto formatCnt = details.formats.size();
+	printf("found %lu surface formats\n", formatCnt);
+
+	details.presentModes =
+	    physicalDevice.getSurfacePresentModesKHR(surface);
+
+	auto presentCnt = details.presentModes.size();
+	printf("found %lu presentModes\n", presentCnt);
+
+	return presentCnt > 0 && formatCnt > 0;
+}
+
+vk::SurfaceFormatKHR Swapchain::getFormat()
+{
+	for (auto format : details.formats) {
+		if (format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear &&
+		    format.format == vk::Format::eB8G8R8A8Unorm) {
+			return format;
+		}
+	}
+
+	return details.formats[0];
+}
+
+
 void Swapchain::setup(Device &device)
 {
-	if (!device.checkSwapchainSupport())
+	if (!checkSupport(device.physicalDevice, device.surface))
 		throw std::runtime_error("no swapchain support\n");
 
 	auto extent = details.capabilities.currentExtent;
 	width       = extent.width;
 	height      = extent.height;
 
-	auto format      = device.getSwapchainFormat();
+	auto format      = getFormat();
 	auto presentMode = device.getPresentMode();
 
 	uint32_t imageCount = details.capabilities.minImageCount;
@@ -33,7 +66,7 @@ void Swapchain::setup(Device &device)
 	    .setImageColorSpace(format.colorSpace)
 	    .setImageExtent(extent)
 	    .setImageArrayLayers(1)
-	    .setImageUsage(vk::ImageUsageFlagBits::eColorAttachment)
+	    .setImageUsage(usage)
 	    .setImageSharingMode(vk::SharingMode::eExclusive)
 	    .setPreTransform(details.capabilities.currentTransform)
 	    .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)

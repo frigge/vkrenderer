@@ -21,6 +21,13 @@ struct Renderer
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 	void endRecordCommandBuffer(vk::CommandBuffer cmd);
 
+	void createSyncObjects();
+
+	uint32_t prepareDraw();
+	void     present(uint32_t imageIndex);
+
+	void waitForLastFrame();
+
 	Device                               ctx;
 	std::vector<RenderPass>              passes;
 	std::vector<GraphicsPipeline>        graphicsPipelines;
@@ -30,4 +37,14 @@ struct Renderer
 	std::vector<ShaderModule>            shaderModules;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 	Array<uint32_t>                      queue;
+
+	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
+	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;
+
+	std::vector<vk::UniqueFence> inFlightFences;
+
+	const int MAX_FRAMES_IN_FLIGHT{2};
+
+	uint32_t currentFrame{0};
+	uint32_t nextImage{0};
 };

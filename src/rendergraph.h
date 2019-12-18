@@ -300,7 +300,8 @@ struct RenderPassNode
 	Array<ImageTransition> pre_transitions;
 	Array<ImageTransition> post_transitions;
 
-	std::function<void(Renderer *renderer, uint32_t i)> customDraw;
+	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
+	    customDraw;
 
 	uint32_t width;
 	uint32_t height;

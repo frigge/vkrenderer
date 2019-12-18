@@ -73,8 +73,8 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
-	renderPassNode.customDraw = [&graph, &renderPassNode](Renderer *,
-	                                                      uint32_t) {};
+	renderPassNode.customDraw = [&renderPassNode](
+	                                Graph *, Renderer *, uint32_t) {};
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 
