@@ -87,6 +87,7 @@ struct ImageNode
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
 	VkFlags                    usage;
+	uint32_t                   array_size{1};
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -337,9 +338,9 @@ struct Graph
 	hashmap<std::string, uint32_t> descriptorSetNodeMap;
 	hashmap<std::string, uint32_t> accelerationStructureNodeMap;
 
-	//TODO move this to its own resource structure and store it in the
-	//renderer. Eventually the plan should be that the rendergraph
-	//doesn't own any resources at all.
+	//TODO move this alongside bufferStore to its own resource
+	//structure and store it in the renderer. Eventually the plan
+	//should be that the rendergraph doesn't own any resources at all.
 	std::vector<Image>  imageStore;
 
 	//TODO use this for buffers instead of storing them locally

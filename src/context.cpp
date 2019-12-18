@@ -203,6 +203,7 @@ vk::PresentModeKHR Device::getPresentMode()
 {
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
+	//not the best mode but works pretty much everywhere ...
 	vk::PresentModeKHR bestMode = vk::PresentModeKHR::eImmediate;
 
 	// for (const auto &mode : swapchainDetails.presentModes) {
@@ -258,6 +259,7 @@ void Device::setupDevice()
 	deviceFeatures.multiDrawIndirect          = VK_TRUE;
 	deviceFeatures.fragmentStoresAndAtomics   = VK_TRUE;
 	deviceFeatures.fillModeNonSolid           = VK_TRUE;
+	deviceFeatures.shaderFloat64              = VK_TRUE;
 
 	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
 	std::vector<const char *> enabledDeviceExtensions;

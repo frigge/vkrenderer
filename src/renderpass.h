@@ -68,4 +68,5 @@ struct RenderPass
 	std::vector<vk::ClearValue> clearValues;
 
 	bool isGraphicsPass{false};
+	bool enabled{true};
 };
