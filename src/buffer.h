@@ -1,5 +1,5 @@
 #pragma once
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include "vkallocator.h"
 #include "debug_helper.h"
 
@@ -213,7 +213,7 @@ struct Image
 	    device(device),
 	    allocator(allocator)
 	{
-		assert(format);
+		assert((VkFlags)format);
 
 		auto imageType     = vk::ImageType::e2D;
 		auto imageViewType = vk::ImageViewType::e2D;

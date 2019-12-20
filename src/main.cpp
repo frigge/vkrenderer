@@ -7,7 +7,7 @@
 #include <thread>
 #include <chrono>
 
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include <GLFW/glfw3.h>
 
 #include "glm_include.h"

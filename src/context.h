@@ -1,5 +1,5 @@
 #pragma once
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"

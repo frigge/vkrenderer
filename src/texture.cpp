@@ -1,7 +1,7 @@
 #include "texture.h"
 #include "img_io.h"
 #include "gli/gli.hpp"
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 
 namespace Impl
 {

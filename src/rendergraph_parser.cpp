@@ -185,7 +185,7 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 			else if (kv.key == "transfer_destination") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 			}
-			if (kv.key == "transfer_source") {
+			else if (kv.key == "transfer_source") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			}
 			else if (kv.key == "per_swapchain_image") {
