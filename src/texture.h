@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include <memory>
 
 namespace Impl

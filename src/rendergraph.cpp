@@ -95,15 +95,15 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	renderer->ctx.dev->getAccelerationStructureHandleNV(
 	    bottomLevel.structure, sizeof(tlAccelHandle), &tlAccelHandle, renderer->ctx.dldi);
 
-	VkGeometryInstanceNV hostInstanceData = VkGeometryInstanceNV{
-	    .transform      = glm::mat3x4{1, 0, 0, 0,
-	                                  0, 1, 0, 0,
-	                                  0, 0, 1, 0},
-	    .instanceId     = 0,
-	    .mask           = 0xff,
-	    .instanceOffset = 0,
-	    .flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV,
-	    .accelerationStructureHandle = tlAccelHandle};
+	VkGeometryInstanceNV hostInstanceData;
+    hostInstanceData.transform = glm::mat3x4{1, 0, 0, 0,
+	                                         0, 1, 0, 0,
+	                                         0, 0, 1, 0};
+    hostInstanceData.instanceId     = 0;
+    hostInstanceData.mask           = 0xff;
+    hostInstanceData.instanceOffset = 0;
+    hostInstanceData.flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV;
+    hostInstanceData.accelerationStructureHandle = tlAccelHandle;
 
 	{
 		BufferMapper mapper(*renderer->ctx.dev, instanceData);
@@ -589,12 +589,11 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 
 	objectCount = objects.meshData.perObject.firstIndex.size();
 	for (int i = 0; i < objectCount; ++i) {
-		hostIndirectBuffer[i] = VkDrawIndexedIndirectCommand{
-		    .indexCount    = objects.meshData.perObject.triangleCnt[i] * 3,
-		    .instanceCount = 1,
-		    .firstIndex    = objects.meshData.perObject.firstIndex[i],
-		    .vertexOffset  = 0,
-		    .firstInstance = 0};
+        hostIndirectBuffer[i].indexCount    = objects.meshData.perObject.triangleCnt[i] * 3;
+        hostIndirectBuffer[i].instanceCount = 1;
+        hostIndirectBuffer[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
+        hostIndirectBuffer[i].vertexOffset  = 0;
+        hostIndirectBuffer[i].firstInstance = 0;
 
 		// associate materials / textures
 		auto matIdx =
@@ -625,7 +624,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 
 	initGeometry(graph, renderer);
-	loadTextures(graph, renderer);
+	//loadTextures(graph, renderer);
 }
 
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)

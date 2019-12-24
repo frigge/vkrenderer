@@ -125,10 +125,15 @@ void print_helper(const T &first, const Args&... tail)
 
 #define dbarg(x) fmt::format("{}: {}", #x, x)
 
+#ifdef WIN32
+#define FUNCTION_SIGNATURE __FUNCSIG__
+#else
+#define FUNCTION_SIGNATURE __PRETTY_FUNCTION__
+#endif
 #ifdef DEBUG
 #define dbout(...)                                                     \
 	do {                                                               \
-		fmt::print("{}:{}\n\t", __PRETTY_FUNCTION__ , __LINE__);	   \
+		fmt::print("{}:{}\n\t", FUNCTION_SIGNATURE , __LINE__);	   \
 		print_helper(__VA_ARGS__);                                     \
 		fmt::print("\n");	   \
 	} while (0)

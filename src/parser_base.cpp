@@ -171,14 +171,19 @@ void parse_module_node(Parser &           parser,
 
 void Parser::parse_file(std::string filename, std::vector<Node> &nodes)
 {
-	parser_states.emplace_back(ParserState{.parser         = this,
-	                                       .idx            = 0,
-	                                       .prev_state_idx = ~0u,
-	                                       .filename       = "",
-	                                       .str            = "",
-	                                       .line           = 1,
-	                                       .col            = 1,
-	                                       .i              = 0});
+    {
+        ParserState ps;
+        ps.parser = this;
+        ps.idx = 0;
+        ps.prev_state_idx = ~0u;
+        ps.filename = "";
+        ps.str = "";
+        ps.line = 1;
+        ps.col = 1;
+        ps.i = 0;
+
+        parser_states.emplace_back(ps);
+    }
 	parse_file_(*this, 0, filename, "", nodes);
 }
 

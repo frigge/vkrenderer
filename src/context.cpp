@@ -1,10 +1,14 @@
 #include <string>
 #include <fstream>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#endif
+
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
 #include <GLFW/glfw3.h>
-
 #include "glm_include.h"
 
 #define DEFINE_DBNL
@@ -177,9 +181,10 @@ bool Device::isDeviceSuitable(vk::PhysicalDevice device)
 	vk::PhysicalDeviceProperties deviceProperties = device.getProperties();
 	vk::PhysicalDeviceFeatures   deviceFeatures   = device.getFeatures();
 
-	return deviceProperties.deviceType ==
+	return true;
+	/*deviceProperties.deviceType ==
 	           vk::PhysicalDeviceType::eDiscreteGpu &&
-	       deviceFeatures.geometryShader;
+	       deviceFeatures.geometryShader;//*/
 }
 
 uint32_t Device::findSuitableQueueFamily()
