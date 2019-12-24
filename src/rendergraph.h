@@ -116,16 +116,13 @@ struct AssetNode
 	template<typename T, typename Buffer>
 	static void uploadData(Renderer *renderer, const std::vector<T> &data, Buffer &buffer)
 	{
-		auto device    = *renderer->ctx.dev;
-		auto allocator = renderer->ctx.vma_allocator;
-
-		size_t        sizeInBytes = data.size() * sizeof(T);
-
-		if (!sizeInBytes) return;
-		StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, sizeInBytes);
+		if (!data.size()) return;
+		StagingBuffer stagingBuffer(
+		    VmaVulkanAllocator{renderer->ctx.vma_allocator},
+		    data.size() * sizeof(T));
 
 		{
-			BufferMapper mapper(device, stagingBuffer);
+			BufferMapper mapper(*renderer->ctx.dev, stagingBuffer);
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
@@ -149,6 +146,7 @@ struct AssetNode
 	uint32_t               indexBufferIdx;
 	vk::IndexType          indexType{vk::IndexType::eUint32};
 	Buffer                 indirectBuffer;
+	uint32_t               objectCount{1};
 	std::vector<uint32_t>  material_to_object_mapping;
 	TextureIndices         textureIndices;
 	Buffer                 txIndicesBuffer;
@@ -187,6 +185,7 @@ struct BufferNode
 	size_t                 size;
 	bool                   external{false};
 	bool                   per_swapchain_image{false};
+	bool                   host_visible{false};
 };
 
 enum class PipelineType {

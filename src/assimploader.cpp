@@ -12,16 +12,18 @@
 class AssimpImporter
 {
 public:
-	AssimpImporter(std::string filename) : filename_(filename) {}
+	AssimpImporter(std::string filename, bool applyTransformations) :
+	    filename_(filename), applyTransformations_(applyTransformations)
+	{
+	}
 
 	geometryloader::Scene import()
 	{
 		Assimp::Importer importer;
 
-		auto flags =
-		    aiProcess_PreTransformVertices | aiProcess_JoinIdenticalVertices |
-		    aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
-		    aiProcess_Triangulate | aiProcess_FixInfacingNormals;
+		auto flags = aiProcess_JoinIdenticalVertices |
+		             aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
+		             aiProcess_Triangulate | aiProcess_FixInfacingNormals;
 
 		scene = importer.ReadFile(filename_, flags);
 		if (!scene)
@@ -61,7 +63,7 @@ private:
 	{
 		for (int i = 0; i < n->mNumMeshes; ++i) {
 			auto*       mesh = scene->mMeshes[n->mMeshes[i]];
-			std::string name = fmt::format("%s_mesh%i", n->mName.C_Str(), i);
+			std::string name = fmt::format("{}_mesh{}", n->mName.C_Str(), i);
 			parseMesh(mesh, worldTrans(n), name);
 		}
 
@@ -97,17 +99,25 @@ private:
 		impscene.meshData.perObject.vertexCnt.push_back(aim->mNumVertices);
 		impscene.meshData.perObject.triangleCnt.push_back(aim->mNumFaces);
 
-		impscene.object_names.push_back(name);
+		impscene.meshData.perObject.names.push_back(name);
 
 		verts.resize(offset + aim->mNumVertices);
 		normals.resize(offset + aim->mNumVertices);
 		tangents.resize(offset + aim->mNumVertices);
 
+		if (applyTransformations_) {
+			impscene.meshData.perObject.transformations.push_back(glm::mat4(1));
+		}
+		else {
+			impscene.meshData.perObject.transformations.push_back(trans);
+		}
+
 		for (int i = 0; i < aim->mNumVertices; ++i) {
-			auto v            = trans * glm::vec4(aim->mVertices[i].x,
-                                       aim->mVertices[i].y,
-                                       aim->mVertices[i].z,
-                                       1);
+			auto v            = glm::vec4(aim->mVertices[i].x,
+                               aim->mVertices[i].y,
+                               aim->mVertices[i].z,
+                               1);
+			if (applyTransformations_) v = trans * v;
 			verts[i + offset] = glm::vec3(v.x, v.y, v.z);
 
 			normals[i + offset] = glm::vec3(
@@ -214,10 +224,12 @@ private:
 	std::string           filename_;
 	geometryloader::Scene impscene;
 	const aiScene *       scene{nullptr};
+	bool applyTransformations_;
 };
 
-geometryloader::Scene geometryloader::load(std::string filename)
+geometryloader::Scene geometryloader::load(std::string filename,
+                                           bool        applyTransformations)
 {
-	AssimpImporter importer(filename);
+	AssimpImporter importer(filename, applyTransformations);
 	return importer.import();
 }

@@ -517,8 +517,7 @@ vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
 
 void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 {
-	if (objects.textures.empty())
-		return;
+	if (objects.meshData.perObject.names.size() <= 1) return;
 
 	uint32_t i = 0;
 	for (const auto &tx : objects.textures) {
@@ -578,18 +577,18 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	if (objects.object_names.empty())
-		return;
+	if (objects.meshData.perObject.names.size() <= 1) return;
 
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
 
-	material_to_object_mapping.resize(objects.textures.size());
+	material_to_object_mapping.resize(objects.meshData.perObject.names.size());
 	std::memset(material_to_object_mapping.data(),
 	            0,
-	            sizeof(uint32_t) * objects.textures.size());
+	            sizeof(uint32_t) * material_to_object_mapping.size());
 
-	for (int i = 0; i < objects.meshData.perObject.firstIndex.size(); ++i) {
+	objectCount = objects.meshData.perObject.firstIndex.size();
+	for (int i = 0; i < objectCount; ++i) {
 		hostIndirectBuffer[i] = VkDrawIndexedIndirectCommand{
 		    .indexCount    = objects.meshData.perObject.triangleCnt[i] * 3,
 		    .instanceCount = 1,
@@ -606,8 +605,8 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 			material_to_object_mapping[matIdx] = i;
 	}
 
-	size_t indirectBufferSize = objects.meshData.perObject.vertexCnt.size() *
-	                            sizeof(VkDrawIndexedIndirectCommand);
+	size_t indirectBufferSize =
+	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
 	indirectBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                        indirectBufferSize,
 	                        vk::BufferUsageFlagBits::eIndirectBuffer,
@@ -664,7 +663,7 @@ void BufferNode::createBuffer(Renderer *renderer)
 	}
 
 	VkFlags memoryProperties = GPUVisible::flags;
-	if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+	if (host_visible)
 		memoryProperties = HostVisible::flags;
 	buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 								size,
@@ -980,8 +979,7 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		if (assetNode.indirectBuffer.ref.vkbuffer) {
 			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
 			                        0,
-			                        assetNode.indirectBuffer.ref.size /
-			                            sizeof(VkDrawIndexedIndirectCommand),
+			                        assetNode.objectCount,
 			                        sizeof(VkDrawIndexedIndirectCommand));
 		} else if (indexBuffer.ref.vkbuffer) {
 			cmd.drawIndexed(
