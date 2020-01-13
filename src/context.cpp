@@ -408,29 +408,6 @@ void Device::setDepthImageLayoutTransition(vk::CommandBuffer cmd,
 	                    {barrier});
 }
 
-void Device::setColorImageLayoutTransition(vk::CommandBuffer cmd,
-                                           vk::Image         image,
-                                           uint32_t          levels,
-                                           vk::ImageLayout   oldLayout,
-                                           vk::ImageLayout   newLayout)
-{
-	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(oldLayout)
-	    .setNewLayout(newLayout)
-	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setImage(image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
-	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
-	                      vk::AccessFlagBits::eColorAttachmentWrite);
-	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                    vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                    {},
-	                    {},
-	                    {},
-	                    {barrier});
-}
-
 void Device::copyBuffer(vk::CommandBuffer cmd,
                         BufferRef         srcBuffer,
                         BufferRef         dstBuffer)
@@ -441,18 +418,6 @@ void Device::copyBuffer(vk::CommandBuffer cmd,
 	assert(srcBuffer.vkbuffer);
 	assert(dstBuffer.vkbuffer);
 	cmd.copyBuffer(srcBuffer.vkbuffer, dstBuffer.vkbuffer, 1, &copyRegion);
-}
-
-void Device::copyBufferToImage(vk::CommandBuffer                cmd,
-                               vk::Buffer                       buffer,
-                               vk::Image                        image,
-                               std::vector<vk::BufferImageCopy> copyRegions)
-{
-	cmd.copyBufferToImage(buffer,
-	                      image,
-	                      vk::ImageLayout::eTransferDstOptimal,
-	                      copyRegions.size(),
-	                      copyRegions.data());
 }
 
 void Device::setupCommandPool()

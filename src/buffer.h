@@ -24,6 +24,12 @@ struct Buffer
 {
 	Buffer() = default;
 
+	static const VkFlags host_visible_flags =
+	    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+	    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+	static const VkFlags gpu_only_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
 	template<typename Allocator>
 	Buffer(Allocator          &&allocator,
 	       size_t               size,
@@ -185,17 +191,6 @@ struct UniformBuffer : Buffer
 
 struct Image
 {
-	uint32_t            width;
-	uint32_t            height;
-	uint32_t            depth;
-	uint32_t            levels;
-	vk::Image           image;
-	vk::ImageView       view;
-	vk::ImageCreateInfo info;
-	vk::Device          device;
-	VmaAllocator        allocator;
-	VmaAllocation       allocation;
-
 	Image() = default;
 
 	Image(VmaAllocator         allocator,
@@ -207,11 +202,13 @@ struct Image
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
 	      vk::ImageAspectFlags aspect) :
+	    device(device),
+	    allocator(allocator),
+
 	    width(width),
 	    height(height),
-	    levels(levels),
-	    device(device),
-	    allocator(allocator)
+		depth(depth),
+	    levels(levels)
 	{
 		assert(format);
 
@@ -225,7 +222,7 @@ struct Image
 		    .setMipLevels(levels)
 		    .setArrayLayers(1)
 		    .setFormat(format)
-		    .setInitialLayout(vk::ImageLayout::eUndefined)
+		    .setInitialLayout(layout)
 		    .setUsage(usage)
 		    .setSharingMode(vk::SharingMode::eExclusive)
 		    .extent.setWidth(width)
@@ -260,24 +257,21 @@ struct Image
 		if (image) destroy();
 	}
 
-	void destroy()
-	{
-		device.destroyImageView(view);
-		vmaDestroyImage(allocator, image, allocation);
-		image = nullptr;
-	}
-
 	Image(const Image &other) = delete;
 	Image(Image &&other) :
-	    width{other.width},
-	    height{other.height},
-	    levels{other.levels},
+	    info{other.info},
+
 	    image{other.image},
 	    view{std::move(other.view)},
-	    info{other.info},
 	    device{other.device},
 	    allocator{other.allocator},
-	    allocation{other.allocation}
+	    allocation{other.allocation},
+
+		layout{other.layout},
+	    width{other.width},
+	    height{other.height},
+	    depth{other.depth},
+	    levels{other.levels}
 	{
 		other.image = nullptr;
 	}
@@ -285,18 +279,65 @@ struct Image
 	Image &operator=(const Image &other) = delete;
 	Image &operator                      =(Image &&other)
 	{
-		width       = other.width;
-		height      = other.height;
-		levels      = other.levels;
+		info        = other.info;
+
 		image       = other.image;
 		other.image = nullptr;
 		view        = other.view;
-		info        = other.info;
 		device      = other.device;
 		allocator   = other.allocator;
 		allocation  = other.allocation;
+
+		layout      = other.layout;
+		width       = other.width;
+		height      = other.height;
+		depth       = other.depth;
+		levels      = other.levels;
 		return *this;
 	}
+
+	void setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
+	{
+		vk::ImageMemoryBarrier barrier;
+		barrier.setOldLayout(layout)
+			.setNewLayout(newLayout)
+			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setImage(image)
+			.setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
+			.setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
+							vk::AccessFlagBits::eColorAttachmentWrite);
+		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+							vk::PipelineStageFlagBits::eColorAttachmentOutput,
+							{},
+							{},
+							{},
+							{barrier});
+
+		layout = newLayout;
+	}
+
+	void destroy()
+	{
+		device.destroyImageView(view);
+		vmaDestroyImage(allocator, image, allocation);
+		image = nullptr;
+	}
+
+
+	vk::ImageCreateInfo info;
+
+	vk::Image           image;
+	vk::ImageView       view;
+	vk::Device          device;
+	VmaAllocator        allocator;
+	VmaAllocation       allocation;
+
+	vk::ImageLayout     layout{vk::ImageLayout::eUndefined};
+	uint32_t            width;
+	uint32_t            height;
+	uint32_t            depth;
+	uint32_t            levels;
 };
 
 struct AccelerationStructure

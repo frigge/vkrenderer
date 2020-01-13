@@ -282,12 +282,7 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 				renderer->ctx.setDepthImageLayoutTransition(
 				    cmd.cmd, graph->imageStore.back().image);
 			} else {
-				renderer->ctx.setColorImageLayoutTransition(
-				    cmd.cmd,
-				    graph->imageStore.back().image,
-				    1,
-				    vk::ImageLayout::eUndefined,
-				    newLayout);
+				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
 			}
 		}
 	}
@@ -349,12 +344,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 				renderer->ctx.setDepthImageLayoutTransition(
 				    cmd.cmd, graph->imageStore.back().image);
 			} else {
-				renderer->ctx.setColorImageLayoutTransition(
-				    cmd.cmd,
-				    graph->imageStore.back().image,
-				    1,
-				    vk::ImageLayout::eUndefined,
-				    newLayout);
+				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
 			}
 
 			views.push_back(graph->imageStore.back().view);
@@ -415,12 +405,7 @@ void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	OneShotCommandBuffer cmd{*renderer->ctx.dev,
 	                         *renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
-	renderer->ctx.setColorImageLayoutTransition(
-		cmd.cmd,
-	    img.image,
-	    tx.levels(),
-	    vk::ImageLayout::eUndefined,
-	    vk::ImageLayout::eTransferDstOptimal);
+	img.setLayout(cmd.cmd, vk::ImageLayout::eTransferDstOptimal);
 
 	std::vector<vk::BufferImageCopy> copyRegions;
 	vk::DeviceSize                   offset{0};
@@ -435,15 +420,13 @@ void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 		offset += tx.size(i);
 	}
 
-	renderer->ctx.copyBufferToImage(
-	    cmd.cmd, stagingBuffer.ref.vkbuffer, img.image, copyRegions);
+	cmd.cmd.copyBufferToImage(stagingBuffer.ref.vkbuffer,
+	                          img.image,
+	                          vk::ImageLayout::eTransferDstOptimal,
+	                          copyRegions.size(),
+	                          copyRegions.data());
 
-	renderer->ctx.setColorImageLayoutTransition(
-	    cmd.cmd,
-	    img.image,
-	    tx.levels(),
-	    vk::ImageLayout::eTransferDstOptimal,
-	    vk::ImageLayout::eShaderReadOnlyOptimal);
+	img.setLayout(cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
 }
 
 vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
@@ -1149,11 +1132,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &image = graph->imageStore[imageNode.idx[i] + j];
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				renderer->ctx.setColorImageLayoutTransition(cmd,
-															image.image,
-															1,
-															transition.oldLayout,
-															transition.newLayout);
+				image.setLayout(cmd, transition.newLayout);
 			} else {
 				renderer->ctx.setDepthImageLayoutTransition(
 					cmd, image.image, transition.oldLayout, transition.newLayout);
@@ -1170,11 +1149,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &image = graph->imageStore[imageNode.idx[i] + j];
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				renderer->ctx.setColorImageLayoutTransition(cmd,
-															image.image,
-															1,
-															transition.oldLayout,
-															transition.newLayout);
+				image.setLayout(cmd, transition.newLayout);
 			} else {
 				renderer->ctx.setDepthImageLayoutTransition(
 					cmd, image.image, transition.oldLayout, transition.newLayout);
