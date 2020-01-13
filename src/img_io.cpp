@@ -48,5 +48,21 @@ std::vector<uint8_t> loadByte(
 	stbi_image_free(data);
 	return ret;
 }
+
 }  // namespace
 
+void writeImage(const std::string &       filename,
+                const std::vector<float> &img,
+                uint32_t                  w,
+                uint32_t                  h)
+{
+	stbi_write_hdr(filename.c_str(), w, h, 4, img.data());
+}
+
+void writeImage(const std::string &       filename,
+                const std::vector<uint32_t> &img,
+                uint32_t                  w,
+                uint32_t                  h)
+{
+	stbi_write_png(filename.c_str(), w, h, 4, img.data(), 0);
+}

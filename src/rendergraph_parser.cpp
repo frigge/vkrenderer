@@ -123,13 +123,16 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 	for (const auto &node : nodes) {
 		if (node.type != NODETYPE_Buffer) continue;
 		for (const auto &kv : node.settings) {
-			auto &uboNode = graph.getBufferNode(std::string(node.name));
+			auto &bufferNode = graph.getBufferNode(std::string(node.name));
 			if (kv.key == "size") {
 				size_t size  = std::atoi(std::string(kv.value).data());
-				uboNode.size = size;
+				bufferNode.size = size;
+			}
+			if (kv.key == "transfer_destination") {
+				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			}
 			if (kv.key == "external") {
-				uboNode.external = true;
+				bufferNode.external = true;
 			}
 		}
 	}
@@ -184,6 +187,9 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 			}
 			else if (kv.key == "transfer_destination") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+			}
+			else if (kv.key == "transfer_source") {
+				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			}
 			else if (kv.key == "per_swapchain_image") {
 				imageNode.per_swapchain_image = parse_bool(kv.value);
