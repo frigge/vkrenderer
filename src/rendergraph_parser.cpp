@@ -131,8 +131,15 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 			if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			}
-			if (kv.key == "external") {
-				bufferNode.external = true;
+			else if (kv.key == "external") {
+				bufferNode.external = parse_bool(kv.value);
+			}
+			else if (kv.key == "hostvisible") {
+				bufferNode.host_visible = parse_bool(kv.value);
+			}
+			else {
+				throw std::runtime_error(report_parser_error(
+				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
 			}
 		}
 	}
@@ -319,6 +326,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+					bufferNode.host_visible = true;
 					bufferNode.per_swapchain_image = true;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);

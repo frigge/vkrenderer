@@ -2,7 +2,8 @@
 #include <string>
 #include <vector>
 
-#include <vulkan/vulkan.hpp>
+
+#include "vulkan_include.h"
 
 #include "glm_include.h"
 #include <glm/gtc/matrix_transform.hpp>

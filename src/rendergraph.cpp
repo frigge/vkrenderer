@@ -95,15 +95,15 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	renderer->ctx.dev->getAccelerationStructureHandleNV(
 	    bottomLevel.structure, sizeof(tlAccelHandle), &tlAccelHandle, renderer->ctx.dldi);
 
-	VkGeometryInstanceNV hostInstanceData = VkGeometryInstanceNV{
-	    .transform      = glm::mat3x4{1, 0, 0, 0,
-	                                  0, 1, 0, 0,
-	                                  0, 0, 1, 0},
-	    .instanceId     = 0,
-	    .mask           = 0xff,
-	    .instanceOffset = 0,
-	    .flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV,
-	    .accelerationStructureHandle = tlAccelHandle};
+	VkGeometryInstanceNV hostInstanceData;
+    hostInstanceData.transform = glm::mat3x4{1, 0, 0, 0,
+	                                         0, 1, 0, 0,
+	                                         0, 0, 1, 0};
+    hostInstanceData.instanceId     = 0;
+    hostInstanceData.mask           = 0xff;
+    hostInstanceData.instanceOffset = 0;
+    hostInstanceData.flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV;
+    hostInstanceData.accelerationStructureHandle = tlAccelHandle;
 
 	{
 		BufferMapper mapper(*renderer->ctx.dev, instanceData);
@@ -164,37 +164,83 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 		switch (desc.type) {
 		case vk::DescriptorType::eUniformBuffer: {
 			auto &bufferNode = graph->bufferNodes[desc.idx];
-			descriptorSet.addUniformBufferBinding(
-			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			if (bufferNode.bufferRefs.empty()) {
+				printf(
+				    "WARNING: BufferNode \"%s\"'s buffers are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    bufferNode.name.c_str(),
+				    name.c_str());
+			}
+			else {
+				descriptorSet.addUniformBufferBinding(
+					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eStorageBuffer: {
 			auto &bufferNode = graph->bufferNodes[desc.idx];
-			descriptorSet.addStorageBufferBinding(
-			    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			if (bufferNode.bufferRefs.empty()) {
+				printf(
+				    "WARNING: BufferNode \"%s\"'s buffers are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    bufferNode.name.c_str(),
+				    name.c_str());
+			}
+			else {
+				descriptorSet.addStorageBufferBinding(
+					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eStorageImage: {
-			auto &image = graph->imageNodes[desc.idx];
-			if (!image.views.empty())
+			auto &imageNode = graph->imageNodes[desc.idx];
+			if (imageNode.views.empty()) {
+				printf(
+				    "WARNING: ImageNode \"%s\"'s images are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "\"%s\"\n",
+				    imageNode.name.c_str(),
+				    name.c_str());
+			} else {
 				descriptorSet.addStorageImageBinding(
-				    renderer->ctx, image.views, desc.shaderStages);
+				    renderer->ctx, imageNode.views, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eCombinedImageSampler: {
-			auto &image = graph->imageNodes[desc.idx];
-			if (!image.views.empty())
+			auto &imageNode = graph->imageNodes[desc.idx];
+			if (imageNode.views.empty()) {
+				printf(
+				    "WARNING: ImageNode \"%s\"'s images are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "\"%s\"\n",
+				    imageNode.name.c_str(),
+				    name.c_str());
+			} else {
 				descriptorSet.addTextureBinding(
-				    renderer->ctx, image.views, desc.shaderStages);
+				    renderer->ctx, imageNode.views, desc.shaderStages);
+			}
 			break;
 		}
 		case vk::DescriptorType::eAccelerationStructureNV: {
 			auto &accelerationStructureNode =
 			    graph->accelerationStructureNodes[desc.idx];
-			descriptorSet.addAccelerationStructureBinding(
-			    renderer->ctx,
-			    accelerationStructureNode.topLevelRefs,
-			    desc.shaderStages);
+			if (accelerationStructureNode.topLevelRefs.empty()) {
+				printf(
+				    "WARNING: AccelerationStructureNode \"%s\"'s toplevel "
+				    "acceleration structures are not "
+				    "initialized\n\tFailed trying to add it to DescriptorSet "
+				    "%s\n",
+				    accelerationStructureNode.name.c_str(),
+				    name.c_str());
+			} else {
+				descriptorSet.addAccelerationStructureBinding(
+				    renderer->ctx,
+				    accelerationStructureNode.topLevelRefs,
+				    desc.shaderStages);
+			}
 			break;
 		}
 		}
@@ -311,7 +357,7 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 	}
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		if (name == "swapchain") {
-			format = renderer->ctx.getSwapchainFormat().format;
+			format = renderer->ctx.swapchain.getFormat().format;
 			views.push_back(*renderer->ctx.swapchain.views[i]);
 		} else {
 			idx.push_back(graph->imageStore.size());
@@ -454,8 +500,7 @@ vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
 
 void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 {
-	if (objects.textures.empty())
-		return;
+	if (objects.meshData.perObject.names.size() <= 1) return;
 
 	uint32_t i = 0;
 	for (const auto &tx : objects.textures) {
@@ -515,24 +560,23 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	if (objects.object_names.empty())
-		return;
+	if (objects.meshData.perObject.names.size() <= 1) return;
 
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
 
-	material_to_object_mapping.resize(objects.textures.size());
+	material_to_object_mapping.resize(objects.meshData.perObject.names.size());
 	std::memset(material_to_object_mapping.data(),
 	            0,
-	            sizeof(uint32_t) * objects.textures.size());
+	            sizeof(uint32_t) * material_to_object_mapping.size());
 
-	for (int i = 0; i < objects.meshData.perObject.firstIndex.size(); ++i) {
-		hostIndirectBuffer[i] = VkDrawIndexedIndirectCommand{
-		    .indexCount    = objects.meshData.perObject.triangleCnt[i] * 3,
-		    .instanceCount = 1,
-		    .firstIndex    = objects.meshData.perObject.firstIndex[i],
-		    .vertexOffset  = 0,
-		    .firstInstance = 0};
+	objectCount = objects.meshData.perObject.firstIndex.size();
+	for (int i = 0; i < objectCount; ++i) {
+        hostIndirectBuffer[i].indexCount    = objects.meshData.perObject.triangleCnt[i] * 3;
+        hostIndirectBuffer[i].instanceCount = 1;
+        hostIndirectBuffer[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
+        hostIndirectBuffer[i].vertexOffset  = 0;
+        hostIndirectBuffer[i].firstInstance = 0;
 
 		// associate materials / textures
 		auto matIdx =
@@ -543,8 +587,8 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 			material_to_object_mapping[matIdx] = i;
 	}
 
-	size_t indirectBufferSize = objects.meshData.perObject.vertexCnt.size() *
-	                            sizeof(VkDrawIndexedIndirectCommand);
+	size_t indirectBufferSize =
+	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
 	indirectBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                        indirectBufferSize,
 	                        vk::BufferUsageFlagBits::eIndirectBuffer,
@@ -563,7 +607,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 
 	initGeometry(graph, renderer);
-	loadTextures(graph, renderer);
+	//loadTextures(graph, renderer);
 }
 
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
@@ -601,7 +645,7 @@ void BufferNode::createBuffer(Renderer *renderer)
 	}
 
 	VkFlags memoryProperties = GPUVisible::flags;
-	if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+	if (host_visible)
 		memoryProperties = HostVisible::flags;
 	buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 								size,
@@ -917,8 +961,7 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		if (assetNode.indirectBuffer.ref.vkbuffer) {
 			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
 			                        0,
-			                        assetNode.indirectBuffer.ref.size /
-			                            sizeof(VkDrawIndexedIndirectCommand),
+			                        assetNode.objectCount,
 			                        sizeof(VkDrawIndexedIndirectCommand));
 		} else if (indexBuffer.ref.vkbuffer) {
 			cmd.drawIndexed(
@@ -1119,7 +1162,7 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
                                        Renderer *renderer,
                                        uint32_t  i)
 {
-	if (customDraw) customDraw(renderer, i);
+	if (customDraw) customDraw(graph, renderer, i);
 	else defaultDraw(graph, renderer, i);
 }
 

@@ -6,10 +6,47 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Vulkan REQUIRED)
-find_package(assimp REQUIRED)
+
+#[
+set(PAX_LIB_DIR ${CMAKE_SOURCE_DIR}/../lib)
+set(ASSIMP_DIRECTORY ${PAX_LIB_DIR}/assimp)
+set(ASSIMP_BUILD_DIRECTORY ${ASSIMP_DIRECTORY})
+set(ASSIMP_LINK_DIRECTORIES)
+set(ASSIMP_LIBRARIES)
+
+if (WIN32)
+	message("Building PaxAssimp with MSVC - Release")
+	set(ASSIMP_BUILD_DIRECTORY ${ASSIMP_DIRECTORY}/cmake-build-release-msvc)
+	set(ASSIMP_LIBRARY_NAME assimp-vc142-mt.lib)
+	set(ASSIMP_IRRXML_NAME IrrXML.lib)
+	set(ASSIMP_ZLIB_NAME zlibstatic.lib)
+
+	set(ASSIMP_IRRXML_DIR ${ASSIMP_BUILD_DIRECTORY}/contrib/irrXML)
+	set(ASSIMP_ZLIB_DIR   ${ASSIMP_BUILD_DIRECTORY}/contrib/zlib)
+
+	set(ASSIMP_LINK_DIRECTORIES
+			${ASSIMP_LINK_DIRECTORIES}
+			${ASSIMP_IRRXML_DIR}
+			${ASSIMP_ZLIB_DIR})
+
+	set(ASSIMP_LIBRARIES
+			${ASSIMP_LIBRARIES}
+			${ASSIMP_BUILD_DIRECTORY}/code/${ASSIMP_LIBRARY_NAME}
+			${ASSIMP_IRRXML_DIR}/${ASSIMP_IRRXML_NAME}
+			${ASSIMP_ZLIB_DIR}/${ASSIMP_ZLIB_NAME})
+
+	set(ASSIMP_LIBRARIES ${ASSIMP_LIBRARIES} PARENT_SCOPE)
+
+	# Set vars of find script
+	# ASSIMP_LIBRARIES is already set
+	set(ASSIMP_LIBRARY_DIRS ${ASSIMP_LINK_DIRECTORIES})
+elseif(UNIX)
+	find_package(assimp REQUIRED)
+endif(WIN32)
+#]]
 
 set(files
-  src/assimploader.cpp
+src/assimploader.cpp
   src/context.cpp
   src/img_io.cpp
   src/pipeline.cpp
@@ -38,19 +75,26 @@ add_library(vkr ${files} ${tracy_files})
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
-link_directories(${ASSIMP_LIBRARY_DIRS})
+#link_directories(${ASSIMP_LIBRARY_DIRS})
 
 target_link_libraries(vkr PUBLIC
   ${ASSIMP_LIBRARIES}
   ${Vulkan_LIBRARIES}
   fmt::fmt)
 
+message("Vulkan_LIBRARIES = ${Vulkan_LIBRARIES}")
+
 target_include_directories(vkr PUBLIC
   libs/include
   libs/include/container
   libs/include/gli
-  Vulkan::Vulkan
+  ${Vulkan_INCLUDE_DIR}
   libs/VulkanMemoryAllocator/src)
+
+if (WIN32)
+	message("Including assimp at ${ASSIMP_DIRECTORY} and ${ASSIMP_BUILD_DIRECTORY}")
+	target_include_directories(vkr PUBLIC ${ASSIMP_DIRECTORY}/include ${ASSIMP_BUILD_DIRECTORY}/include)
+endif(WIN32)
 
 if (BUILD_TEST_APP)
 	find_package(glfw3 REQUIRED)

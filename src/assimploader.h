@@ -23,10 +23,12 @@ struct TriangleData
 
 struct ObjectData
 {
-	std::vector<uint32_t>  firstIndex;
-	std::vector<uint32_t>  firstVertex;
-	std::vector<uint32_t>  vertexCnt;
-	std::vector<uint32_t>  triangleCnt;
+	std::vector<uint32_t>    firstIndex;
+	std::vector<uint32_t>    firstVertex;
+	std::vector<uint32_t>    vertexCnt;
+	std::vector<uint32_t>    triangleCnt;
+	std::vector<std::string> names;
+	std::vector<glm::mat4>   transformations;
 };
 
 struct TextureMap
@@ -93,9 +95,8 @@ struct Scene
 	std::vector<TextureMap> textures;
 
 	std::vector<std::string> material_names;
-	std::vector<std::string> object_names;
 	MeshObject               meshData;
 };
 
-Scene load(std::string filename);
-}
+Scene load(std::string filename, bool applyTransformations = true);
+}  // namespace geometryloader

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "vulkan_include.h"
 #include <vk_mem_alloc.h>
-#include <vulkan/vulkan.hpp>
 #include <list.h>
 
 struct VkAllocatorAllocation
