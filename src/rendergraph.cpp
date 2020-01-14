@@ -1332,7 +1332,7 @@ void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry) const
 	queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
-		if (added.contains(idx) || !renderPassNodes[idx].enabled) continue;
+		if (added.contains(idx)) continue;
 		added.insert(idx, true);
 		queue.add(idx);
 	}
