@@ -21,6 +21,8 @@ uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
                       std::string_view                      key,
                       std::string                           error_message = "");
 
+void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+
 #define MAX_TEXTURES 256
     struct TextureIndices
 {
@@ -61,7 +63,7 @@ struct DescriptorSetNode
 	void init(Graph *graph,  Renderer *renderer);
 	void create(Renderer *renderer);
 
-	uint32_t                idx;
+	uint32_t                idx{~0u};
 	std::string             name;
 	std::vector<Descriptor> descriptors;
 };
@@ -98,7 +100,6 @@ struct RenderPassNode;
 struct AssetNode
 {
 	void initGeometry(Graph *graph, Renderer *renderer);
-	void loadTextures(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
 
 	void createGeometryBuffers(Graph *graph, Renderer *renderer);
@@ -144,6 +145,7 @@ struct AssetNode
 	std::string            filepath;
 	geometryloader::Scene  objects;
 	uint32_t               indexBufferIdx;
+	uint32_t               transformationBufferIdx;
 	vk::IndexType          indexType{vk::IndexType::eUint32};
 	Buffer                 indirectBuffer;
 	uint32_t               objectCount{1};

@@ -52,6 +52,7 @@ bool             consume_comment(ParserState &state);
 bool             consume_whitespace(ParserState &state);
 void             consume_all_ignorable(ParserState &state);
 std::string_view parse_next_token(ParserState &state);
+std::string_view peek_next_token(ParserState state);
 std::string_view strip_end(std::string_view v);
 std::string_view parse_until(ParserState &state, char c);
 std::string_view parse_until_space(ParserState &state);

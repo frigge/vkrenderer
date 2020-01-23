@@ -349,11 +349,10 @@ struct AccelerationStructure
 	}
 
 	AccelerationStructure(const AccelerationStructure &other) = delete;
-	AccelerationStructure(AccelerationStructure &&other) :
+	AccelerationStructure(AccelerationStructure &&other) noexcept :
 	    allocator(other.allocator),
 	    structure(other.structure),
-		info(other.info),
-		geometry(other.geometry)
+		info(other.info)
 	{
 		other.structure = nullptr;
 	}
@@ -391,7 +390,6 @@ struct AccelerationStructure
 		allocator       = other.allocator;
 		structure       = other.structure;
 		info            = other.info;
-		geometry        = other.geometry;
 		other.structure = nullptr;
 		return *this;
 	}
@@ -399,7 +397,6 @@ struct AccelerationStructure
 	AccelerationStructureAllocator  allocator;
 	vk::AccelerationStructureNV     structure;
 	vk::AccelerationStructureInfoNV info;
-	vk::GeometryNV                  geometry;
 };
 
 struct CommandBuffer

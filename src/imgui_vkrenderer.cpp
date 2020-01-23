@@ -38,8 +38,9 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	std::memcpy(tx.data(), pixels, tx.size());
 	auto &   imguiAssetNode = graph.getAssetNode("imgui/asset");
 	auto &   fontImageNode  = graph.getImageNode("imgui/fonts");
-	intptr_t fontDescriptorSetIdx =
-	    graph.getDescriptorSetNode("imgui/imgui").idx;
+	auto &fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
+	fontDescriptorSetNode.init(&graph, &renderer);
+	intptr_t fontDescriptorSetIdx = fontDescriptorSetNode.idx;
 
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
@@ -49,7 +50,7 @@ void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer
 	fontImageNode.createImage(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
-	imguiAssetNode.uploadTexture(&renderer, tx, graph.imageStore.back());
+	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.back());
 
 	auto &posNode   = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBuffer = graph.bufferNodes[posNode.bufferIdx];
