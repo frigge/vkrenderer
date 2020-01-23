@@ -348,14 +348,14 @@ struct Graph
 	//similar to imageStore
 	std::vector<Buffer> bufferStore;
 
-	std::vector<VertexAttributeNode>       vertexAttributeNodes;
-	std::vector<AssetNode>                 assetNodes;
-	std::vector<RenderPassNode>            renderPassNodes;
-	std::vector<BufferNode>                bufferNodes;
-	std::vector<ShaderNode>                shaderNodes;
-	std::vector<ImageNode>                 imageNodes;
-	std::vector<PipelineNode>              pipelineNodes;
-	std::vector<DescriptorSetNode>         descriptorSetNodes;
-	std::vector<AccelerationStructureNode> accelerationStructureNodes;
+	Array<VertexAttributeNode>       vertexAttributeNodes;
+	Array<AssetNode>                 assetNodes;
+	Array<RenderPassNode>            renderPassNodes;
+	Array<BufferNode>                bufferNodes;
+	Array<ShaderNode>                shaderNodes;
+	Array<ImageNode>                 imageNodes;
+	Array<PipelineNode>              pipelineNodes;
+	Array<DescriptorSetNode>         descriptorSetNodes;
+	Array<AccelerationStructureNode> accelerationStructureNodes;
 };
 }
