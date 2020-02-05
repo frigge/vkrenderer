@@ -4,6 +4,17 @@
 #include <vk_mem_alloc.h>
 #include <list.h>
 
+struct HostVisible
+{
+	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+};
+
+struct GPUVisible
+{
+	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+};
+
 struct VkAllocatorAllocation
 {
 	vk::DeviceMemory memory;
@@ -34,24 +45,6 @@ struct SimpleVulkanAllocator
 	vk::Device                device;
 	vk::PhysicalDevice        physicalDevice;
 	vk::DispatchLoaderDynamic dldi;
-};
-
-struct AccelerationStructureAllocator
-{
-	AccelerationStructureAllocator() = default;
-	AccelerationStructureAllocator(SimpleVulkanAllocator *allocator) :
-	    allocator(allocator)
-	{
-	}
-
-	void allocate(vk::AccelerationStructureCreateInfoNV &info,
-	              vk::AccelerationStructureNV *          accelerationStructure,
-	              VkFlags                                memoryProperties);
-
-	void destroy(vk::AccelerationStructureNV acc);
-
-	SimpleVulkanAllocator *allocator{nullptr};
-	VkAllocatorAllocation  allocation;
 };
 
 struct CudaAccessibleAllocator

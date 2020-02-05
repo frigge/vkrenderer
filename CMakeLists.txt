@@ -46,15 +46,16 @@ endif(WIN32)
 #]]
 
 set(files
-src/assimploader.cpp
+  src/accelerationstructure.cpp
+  src/assimploader.cpp
   src/context.cpp
   src/img_io.cpp
+  src/parser_base.cpp
   src/pipeline.cpp
   src/renderer.cpp
-  src/renderpass.cpp
   src/rendergraph.cpp
-  src/parser_base.cpp
   src/rendergraph_parser.cpp
+  src/renderpass.cpp
   src/swapchain.cpp
   src/texture.cpp
   src/vkallocator.cpp

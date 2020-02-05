@@ -1,6 +1,7 @@
 #pragma once
 
 #include "buffer.h"
+#include "accelerationstructure.h"
 #include "texture.h"
 #include "assimploader.h"
 #include "renderer.h"
@@ -35,17 +36,26 @@ struct Graph;
 struct AccelerationStructureNode
 {
 	void init(Graph *graph, Renderer *renderer);
-	void buildAccelerationStructure(Renderer *renderer);
 
 	void createBottomLevel(Graph *graph, Renderer *renderer);
-	void createTopLevel(Renderer *renderer);
+	void createTopLevel(Graph *graph, Renderer *renderer);
+	void buildAccelerationStructure(vk::CommandBuffer cmd,
+	                                Graph *           graph,
+	                                Renderer *        renderer,
+	                                bool              update,
+	                                bool              tl_only = false);
 
 	std::string name;
 
-	AccelerationStructure                    topLevel;
-	AccelerationStructure                    bottomLevel;
+	AccelerationStructure        topLevel;
+	Array<AccelerationStructure> bottomLevels;
+
+	Buffer scratchBuffer;
+	uint32_t instanceDataIdx;
+
+	Array<vk::GeometryNV> geometry;
+
 	std::vector<vk::AccelerationStructureNV> topLevelRefs;
-	std::vector<vk::AccelerationStructureNV> bottomLevelRefs;
 
 	uint32_t asset{~0u};
 };
@@ -243,7 +253,7 @@ struct PipelineNode
 	uint32_t idx;
 	uint32_t renderPassIdx;
 	uint32_t maxRecursionDepth;
-	uint32_t compute_threads;
+	uint32_t compute_threads{0};
 
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;

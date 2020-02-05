@@ -134,7 +134,7 @@ struct VkGeometryInstanceNV
 	glm::mat3x4 transform;
 	uint32_t    instanceId : 24;
 	uint32_t    mask : 8;
-	uint32_t    instanceOffset : 24;
+	uint32_t    hitGroupId : 24;
 	uint32_t    flags : 8;
 	uint64_t    accelerationStructureHandle;
 };

@@ -3,6 +3,45 @@
 
 using namespace RenderGraph;
 
+void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
+{
+	auto device    = *renderer->ctx.dev;
+	auto allocator = renderer->ctx.vma_allocator;
+
+	StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, tx.size());
+
+	{
+		BufferMapper mapper(device, stagingBuffer);
+		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
+	}
+
+	OneShotCommandBuffer cmd{*renderer->ctx.dev,
+	                         *renderer->ctx.commandPool,
+	                         renderer->ctx.graphicsQueue};
+	img.setLayout(cmd.cmd, vk::ImageLayout::eTransferDstOptimal);
+
+	std::vector<vk::BufferImageCopy> copyRegions;
+	vk::DeviceSize                   offset{0};
+	for (int i = 0; i < tx.levels(); ++i) {
+		copyRegions.emplace_back();
+		copyRegions.back()
+		    .setBufferOffset(offset)
+		    .setImageExtent({tx.width(i), tx.height(i), 1})
+		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i)
+		    .setLayerCount(1);
+		offset += tx.size(i);
+	}
+
+	cmd.cmd.copyBufferToImage(stagingBuffer.ref.vkbuffer,
+	                          img.image,
+	                          vk::ImageLayout::eTransferDstOptimal,
+	                          copyRegions.size(),
+	                          copyRegions.data());
+
+	img.setLayout(cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
+}
+
 uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
                                    const char *     map_name,
                                    std::string_view key,
@@ -35,131 +74,190 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	assert(vertexBuffer.size);
 	assert(indexBuffer.size);
 
-	bottomLevel =
-	    AccelerationStructure(&renderer->ctx.simple_allocator);
+	bottomLevels.reserve(assetNode.objectCount);
+	geometry.resize(assetNode.objectCount);
+	for (uint32_t i = 0; i < assetNode.objectCount; ++i) {
+		bottomLevels.add(AccelerationStructure(&renderer->ctx.simple_allocator));
+		auto &bottomLevel = bottomLevels[i];
+		geometry[i]
+		    .setFlags(vk::GeometryFlagBitsNV::eOpaque)
+			.setGeometryType(vk::GeometryTypeNV::eTriangles)
+		    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
+		    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
+		    .setVertexCount(
+		        assetNode.objects.meshData.perVertex.positions.size())
+		    .setVertexStride(sizeof(glm::vec3))
+		    .setIndexOffset(assetNode.objects.meshData.perObject.firstIndex[i] *
+		                    sizeof(uint32_t))
+		    .setIndexCount(assetNode.objects.meshData.perObject.triangleCnt[i] *
+		                   3)
+		    .setIndexData(indexBuffer.vkbuffer)
+		    .setIndexType(vk::IndexType::eUint32);
 
-	bottomLevel.geometry.setFlags(vk::GeometryFlagBitsNV::eOpaque)
-	    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
-	    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
-	    .setVertexCount(vertexBuffer.size / sizeof(glm::vec3))
-	    .setVertexStride(sizeof(glm::vec3))
-	    .setIndexData(indexBuffer.vkbuffer)
-	    .setIndexCount(indexBuffer.size / sizeof(uint32_t))
-	    .setIndexType(vk::IndexType::eUint32);
+		bottomLevel.info.setGeometryCount(1)
+		    .setPGeometries(&geometry[i])
+		    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
+		    .setFlags(
+		        vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace |
+		        vk::BuildAccelerationStructureFlagBitsNV::eAllowUpdate);
 
-	bottomLevel.info
-	    .setGeometryCount(1)
-	    .setPGeometries(&bottomLevel.geometry)
-	    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
-	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace);
-
-	bottomLevel.create();
-	bottomLevelRefs.push_back(bottomLevel.structure);
-	bottomLevelRefs.push_back(bottomLevel.structure);
+		bottomLevel.create();
+	}
 }
 
-void AccelerationStructureNode::createTopLevel(Renderer *renderer)
+void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 {
-	topLevel =
-	    AccelerationStructure(&renderer->ctx.simple_allocator);
+	auto &assetNode = graph->assetNodes[asset];
+	topLevel = AccelerationStructure(&renderer->ctx.simple_allocator);
 
 	topLevel.info
-	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild)
+	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild |
+	              vk::BuildAccelerationStructureFlagBitsNV::eAllowUpdate)
 	    .setType(vk::AccelerationStructureTypeNV::eTopLevel)
-	    .setInstanceCount(1);
+	    .setInstanceCount(bottomLevels.size());
 
 	topLevel.create();
-	topLevelRefs.push_back(topLevel.structure);
-	topLevelRefs.push_back(topLevel.structure);
+
+	for (uint32_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		topLevelRefs.push_back(topLevel.structure);
+	}
+}
+
+void AccelerationStructureNode::buildAccelerationStructure(
+    vk::CommandBuffer cmd, Graph *graph, Renderer *renderer, bool update, bool tl_only)
+{
+	vk::MemoryBarrier memoryBarrier;
+	memoryBarrier.srcAccessMask =
+	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
+	memoryBarrier.dstAccessMask =
+	    vk::AccessFlagBits::eAccelerationStructureReadNV;
+
+	if (!tl_only) {
+		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
+			auto &bl = bottomLevels[i];
+			cmd.buildAccelerationStructureNV(
+			    bl.info,
+			    nullptr,
+			    0,
+			    update ? VK_TRUE : VK_FALSE,
+			    bl.structure,
+			    update ? bl.structure : nullptr,
+			    scratchBuffer.ref.vkbuffer,
+			    0,
+			    renderer->ctx.dldi);
+
+			cmd.pipelineBarrier(
+			    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+			    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+			    {},
+			    {memoryBarrier},
+			    {},
+			    {});
+		}
+	}
+
+	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
+	cmd.buildAccelerationStructureNV(topLevel.info,
+	                                 instanceDataBuffer.buffers[0].ref.vkbuffer,
+	                                 0,
+	                                 update ? VK_TRUE : VK_FALSE,
+	                                 topLevel.structure,
+	                                 update ? topLevel.structure : nullptr,
+	                                 scratchBuffer.ref.vkbuffer,
+	                                 0,
+	                                 renderer->ctx.dldi);
+
+	cmd.pipelineBarrier(
+		vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+		vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+		{},
+		{memoryBarrier},
+		{},
+		{});
 }
 
 void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 {
 	if (asset == ~0u) return;
 	createBottomLevel(graph, renderer);
-	createTopLevel(renderer);
-
-	size_t totalScratchBufferSize = std::max(
-	    topLevel.getScratchMemorySize(), bottomLevel.getScratchMemorySize());
-
-	Buffer scratchBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-	                     totalScratchBufferSize,
-	                     vk::BufferUsageFlagBits::eRayTracingNV,
-	                     GPUVisible::flags);
-	Buffer instanceData(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-	                    1 * sizeof(VkGeometryInstanceNV),
-	                    vk::BufferUsageFlagBits::eRayTracingNV,
-	                    HostVisible::flags);
-
-	uint64_t tlAccelHandle{0};
-	renderer->ctx.dev->getAccelerationStructureHandleNV(
-	    bottomLevel.structure, sizeof(tlAccelHandle), &tlAccelHandle, renderer->ctx.dldi);
-
-	VkGeometryInstanceNV hostInstanceData;
-    hostInstanceData.transform = glm::mat3x4{1, 0, 0, 0,
-	                                         0, 1, 0, 0,
-	                                         0, 0, 1, 0};
-    hostInstanceData.instanceId     = 0;
-    hostInstanceData.mask           = 0xff;
-    hostInstanceData.instanceOffset = 0;
-    hostInstanceData.flags          = VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV;
-    hostInstanceData.accelerationStructureHandle = tlAccelHandle;
-
-	{
-		BufferMapper mapper(*renderer->ctx.dev, instanceData);
-		memcpy(mapper.data, &hostInstanceData, 1 * sizeof(hostInstanceData));
+	createTopLevel(graph, renderer);
+	
+	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
+	if (instanceDataBuffer.buffers.empty()) {
+		instanceDataBuffer.size = sizeof(VkGeometryInstanceNV) * bottomLevels.size();
+		instanceDataBuffer.createBuffer(renderer);
 	}
+
+	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
+	auto &assetNode = graph->assetNodes[asset];
+	auto & transformBuffer =
+	    graph->bufferNodes[assetNode.transformationBufferIdx].buffers[0];
+	StagingBuffer stagingBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+	                            instanceDataBuffer.buffers[0].ref.size);
 	{
-		// build bottom level acceleration structure
+		BufferMapper mapper(*renderer->ctx.dev, stagingBuffer);
+		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
+
+		BufferMapper mapper2(*renderer->ctx.dev, transformBuffer);
+		auto *       transformData = (glm::mat4 *)mapper2.data;
+
+		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
+			totalScratchBufferSize = std::max(
+			    totalScratchBufferSize, bottomLevels[i].getScratchMemorySize());
+
+			uint64_t accelHandle{0};
+			renderer->ctx.dev->getAccelerationStructureHandleNV(
+			    bottomLevels[i].structure,
+			    sizeof(accelHandle),
+			    &accelHandle,
+			    renderer->ctx.dldi);
+
+			// instanceData[i].transform =
+			// 	glm::mat3x4{1, 0, 0, 0,
+			// 				0, 1, 0, 0,
+			// 				0, 0, 1, 0};
+			auto t = transformData[i];
+			auto x = t[0];
+			auto y = t[1];
+			auto z = t[2];
+			instanceData[i].transform  = glm::mat3x4{x.x, y.x, z.x, t[3].x,
+                                                    x.y, y.y, z.y, t[3].y,
+                                                    x.z, y.z, z.z, t[3].z};
+			instanceData[i].instanceId = i;
+			instanceData[i].mask       = 0xff;
+			instanceData[i].hitGroupId = 0;
+			instanceData[i].flags =
+			    VK_GEOMETRY_INSTANCE_TRIANGLE_CULL_DISABLE_BIT_NV;
+			instanceData[i].accelerationStructureHandle = accelHandle;
+		}
+	}
+	scratchBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+	                       totalScratchBufferSize,
+	                       vk::BufferUsageFlagBits::eRayTracingNV,
+	                       GPUVisible::flags);
+	{
 		OneShotCommandBuffer cmd{*renderer->ctx.dev,
 		                         *renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 
-		cmd.cmd.buildAccelerationStructureNV(bottomLevel.info,
-		                                     nullptr,
-		                                     0,
-		                                     VK_FALSE,
-		                                     bottomLevel.structure,
-		                                     nullptr,
-		                                     scratchBuffer.ref.vkbuffer,
-		                                     0,
-		                                     renderer->ctx.dldi);
+		renderer->ctx.copyBuffer(
+		    cmd.cmd, stagingBuffer.ref, instanceDataBuffer.buffers[0].ref);
 
-		vk::MemoryBarrier memoryBarrier;
-		memoryBarrier.srcAccessMask =
-		    vk::AccessFlagBits::eAccelerationStructureWriteNV |
-		    vk::AccessFlagBits::eAccelerationStructureReadNV;
-		memoryBarrier.dstAccessMask =
-		    vk::AccessFlagBits::eAccelerationStructureWriteNV |
-		    vk::AccessFlagBits::eAccelerationStructureReadNV;
-
-		cmd.cmd.pipelineBarrier(
-		    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
-		    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
-		    {},
-		    {memoryBarrier},
-		    {},
-		    {});
-
-		cmd.cmd.buildAccelerationStructureNV(topLevel.info,
-		                                     instanceData.ref.vkbuffer,
-		                                     0,
-		                                     VK_FALSE,
-		                                     topLevel.structure,
-		                                     vk::AccelerationStructureNV(),
-		                                     scratchBuffer.ref.vkbuffer,
-		                                     0,
-		                                     renderer->ctx.dldi);
+		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
 	}
-	scratchBuffer.destroy();
-	instanceData.destroy();
 }
 
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
-	idx = renderer->descriptorSets.size();
-	renderer->descriptorSets.emplace_back(renderer->ctx);
-	auto &descriptorSet = renderer->descriptorSets.back();
+	//TODO fragile design, if we initialize manually, bindings may or
+	//may not succeed to be set since we don't know whether their data
+	//is yet initialized. So binds a added twice potentially
+	if (idx == ~0u) {
+		idx = renderer->descriptorSets.size();
+		renderer->descriptorSets.emplace_back(renderer->ctx);
+	}
+
+	auto &descriptorSet = renderer->descriptorSets[idx];
 	for (auto desc : descriptors) {
 		switch (desc.type) {
 		case vk::DescriptorType::eUniformBuffer: {
@@ -436,128 +534,6 @@ void AssetNode::bindAttributes(Graph *           graph,
 	}
 }
 
-void AssetNode::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
-{
-	auto device    = *renderer->ctx.dev;
-	auto allocator = renderer->ctx.vma_allocator;
-
-	StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, tx.size());
-
-	{
-		BufferMapper mapper(device, stagingBuffer);
-		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
-	}
-
-	OneShotCommandBuffer cmd{*renderer->ctx.dev,
-	                         *renderer->ctx.commandPool,
-	                         renderer->ctx.graphicsQueue};
-	img.setLayout(cmd.cmd, vk::ImageLayout::eTransferDstOptimal);
-
-	std::vector<vk::BufferImageCopy> copyRegions;
-	vk::DeviceSize                   offset{0};
-	for (int i = 0; i < tx.levels(); ++i) {
-		copyRegions.emplace_back();
-		copyRegions.back()
-		    .setBufferOffset(offset)
-		    .setImageExtent({tx.width(i), tx.height(i), 1})
-		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
-		    .setMipLevel(i)
-		    .setLayerCount(1);
-		offset += tx.size(i);
-	}
-
-	cmd.cmd.copyBufferToImage(stagingBuffer.ref.vkbuffer,
-	                          img.image,
-	                          vk::ImageLayout::eTransferDstOptimal,
-	                          copyRegions.size(),
-	                          copyRegions.data());
-
-	img.setLayout(cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
-}
-
-vk::ImageView AssetNode::loadTexture(Renderer *          renderer,
-                                     const std::string & filepath,
-                                     std::vector<Image> &texture_storage)
-{
-	Texture    tx(filepath);
-	vk::Format format = (vk::Format)tx.format();
-
-	texture_storage.emplace_back(
-	    renderer->ctx.vma_allocator,
-	    *renderer->ctx.dev,
-	    tx.width(),
-	    tx.height(),
-		1,
-	    tx.levels(),
-	    format,
-	    vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferDst,
-	    vk::ImageAspectFlagBits::eColor);
-
-	uploadTexture(renderer, tx, texture_storage.back());
-
-	return texture_storage.back().view;
-}
-
-void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
-{
-	if (objects.meshData.perObject.names.size() <= 1) return;
-
-	uint32_t i = 0;
-	for (const auto &tx : objects.textures) {
-		auto objIdx = material_to_object_mapping[i];
-		if (!tx.albedo.empty()) {
-			auto albedo = loadTexture(renderer, tx.albedo, graph->imageStore);
-			albedoViews.push_back(albedo);
-			textureIndices.albedo[objIdx] = i;
-		}
-		if (!tx.specular.empty()) {
-			auto specular = loadTexture(renderer, tx.specular, graph->imageStore);
-			specularViews.push_back(specular);
-			textureIndices.specular[objIdx] = i;
-		}
-		++i;
-	}
-	if (albedoViews.empty() && specularViews.empty()) return;
-	auto lastAlbedoView   = albedoViews.back();
-	auto lastSpecularView = specularViews.back();
-
-	// fill up views so that we have the expected amount of descriptors
-	auto nalbedoViews   = albedoViews.size();
-	auto nspecularViews = specularViews.size();
-	for (int i = 0; i < (MAX_TEXTURES - nalbedoViews); ++i) {
-		albedoViews.push_back(lastAlbedoView);
-	}
-
-	for (int i = 0; i < (MAX_TEXTURES - nspecularViews); ++i) {
-		specularViews.push_back(lastSpecularView);
-	}
-
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size() - 1; ++i) {
-		for (size_t j = 0; j < MAX_TEXTURES; ++j) {
-			albedoViews.push_back(albedoViews[j]);
-			specularViews.push_back(specularViews[j]);
-		}
-	}
-
-	if (!objects.textures.empty()) {
-		txIndicesBuffer =
-		    UniformBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-		                  sizeof(textureIndices));
-
-		for (size_t i = 0; i < renderer->ctx.swapchain.images.size();
-		     ++i) {
-			txIndicesBufferRefs.push_back(txIndicesBuffer.ref);
-		}
-	}
-
-	{
-		auto device = *renderer->ctx.dev;
-
-		BufferMapper mapper(device, txIndicesBuffer);
-		std::memcpy(mapper.data, &textureIndices, sizeof(TextureIndices));
-	}
-}
-
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
 	if (objects.meshData.perObject.names.size() <= 1) return;
@@ -605,9 +581,7 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 void AssetNode::init(Graph *graph, Renderer *renderer)
 {
 	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
-
 	initGeometry(graph, renderer);
-	//loadTextures(graph, renderer);
 }
 
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
@@ -615,7 +589,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 	if (!usage || !buffers.empty()) return;
 	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		VkFlags memoryProperties = GPUVisible::flags;
-		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT || host_visible)
 			memoryProperties = HostVisible::flags;
 		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 		                         size,
@@ -1084,6 +1058,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	renderer->passes.emplace_back(name);
 	auto &pass = renderer->passes.back();
+	pass.enabled = enabled;
 
 	for (auto &pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
@@ -1174,6 +1149,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 		const auto &imageNode = graph->imageNodes[transition.image];
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &image = graph->imageStore[imageNode.idx[i] + j];
+			// if (image.layout == transition.newLayout) continue;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
 				image.setLayout(cmd, transition.newLayout);
 			} else {
@@ -1191,6 +1167,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 		const auto &imageNode = graph->imageNodes[transition.image];
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &image = graph->imageStore[imageNode.idx[i] + j];
+			// if (image.layout == transition.newLayout) continue;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
 				image.setLayout(cmd, transition.newLayout);
 			} else {
@@ -1288,9 +1265,9 @@ AccelerationStructureNode& Graph::getAccelerationStructureNode(std::string name)
 
 Graph::Graph()
 {
-	//hardcode swapchaing image
-	imageNodes.emplace_back();
-	imageNodes.back().name = "swapchain";
+	//hardcode swapchain image
+	imageNodes.add(ImageNode());
+	imageNodes[0].name = "swapchain";
 	imageNodeMap.insert("swapchain", 0);
 }
 

@@ -153,6 +153,16 @@ void parse_acceleration_structure_nodes(Graph &graph, std::vector<Node> &nodes)
 			kv.value_parser.str = kv.value;
 			auto &accelerationStructureNode =
 			    graph.getAccelerationStructureNode(std::string(node.name));
+			if (kv.key == "instancedata") {
+				auto idx = get_node_idx(
+				    graph.bufferNodeMap,
+				    "BufferNode",
+				    node.module_prefix + std::string(kv.value).data(),
+				    report_parser_error(kv.value_parser, ""));
+
+				graph.bufferNodes[idx].usage |= VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
+				accelerationStructureNode.instanceDataIdx = idx;
+			}
 			if (kv.key == "asset") {
 				accelerationStructureNode.asset = get_node_idx(
 				    graph.assetNodeMap,

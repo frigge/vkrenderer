@@ -83,37 +83,35 @@ void Renderer::present(uint32_t imageIndex)
 
 	try {
 		ctx.presentQueue.presentKHR(presentInfo);
-		vkQueueWaitIdle((VkQueue)ctx.presentQueue);
-		// presentQueue.waitIdle();
+		// vkQueueWaitIdle((VkQueue)ctx.presentQueue);
+		ctx.presentQueue.waitIdle();
 	} catch (vk::OutOfDateKHRError &e) {
 		ctx.resize();
 		throw e;
 	}
 
-	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+	// currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
 void Renderer::draw(uint32_t imageIndex)
 {
-	waitForLastFrame();
 	auto cmd = beginRecordCommandBuffer(imageIndex);
 	executeQueue(cmd, queue, imageIndex);
 	endRecordCommandBuffer(cmd);
+
+	vk::SubmitInfo         submitInfo;
+	vk::PipelineStageFlags waitStages =
+	    vk::PipelineStageFlagBits::eColorAttachmentOutput;
+
+	submitInfo.setCommandBufferCount(1)
+	    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
+	    .setWaitSemaphoreCount(1)
+	    .setPWaitSemaphores(&(*imageAvailableSemaphore[currentFrame]))
+	    .setPWaitDstStageMask(&waitStages)
+	    .setSignalSemaphoreCount(1)
+	    .setPSignalSemaphores(&(*renderFinishedSemaphore[currentFrame]));
+
 	try {
-		vk::SubmitInfo         submitInfo;
-		vk::PipelineStageFlags waitStages =
-		    vk::PipelineStageFlagBits::eColorAttachmentOutput;
-
-		submitInfo.setCommandBufferCount(1)
-		    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
-		    .setWaitSemaphoreCount(1)
-		    .setPWaitSemaphores(
-		        &(*imageAvailableSemaphore[currentFrame]))
-		    .setPWaitDstStageMask(&waitStages)
-		    .setSignalSemaphoreCount(1)
-		    .setPSignalSemaphores(
-		        &(*renderFinishedSemaphore[currentFrame]));
-
 		ctx.graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
 		present(imageIndex);
 	} catch (vk::OutOfDateKHRError &) {
@@ -123,7 +121,7 @@ void Renderer::draw(uint32_t imageIndex)
 
 void Renderer::waitForLastFrame()
 {
-	ctx.dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, ~0);
+	ctx.dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, 1000);
 	ctx.dev->resetFences({*inFlightFences[currentFrame]});
 }
 
@@ -134,5 +132,6 @@ uint32_t Renderer::prepareDraw()
 
 	nextImage = imageIndex.value;
 
+	waitForLastFrame();
 	return imageIndex.value;
 }

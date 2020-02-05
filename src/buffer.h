@@ -3,17 +3,6 @@
 #include "vkallocator.h"
 #include "debug_helper.h"
 
-struct HostVisible
-{
-	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-};
-
-struct GPUVisible
-{
-	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-};
-
 struct BufferRef
 {
 	vk::Buffer vkbuffer;
@@ -340,65 +329,6 @@ struct Image
 	uint32_t            levels;
 };
 
-struct AccelerationStructure
-{
-	AccelerationStructure() {}
-	AccelerationStructure(AccelerationStructureAllocator allocator) :
-	    allocator(allocator)
-	{
-	}
-
-	AccelerationStructure(const AccelerationStructure &other) = delete;
-	AccelerationStructure(AccelerationStructure &&other) noexcept :
-	    allocator(other.allocator),
-	    structure(other.structure),
-		info(other.info)
-	{
-		other.structure = nullptr;
-	}
-
-	~AccelerationStructure()
-	{
-		if (structure) allocator.destroy(structure);
-	}
-
-	void create()
-	{
-		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
-		VkFlags memoryProperties = GPUVisible::flags;
-		allocator.allocate(createInfo, &structure, memoryProperties);
-	}
-
-	size_t getScratchMemorySize()
-	{
-		vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
-		accMemInfo.setAccelerationStructure(structure);
-		accMemInfo.setType(
-		    vk::AccelerationStructureMemoryRequirementsTypeNV::eBuildScratch);
-
-		vk::MemoryRequirements2 memoryRequirements2 =
-		    allocator.allocator->device.getAccelerationStructureMemoryRequirementsNV(
-		        accMemInfo, allocator.allocator->dldi);
-
-		return memoryRequirements2.memoryRequirements.size;
-	}
-
-	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
-
-	AccelerationStructure &operator=(AccelerationStructure &&other)
-	{
-		allocator       = other.allocator;
-		structure       = other.structure;
-		info            = other.info;
-		other.structure = nullptr;
-		return *this;
-	}
-
-	AccelerationStructureAllocator  allocator;
-	vk::AccelerationStructureNV     structure;
-	vk::AccelerationStructureInfoNV info;
-};
-
 struct CommandBuffer
 {
 	vk::Device        device;
@@ -461,7 +391,7 @@ struct CommandBuffer
 	void wait()
 	{
 		if (!fence)
-			queue.waitIdle();
+			device.waitIdle();
 		else
 			device.waitForFences({fence}, VK_TRUE, 0);
 	}
@@ -492,6 +422,5 @@ struct OneShotCommandBuffer : CommandBuffer
 	{
 		end();
 		submit();
-		wait();
 	}
 };
