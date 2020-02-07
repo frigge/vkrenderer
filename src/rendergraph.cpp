@@ -577,7 +577,7 @@ void AssetNode::loadTextures(Graph *graph, Renderer *renderer)
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	if (objects.meshData.perObject.names.size() <= 1) return;
+	if (objects.meshData.perObject.firstIndex.size() <= 1) return;
 
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
@@ -623,7 +623,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 {
 	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 
-	initGeometry(graph, renderer);
+	// initGeometry(graph, renderer);
 	//loadTextures(graph, renderer);
 }
 
@@ -760,6 +760,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
 	pipeline.rasterizer.setPolygonMode(polygonMode);
+	pipeline.rasterizer.setLineWidth(lineWidth);
 }
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
@@ -1101,6 +1102,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	renderer->passes.emplace_back(name);
 	auto &pass = renderer->passes.back();
+	pass.enabled = enabled;
 
 	for (auto &pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
@@ -1357,7 +1359,7 @@ void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry) const
 	queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
-		if (added.contains(idx) || !renderPassNodes[idx].enabled) continue;
+		if (added.contains(idx)) continue;
 		added.insert(idx, true);
 		queue.add(idx);
 	}

@@ -492,7 +492,6 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 void GraphicsPipeline::initRasterizer()
 {
 	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
-	    .setLineWidth(1.f)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
 }
 
@@ -536,14 +535,16 @@ void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
 
 void GraphicsPipeline::initDynamicState()
 {
-	dynamicState = {vk::DynamicState::eViewport, vk::DynamicState::eScissor};
+	dynamicState.add(vk::DynamicState::eViewport);
+	dynamicState.add(vk::DynamicState::eScissor);
+	dynamicState.add(vk::DynamicState::eLineWidth);
 
 	dynamicStateInfo.setDynamicStateCount(dynamicState.size())
-	    .setPDynamicStates(dynamicState.data());
+	    .setPDynamicStates(dynamicState.begin());
 }
 
-void GraphicsPipeline::createGraphicsPipeline(vk::Device         device,
-                                              vk::RenderPass     renderPass)
+void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
+                                              vk::RenderPass renderPass)
 {
 	initInputAssembly();
 

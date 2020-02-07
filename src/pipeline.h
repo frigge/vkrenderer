@@ -197,7 +197,7 @@ struct GraphicsPipeline : Pipeline
 	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
 	vk::Viewport                                       viewport;
 	vk::Rect2D                                         scissor;
-	std::array<vk::DynamicState, 2>                    dynamicState;
+	Array<vk::DynamicState>                            dynamicState;
 
 	BlendFactors colorBlendFactors;
 	BlendFactors alphaBlendFactors;
