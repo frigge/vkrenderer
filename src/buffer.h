@@ -271,6 +271,7 @@ struct Image
 	Image(Image &&other) :
 	    width{other.width},
 	    height{other.height},
+	    depth{other.depth},
 	    levels{other.levels},
 	    image{other.image},
 	    view{std::move(other.view)},
@@ -287,6 +288,7 @@ struct Image
 	{
 		width       = other.width;
 		height      = other.height;
+		depth       = other.depth;
 		levels      = other.levels;
 		image       = other.image;
 		other.image = nullptr;

@@ -113,10 +113,10 @@ private:
 		}
 
 		for (int i = 0; i < aim->mNumVertices; ++i) {
-			auto v            = glm::vec4(aim->mVertices[i].x,
-                               aim->mVertices[i].y,
-                               aim->mVertices[i].z,
-                               1);
+			auto v = glm::vec4(aim->mVertices[i].x,
+			                   aim->mVertices[i].y,
+			                   aim->mVertices[i].z,
+			                   1);
 			if (applyTransformations_) v = trans * v;
 			verts[i + offset] = glm::vec3(v.x, v.y, v.z);
 
