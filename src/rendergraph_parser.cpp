@@ -128,6 +128,9 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 				size_t size  = std::atoi(std::string(kv.value).data());
 				bufferNode.size = size;
 			}
+			if (kv.key == "transfer_destination") {
+				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+			}
 			else if (kv.key == "external") {
 				bufferNode.external = parse_bool(kv.value);
 			}
@@ -150,6 +153,16 @@ void parse_acceleration_structure_nodes(Graph &graph, std::vector<Node> &nodes)
 			kv.value_parser.str = kv.value;
 			auto &accelerationStructureNode =
 			    graph.getAccelerationStructureNode(std::string(node.name));
+			if (kv.key == "instancedata") {
+				auto idx = get_node_idx(
+				    graph.bufferNodeMap,
+				    "BufferNode",
+				    node.module_prefix + std::string(kv.value).data(),
+				    report_parser_error(kv.value_parser, ""));
+
+				graph.bufferNodes[idx].usage |= VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
+				accelerationStructureNode.instanceDataIdx = idx;
+			}
 			if (kv.key == "asset") {
 				accelerationStructureNode.asset = get_node_idx(
 				    graph.assetNodeMap,
@@ -258,7 +271,14 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 
 		auto &asset = graph.getAssetNode(std::string(node.name));
 		for (auto &kv : node.settings) {
-			if (kv.key == "index_buffer") {
+			if (kv.key == "transformations") {
+				asset.transformationBufferIdx =
+				    get_node_idx(graph.bufferNodeMap,
+				                 "BufferNode",
+				                 node.module_prefix + std::string(kv.value),
+				                 report_parser_error(kv.value_parser, ""));
+			}
+			else if (kv.key == "index_buffer") {
 				asset.indexBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
@@ -361,6 +381,11 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					std::string name(parse_next_token(kv.value_parser));
+					if(kv.value[kv.value_parser.i] == '[') {
+						uint32_t array_idx = std::atoi(
+						    std::string(parse_next_token(kv.value_parser))
+						        .c_str());
+					}
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
 
@@ -370,7 +395,6 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					                 node.module_prefix + name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					// graph.imageNodes[imageIdx].sampled = true;
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 					descriptorSetNode.descriptors.push_back(
 					    {imageIdx,
@@ -558,14 +582,13 @@ void parse_image_transition(Graph &                                 graph,
 	auto name = parse_next_token(state);
 	advance(state); //skip over ':'
 	auto initial = parse_next_token(state);
-	auto transition = parse_next_token(state);
-	if (transition != "->") {
-		auto msg =
-		    fmt::format("Unexpected Transition Symbol: \"{}\"", transition);
-		throw std::runtime_error(report_parser_error(state, msg));
+	auto transition = peek_next_token(state);
+	std::string_view destination = initial;
+	if (transition == "->") {
+		//consume token peeked at
+		parse_next_token(state);
+		destination = parse_next_token(state);
 	}
-
-	auto destination = parse_next_token(state);
 
 	transitions.add(RenderPassNode::ImageTransition{
 	    get_node_idx(graph.imageNodeMap,
@@ -694,7 +717,7 @@ void parse_renderpass_nodes(Graph &            graph,
 }
 
 template<typename T>
-void maybe_create_node(std::vector<T> &                rendergraph_nodes,
+void maybe_create_node(Array<T> &                rendergraph_nodes,
                        hashmap<std::string, uint32_t> &map,
                        Node &                          parser_node)
 {
@@ -702,7 +725,7 @@ void maybe_create_node(std::vector<T> &                rendergraph_nodes,
 		return;
 
 	uint32_t idx = rendergraph_nodes.size();
-	rendergraph_nodes.emplace_back();
+	rendergraph_nodes.add(T());
 	rendergraph_nodes[idx].name = parser_node.name;
 	map.insert(parser_node.name, idx);
 }
@@ -734,7 +757,7 @@ void parse_graph(Graph &            graph,
 			}
 			else {
 				idx = graph.renderPassNodes.size();
-				graph.renderPassNodes.emplace_back(node.name, width, height);
+				graph.renderPassNodes.add(RenderPassNode(node.name, width, height));
 			}
 			graph.renderPassNodeMap.insert(node.name, idx);
 			break;

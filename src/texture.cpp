@@ -63,12 +63,22 @@ struct TextureUncompressed : public Texture
 	{
 		format = f;
 		size_t s{width * height};
-		if (f == VK_FORMAT_R8G8B8A8_SNORM)
+		switch (f) {
+		case VK_FORMAT_R8G8B8A8_SNORM:
 			s *= sizeof(char) * 4;
-		if (f == VK_FORMAT_R8G8B8A8_UNORM)
+			break;
+		case VK_FORMAT_R8G8B8A8_UNORM:
 			s *= sizeof(char) * 4;
-		else if (f == VK_FORMAT_R32G32B32A32_SFLOAT)
-			size_t s = width * height * sizeof(float) * 4;
+			break;
+		case VK_FORMAT_R32G32B32A32_SFLOAT:
+			s *= sizeof(float) * 4;
+			break;
+		case VK_FORMAT_R32_SFLOAT:
+			s *= sizeof(float) * 1;
+			break;
+		default:
+			throw std::runtime_error("texture format not supported");
+		}
 		mipmapSizes.emplace_back(s);
 		mipmapWidth.emplace_back(width);
 		mipmapHeight.emplace_back(height);

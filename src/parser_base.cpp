@@ -94,14 +94,8 @@ void consume_all_ignorable(ParserState &state)
 
 std::string_view peek_next_token(ParserState state)
 {
-	assert(state.i < state.str.size());
-	consume_all_ignorable(state);
-	const char *token_start = &state.str[state.i];
-	size_t      cnt         = 0;
-	for (; state.i < state.str.size() && !is_end_of_token(state.str[state.i]);
-	     advance(state), ++cnt);
-
-	return std::string_view(token_start, cnt);
+	if (state.i >= state.str.size()) return "";
+	return parse_next_token(state);
 }
 
 std::string_view parse_next_token(ParserState &state)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "buffer.h"
+#include "accelerationstructure.h"
 #include "texture.h"
 #include "assimploader.h"
 #include "renderer.h"
@@ -21,6 +22,8 @@ uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
                       std::string_view                      key,
                       std::string                           error_message = "");
 
+void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+
 #define MAX_TEXTURES 256
     struct TextureIndices
 {
@@ -33,17 +36,26 @@ struct Graph;
 struct AccelerationStructureNode
 {
 	void init(Graph *graph, Renderer *renderer);
-	void buildAccelerationStructure(Renderer *renderer);
 
 	void createBottomLevel(Graph *graph, Renderer *renderer);
-	void createTopLevel(Renderer *renderer);
+	void createTopLevel(Graph *graph, Renderer *renderer);
+	void buildAccelerationStructure(vk::CommandBuffer cmd,
+	                                Graph *           graph,
+	                                Renderer *        renderer,
+	                                bool              update,
+	                                bool              tl_only = false);
 
 	std::string name;
 
-	AccelerationStructure                    topLevel;
-	AccelerationStructure                    bottomLevel;
+	AccelerationStructure        topLevel;
+	Array<AccelerationStructure> bottomLevels;
+
+	Buffer scratchBuffer;
+	uint32_t instanceDataIdx;
+
+	Array<vk::GeometryNV> geometry;
+
 	std::vector<vk::AccelerationStructureNV> topLevelRefs;
-	std::vector<vk::AccelerationStructureNV> bottomLevelRefs;
 
 	uint32_t asset{~0u};
 };
@@ -61,7 +73,7 @@ struct DescriptorSetNode
 	void init(Graph *graph,  Renderer *renderer);
 	void create(Renderer *renderer);
 
-	uint32_t                idx;
+	uint32_t                idx{~0u};
 	std::string             name;
 	std::vector<Descriptor> descriptors;
 };
@@ -98,7 +110,6 @@ struct RenderPassNode;
 struct AssetNode
 {
 	void initGeometry(Graph *graph, Renderer *renderer);
-	void loadTextures(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
 
 	void createGeometryBuffers(Graph *graph, Renderer *renderer);
@@ -144,6 +155,7 @@ struct AssetNode
 	std::string            filepath;
 	geometryloader::Scene  objects;
 	uint32_t               indexBufferIdx;
+	uint32_t               transformationBufferIdx;
 	vk::IndexType          indexType{vk::IndexType::eUint32};
 	Buffer                 indirectBuffer;
 	uint32_t               objectCount{1};
@@ -241,7 +253,7 @@ struct PipelineNode
 	uint32_t idx;
 	uint32_t renderPassIdx;
 	uint32_t maxRecursionDepth;
-	uint32_t compute_threads;
+	uint32_t compute_threads{0};
 
 	std::vector<uint32_t> assets;
 	std::vector<uint32_t> pushConstants;
@@ -348,14 +360,14 @@ struct Graph
 	//similar to imageStore
 	std::vector<Buffer> bufferStore;
 
-	std::vector<VertexAttributeNode>       vertexAttributeNodes;
-	std::vector<AssetNode>                 assetNodes;
-	std::vector<RenderPassNode>            renderPassNodes;
-	std::vector<BufferNode>                bufferNodes;
-	std::vector<ShaderNode>                shaderNodes;
-	std::vector<ImageNode>                 imageNodes;
-	std::vector<PipelineNode>              pipelineNodes;
-	std::vector<DescriptorSetNode>         descriptorSetNodes;
-	std::vector<AccelerationStructureNode> accelerationStructureNodes;
+	Array<VertexAttributeNode>       vertexAttributeNodes;
+	Array<AssetNode>                 assetNodes;
+	Array<RenderPassNode>            renderPassNodes;
+	Array<BufferNode>                bufferNodes;
+	Array<ShaderNode>                shaderNodes;
+	Array<ImageNode>                 imageNodes;
+	Array<PipelineNode>              pipelineNodes;
+	Array<DescriptorSetNode>         descriptorSetNodes;
+	Array<AccelerationStructureNode> accelerationStructureNodes;
 };
 }

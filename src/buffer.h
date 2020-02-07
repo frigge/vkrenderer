@@ -3,17 +3,6 @@
 #include "vkallocator.h"
 #include "debug_helper.h"
 
-struct HostVisible
-{
-	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-};
-
-struct GPUVisible
-{
-	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-};
-
 struct BufferRef
 {
 	vk::Buffer vkbuffer;
@@ -23,6 +12,12 @@ struct BufferRef
 struct Buffer
 {
 	Buffer() = default;
+
+	static const VkFlags host_visible_flags =
+	    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+	    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+	static const VkFlags gpu_only_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
 	template<typename Allocator>
 	Buffer(Allocator          &&allocator,
@@ -185,17 +180,6 @@ struct UniformBuffer : Buffer
 
 struct Image
 {
-	uint32_t            width;
-	uint32_t            height;
-	uint32_t            depth;
-	uint32_t            levels;
-	vk::Image           image;
-	vk::ImageView       view;
-	vk::ImageCreateInfo info;
-	vk::Device          device;
-	VmaAllocator        allocator;
-	VmaAllocation       allocation;
-
 	Image() = default;
 
 	Image(VmaAllocator         allocator,
@@ -207,11 +191,13 @@ struct Image
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
 	      vk::ImageAspectFlags aspect) :
+	    device(device),
+	    allocator(allocator),
+
 	    width(width),
 	    height(height),
-	    levels(levels),
-	    device(device),
-	    allocator(allocator)
+		depth(depth),
+	    levels(levels)
 	{
 		assert((VkFlags)format);
 
@@ -225,7 +211,7 @@ struct Image
 		    .setMipLevels(levels)
 		    .setArrayLayers(1)
 		    .setFormat(format)
-		    .setInitialLayout(vk::ImageLayout::eUndefined)
+		    .setInitialLayout(layout)
 		    .setUsage(usage)
 		    .setSharingMode(vk::SharingMode::eExclusive)
 		    .extent.setWidth(width)
@@ -260,25 +246,24 @@ struct Image
 		if (image) destroy();
 	}
 
-	void destroy()
-	{
-		device.destroyImageView(view);
-		vmaDestroyImage(allocator, image, allocation);
-		image = nullptr;
-	}
-
 	Image(const Image &other) = delete;
 	Image(Image &&other) :
 	    width{other.width},
 	    height{other.height},
 	    depth{other.depth},
 	    levels{other.levels},
+	    info{other.info},
 	    image{other.image},
 	    view{std::move(other.view)},
-	    info{other.info},
 	    device{other.device},
 	    allocator{other.allocator},
-	    allocation{other.allocation}
+	    allocation{other.allocation},
+
+		layout{other.layout},
+	    width{other.width},
+	    height{other.height},
+	    depth{other.depth},
+	    levels{other.levels}
 	{
 		other.image = nullptr;
 	}
@@ -290,77 +275,64 @@ struct Image
 		height      = other.height;
 		depth       = other.depth;
 		levels      = other.levels;
+		info        = other.info;
 		image       = other.image;
 		other.image = nullptr;
 		view        = other.view;
-		info        = other.info;
 		device      = other.device;
 		allocator   = other.allocator;
 		allocation  = other.allocation;
-		return *this;
-	}
-};
 
-struct AccelerationStructure
-{
-	AccelerationStructure() {}
-	AccelerationStructure(AccelerationStructureAllocator allocator) :
-	    allocator(allocator)
-	{
-	}
-
-	AccelerationStructure(const AccelerationStructure &other) = delete;
-	AccelerationStructure(AccelerationStructure &&other) :
-	    allocator(other.allocator),
-	    structure(other.structure),
-		info(other.info),
-		geometry(other.geometry)
-	{
-		other.structure = nullptr;
-	}
-
-	~AccelerationStructure()
-	{
-		if (structure) allocator.destroy(structure);
-	}
-
-	void create()
-	{
-		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
-		VkFlags memoryProperties = GPUVisible::flags;
-		allocator.allocate(createInfo, &structure, memoryProperties);
-	}
-
-	size_t getScratchMemorySize()
-	{
-		vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
-		accMemInfo.setAccelerationStructure(structure);
-		accMemInfo.setType(
-		    vk::AccelerationStructureMemoryRequirementsTypeNV::eBuildScratch);
-
-		vk::MemoryRequirements2 memoryRequirements2 =
-		    allocator.allocator->device.getAccelerationStructureMemoryRequirementsNV(
-		        accMemInfo, allocator.allocator->dldi);
-
-		return memoryRequirements2.memoryRequirements.size;
-	}
-
-	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
-
-	AccelerationStructure &operator=(AccelerationStructure &&other)
-	{
-		allocator       = other.allocator;
-		structure       = other.structure;
-		info            = other.info;
-		geometry        = other.geometry;
-		other.structure = nullptr;
+		layout      = other.layout;
+		width       = other.width;
+		height      = other.height;
+		depth       = other.depth;
+		levels      = other.levels;
 		return *this;
 	}
 
-	AccelerationStructureAllocator  allocator;
-	vk::AccelerationStructureNV     structure;
-	vk::AccelerationStructureInfoNV info;
-	vk::GeometryNV                  geometry;
+	void setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
+	{
+		vk::ImageMemoryBarrier barrier;
+		barrier.setOldLayout(layout)
+			.setNewLayout(newLayout)
+			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+			.setImage(image)
+			.setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
+			.setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
+							vk::AccessFlagBits::eColorAttachmentWrite);
+		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
+							vk::PipelineStageFlagBits::eColorAttachmentOutput,
+							{},
+							{},
+							{},
+							{barrier});
+
+		layout = newLayout;
+	}
+
+	void destroy()
+	{
+		device.destroyImageView(view);
+		vmaDestroyImage(allocator, image, allocation);
+		image = nullptr;
+	}
+
+
+	vk::ImageCreateInfo info;
+
+	vk::Image           image;
+	vk::ImageView       view;
+	vk::Device          device;
+	VmaAllocator        allocator;
+	VmaAllocation       allocation;
+
+	vk::ImageLayout     layout{vk::ImageLayout::eUndefined};
+	uint32_t            width;
+	uint32_t            height;
+	uint32_t            depth;
+	uint32_t            levels;
 };
 
 struct CommandBuffer
@@ -425,7 +397,7 @@ struct CommandBuffer
 	void wait()
 	{
 		if (!fence)
-			queue.waitIdle();
+			device.waitIdle();
 		else
 			device.waitForFences({fence}, VK_TRUE, 0);
 	}
@@ -456,6 +428,5 @@ struct OneShotCommandBuffer : CommandBuffer
 	{
 		end();
 		submit();
-		wait();
 	}
 };

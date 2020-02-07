@@ -34,11 +34,6 @@ struct Device
 	                BufferRef         srcBuffer,
 	                BufferRef         dstBuffer);
 
-	void copyBufferToImage(vk::CommandBuffer                cmd,
-	                       vk::Buffer                       buffer,
-	                       vk::Image                        image,
-	                       std::vector<vk::BufferImageCopy> copyRegions);
-
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
 	                                    uint32_t          width,
 	                                    uint32_t          height,
@@ -52,13 +47,6 @@ struct Device
 	    vk::ImageLayout   oldLayout = vk::ImageLayout::eUndefined,
 	    vk::ImageLayout   newLayout =
 	        vk::ImageLayout::eDepthStencilAttachmentOptimal);
-
-	void setColorImageLayoutTransition(
-	    vk::CommandBuffer cmd,
-	    vk::Image         image,
-	    uint32_t          levels    = 1,
-	    vk::ImageLayout   oldLayout = vk::ImageLayout::eUndefined,
-	    vk::ImageLayout   newLayout = vk::ImageLayout::eGeneral);
 
 	//private methods
 	void setupDescriptorPool();
