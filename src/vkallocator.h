@@ -47,7 +47,7 @@ struct SimpleVulkanAllocator
 	vk::DispatchLoaderDynamic dldi;
 };
 
-struct CudaAccessibleAllocator
+struct CudaAccessibleAllocation
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              vk::Buffer *          buffer,
@@ -104,8 +104,8 @@ struct VmaVulkanAllocator
 
 	void unmap() { vmaUnmapMemory(allocator, allocation); }
 
-	VmaAllocator                allocator{nullptr};
-	VmaAllocation               allocation{nullptr};
+	VmaAllocator  allocator{nullptr};
+	VmaAllocation allocation{nullptr};
 
 	static constexpr VulkanAllocationType type = VulkanAllocationType::DEFAULT;
 };

@@ -85,8 +85,8 @@ struct Buffer
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
-	CudaAccessibleAllocator cuda_visible_allocator{nullptr};
-	VmaVulkanAllocator      vma_allocator{nullptr};
+	CudaAccessibleAllocation cuda_visible_allocator{nullptr};
+	VmaVulkanAllocator       vma_allocator{nullptr};
 };
 
 struct StagingBuffer : Buffer
