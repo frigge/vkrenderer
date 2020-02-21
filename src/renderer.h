@@ -6,6 +6,20 @@
 #include "context.h"
 #include "list.h"
 
+//TODO finish, not used as of now
+struct SubmissionQueueElement
+{
+	vk::UniqueSemaphore semaphore;
+	vk::UniqueFence fence;
+};
+
+struct RenderQueueElement
+{
+	Array<uint32_t>     queue;
+	RenderQueueElement *next{nullptr};
+	bool                enabled{true};
+};
+
 struct Renderer
 {
 	void init();
@@ -13,9 +27,9 @@ struct Renderer
 	void reset();
 
 	void draw(uint32_t idx);
-	void executeQueue(vk::CommandBuffer      cmd,
-	                  const Array<uint32_t> &queue,
-	                  uint32_t               imageIndex);
+	void executeQueue(vk::CommandBuffer         cmd,
+	                  const RenderQueueElement &queue,
+	                  uint32_t                  imageIndex);
 
 	void setupCommandBuffers();
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
@@ -36,7 +50,7 @@ struct Renderer
 	std::vector<DescriptorSet>           descriptorSets;
 	std::vector<ShaderModule>            shaderModules;
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
-	Array<uint32_t>                      queue;
+	RenderQueueElement                   queue;
 
 	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
 	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;

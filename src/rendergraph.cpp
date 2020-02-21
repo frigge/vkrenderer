@@ -681,9 +681,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
 	}
 
-	auto descriptorSetIdx = descriptorSets[0];
-	auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
-	auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
 	hashmap<std::string, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
@@ -711,9 +708,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		}
 	}
 
-	for (uint32_t pc : pushConstants)
-		renderer->graphicsPipelines[idx].addConstant(pc);
-
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
 	pipeline.rasterizer.setPolygonMode(polygonMode);
@@ -732,6 +726,7 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 		pipeline.addShader(
 		    {*module.module, shaderInfo.stage, shaderInfo.entry});
 	}
+
 }
 
 void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
@@ -753,23 +748,29 @@ void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::init(Graph *   graph,
                         Renderer *renderer)
 {
+	Pipeline *p = nullptr;
 	switch (type) {
 	case PipelineType::Graphics:
 	{
 		initAsGraphicsPipeline(graph, renderer);
+		p = &renderer->graphicsPipelines[idx];
 		break;
 	}
 	case PipelineType::Compute:
 	{
 		initAsComputePipeline(graph, renderer);
+		p = &renderer->computePipelines[idx];
 		break;
 	}
 	case PipelineType::Raytracing:
 	{
 		initAsRaytracingPipeline(graph, renderer);
+		p = &renderer->raytracingPipelines[idx];
 		break;
 	}
 	}
+	for (uint32_t pc : pushConstants)
+		p->addConstant(pc);
 }
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
@@ -958,7 +959,7 @@ void PipelineNode::executeCompute(Graph *           graph,
 	if (compute_threads > 0)
 		threadCnt = compute_threads;
 
-	cmd.dispatch(threadCnt / 64, 1, 1);
+	cmd.dispatch(threadCnt / 64 + 1, 1, 1);
 }
 
 void PipelineNode::executeRaytracing(Graph *           graph,
@@ -1286,7 +1287,7 @@ void Graph::buildDependencyList()
 	}
 }
 
-void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry) const
+void Graph::createRenderQueue(RenderQueueElement &e, std::string entry) const
 {
 	Stack<uint32_t, 16> renderPassStack;
 
@@ -1306,12 +1307,12 @@ void Graph::createRenderQueue(Array<uint32_t> &queue, std::string entry) const
 	}
 
 	hashmap<uint32_t, bool, 16> added;
-	queue.clear();
+	e.queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx)) continue;
 		added.insert(idx, true);
-		queue.add(idx);
+		e.queue.add(idx);
 	}
 }
 

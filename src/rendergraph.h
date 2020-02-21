@@ -326,7 +326,8 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void createRenderQueue(Array<uint32_t> &queue, std::string entry) const;
+	void createRenderQueue(RenderQueueElement &queue, std::string entry) const;
+
 	void buildDependencyList();
 
 	VertexAttributeNode &      getVertexAttributeNode(std::string name);
@@ -367,5 +368,7 @@ struct Graph
 	Array<PipelineNode>              pipelineNodes;
 	Array<DescriptorSetNode>         descriptorSetNodes;
 	Array<AccelerationStructureNode> accelerationStructureNodes;
+
+	Array<RenderQueueElement> queues;
 };
 }

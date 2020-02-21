@@ -63,13 +63,18 @@ void Renderer::createSyncObjects()
 	}
 }
 
-void Renderer::executeQueue(vk::CommandBuffer      cmd,
-                            const Array<uint32_t> &queue,
-                            uint32_t               imageIndex)
+void Renderer::executeQueue(vk::CommandBuffer         cmd,
+                            const RenderQueueElement &renderQueueElement,
+                            uint32_t                  imageIndex)
 {
-	for (auto &passIdx : queue) {
-		passes[passIdx].execute(cmd, imageIndex);
-	}
+	const auto *e = &renderQueueElement;
+	do {
+		if (e->enabled) {
+			for (auto &passIdx : e->queue) {
+				passes[passIdx].execute(cmd, imageIndex);
+			}
+		}
+	} while (e = e->next);
 }
 
 void Renderer::present(uint32_t imageIndex)

@@ -85,7 +85,7 @@ struct ShaderModule
 
 struct Pipeline
 {
-	Pipeline(vk::Device device);
+	Pipeline(vk::Device device, vk::PipelineBindPoint bp);
 	Pipeline(const Pipeline &other) = delete;
 	Pipeline(Pipeline &&other);
 
@@ -98,11 +98,12 @@ struct Pipeline
 		std::string             entry;
 	};
 
+	Pipeline& operator=(Pipeline &&other);
+	Pipeline& operator=(const Pipeline &other) = delete;
 	void bind(vk::CommandBuffer cmd);
 
 	void init(Device &                             device,
-	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
-	          vk::PipelineBindPoint                bp);
+	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 
 	void createPipelineLayout(vk::Device                   device,
 	                          vk::PipelineLayoutCreateInfo createInfo);
@@ -123,7 +124,10 @@ struct Pipeline
 struct ComputePipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	ComputePipeline(vk::Device device) : Pipeline(device) {}
+	ComputePipeline(vk::Device device) :
+	    Pipeline(device, vk::PipelineBindPoint::eCompute)
+	{
+	}
 
 	void init(Device &                              device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
@@ -142,7 +146,10 @@ struct VkGeometryInstanceNV
 struct RaytracingPipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	RaytracingPipeline(vk::Device device) : Pipeline(device) {}
+	RaytracingPipeline(vk::Device device) :
+	    Pipeline(device, vk::PipelineBindPoint::eRayTracingNV)
+	{
+	}
 
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
@@ -154,7 +161,10 @@ struct RaytracingPipeline : Pipeline
 
 struct GraphicsPipeline : Pipeline
 {
-	GraphicsPipeline(vk::Device device) : Pipeline(device) {}
+	GraphicsPipeline(vk::Device device) :
+	    Pipeline(device, vk::PipelineBindPoint::eGraphics)
+	{
+	}
 
 	using Pipeline::Pipeline;
 

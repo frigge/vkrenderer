@@ -262,8 +262,8 @@ void ShaderModule::create(vk::Device device)
 	module = device.createShaderModuleUnique(shaderInfo);
 }
 
-Pipeline::Pipeline(vk::Device device) :
-	device(device)
+Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
+	device(device), bindPoint(bp)
 {
 }
 
@@ -273,7 +273,8 @@ Pipeline::Pipeline(Pipeline &&other) :
     pipeline(other.pipeline),
     shaders(std::move(other.shaders)),
     pushConstants(std::move(other.pushConstants)),
-    shaderStages(std::move(other.shaderStages))
+    shaderStages(std::move(other.shaderStages)),
+	bindPoint(other.bindPoint)
 {
 	other.pipeline = nullptr;
 }
@@ -281,6 +282,18 @@ Pipeline::Pipeline(Pipeline &&other) :
 Pipeline::~Pipeline()
 {
 	device.destroyPipeline(pipeline);
+}
+
+Pipeline& Pipeline::operator=(Pipeline &&other)
+{
+    device = other.device;
+    pipelineLayout = std::move(other.pipelineLayout);
+    pipeline = other.pipeline;
+    shaders = std::move(other.shaders);
+    pushConstants = std::move(other.pushConstants);
+    shaderStages = std::move(other.shaderStages);
+	bindPoint = other.bindPoint;
+	other.pipeline = nullptr;
 }
 
 void Pipeline::createPipelineLayout(vk::Device                   device,
@@ -295,10 +308,8 @@ void Pipeline::addShader(ShaderInfo info)
 }
 
 void Pipeline::init(Device &                             device,
-                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
-                    vk::PipelineBindPoint                bp)
+                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	bindPoint = bp;
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
 	if (!descriptorSetLayouts.empty())
 		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
@@ -329,15 +340,29 @@ void Pipeline::addConstant(uint32_t size)
 	uint32_t offset{0};
 	if (!pushConstants.empty())
 		offset = pushConstants.back().offset + pushConstants.back().size;
-	pushConstants.push_back(
-	    {vk::ShaderStageFlagBits::eAllGraphics, offset, size});
+
+	vk::ShaderStageFlags shaderStage;
+	using FlagBits = vk::ShaderStageFlagBits;
+	switch (bindPoint) {
+	case vk::PipelineBindPoint::eGraphics:
+		shaderStage = vk::ShaderStageFlagBits::eAllGraphics;
+		break;
+	case vk::PipelineBindPoint::eCompute:
+		shaderStage = vk::ShaderStageFlagBits::eCompute;
+		break;
+	case vk::PipelineBindPoint::eRayTracingNV:
+		shaderStage = FlagBits::eRaygenNV | FlagBits::eClosestHitNV |
+		              FlagBits::eMissNV | FlagBits::eAnyHitNV |
+		              FlagBits::eIntersectionNV | FlagBits::eCallableNV;
+		break;
+	}
+	pushConstants.push_back({shaderStage, offset, size});
 }
 
 void ComputePipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(
-	    device, descriptorSetLayouts, vk::PipelineBindPoint::eCompute);
+	Pipeline::init(device, descriptorSetLayouts);
 
 	vk::ComputePipelineCreateInfo createInfo;
 	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
@@ -347,8 +372,7 @@ void ComputePipeline::init(
 void RaytracingPipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(
-	    device, descriptorSetLayouts, vk::PipelineBindPoint::eRayTracingNV);
+	Pipeline::init(device, descriptorSetLayouts);
 
 	auto relevantStages = vk::ShaderStageFlagBits::eRaygenNV |
 	                      vk::ShaderStageFlagBits::eAnyHitNV |
@@ -420,8 +444,7 @@ void GraphicsPipeline::init(
     uint32_t                             height,
     bool                                 depth)
 {
-	Pipeline::init(
-	    device, descriptorSetLayouts, vk::PipelineBindPoint::eGraphics);
+	Pipeline::init(device, descriptorSetLayouts);
 
 	initRasterizer();
 	initMultisampling();
