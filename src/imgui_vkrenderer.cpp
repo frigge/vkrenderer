@@ -83,17 +83,6 @@ void initImGui(GLFWwindow *        window,
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 
-template<typename T>
-class Deferred
-{
-public:
-	explicit Deferred(T act) : act_(act) {}
-	~Deferred() { act_(); }
-
-private:
-	T act_;
-};
-
 void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 {
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
