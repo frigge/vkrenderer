@@ -276,6 +276,8 @@ struct PipelineNode
 	size_t hitShaderOffset{0};
 
 	vk::PolygonMode polygonMode;
+
+	float lineWidth{1};
 };
 
 struct RenderPassNode

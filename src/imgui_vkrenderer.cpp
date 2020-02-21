@@ -3,14 +3,18 @@
 #include "texture.h"
 #include "imgui_vkrenderer.h"
 
-void initImGui(GLFWwindow *window, RenderGraph::Graph &graph, Renderer &renderer)
+void initImGui(GLFWwindow *        window,
+               RenderGraph::Graph &graph,
+               Renderer &          renderer,
+               bool                docking)
 {
-    // Setup Dear ImGui context
+	// Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;       // Enable Keyboard Controls
-    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
+	if (docking)
+		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
 
     ImGui::StyleColorsDark();
 

@@ -485,6 +485,9 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 				pipelineNode.colorBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser));
 			}
+			else if (kv.key == "linewidth") {
+				pipelineNode.lineWidth = std::atof(kv.value.c_str());
+			}
 			else if (kv.key == "alpha_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.alphaBlendFactors.src =

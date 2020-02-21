@@ -536,7 +536,7 @@ void AssetNode::bindAttributes(Graph *           graph,
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	if (objects.meshData.perObject.names.size() <= 1) return;
+	if (objects.meshData.perObject.firstIndex.size() <= 1) return;
 
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
@@ -711,6 +711,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
 	pipeline.rasterizer.setPolygonMode(polygonMode);
+	pipeline.rasterizer.setLineWidth(lineWidth);
 }
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
