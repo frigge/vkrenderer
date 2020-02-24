@@ -956,11 +956,11 @@ void PipelineNode::executeCompute(Graph *           graph,
 	auto width  = renderer->ctx.swapchain.width;
 	auto height = renderer->ctx.swapchain.height;
 
-	uint32_t threadCnt = width * height;
+	uint32_t threadCnt = width * height + 64;
 	if (compute_threads > 0)
 		threadCnt = compute_threads;
 
-	cmd.dispatch(threadCnt / 64 + 1, 1, 1);
+	cmd.dispatch(threadCnt / 64, 1, 1);
 }
 
 void PipelineNode::executeRaytracing(Graph *           graph,
@@ -1143,10 +1143,14 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
 	else defaultDraw(graph, renderer, i);
 }
 
-void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
+void RenderPassNode::preTransitions(Graph *   graph,
+                                    Renderer *renderer,
+                                    uint32_t  i)
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	auto cmd = beginSubCommandBuffer(graph, renderer, i);
+	auto &pass = renderer->passes[renderPassIdx];
+	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+
 	for (const auto &transition : pre_transitions) {
 		const auto &imageNode = graph->imageNodes[transition.image];
 		for (int j = 0; j < imageNode.array_size; ++j) {
@@ -1160,11 +1164,16 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 			}
 		}
 	}
+}
+
+void RenderPassNode::postTransitions(Graph *   graph,
+                                     Renderer *renderer,
+                                     uint32_t  i)
+{
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	auto &pass = renderer->passes[renderPassIdx];
-	for (uint32_t pipelineIdx : pipelines) {
-		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		pipelineNode.execute(graph, renderer, i, cmd, width, height);
-	}
+	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+
 	for (const auto &transition : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transition.image];
 		for (int j = 0; j < imageNode.array_size; ++j) {
@@ -1178,6 +1187,19 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 			}
 		}
 	}
+}
+
+void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
+{
+	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
+	auto cmd = beginSubCommandBuffer(graph, renderer, i);
+	preTransitions(graph, renderer, i);
+	auto &pass = renderer->passes[renderPassIdx];
+	for (uint32_t pipelineIdx : pipelines) {
+		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
+		pipelineNode.execute(graph, renderer, i, cmd, width, height);
+	}
+	postTransitions(graph, renderer, i);
 	cmd.end();
 }
 

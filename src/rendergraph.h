@@ -286,6 +286,9 @@ struct RenderPassNode
 
 	void init(Graph *graph, Renderer *renderer);
 
+	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
+	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
+
 	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
 	vk::CommandBuffer beginSubCommandBuffer(Graph *   graph,
 	                                        Renderer *renderer,

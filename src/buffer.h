@@ -248,10 +248,6 @@ struct Image
 
 	Image(const Image &other) = delete;
 	Image(Image &&other) :
-	    width{other.width},
-	    height{other.height},
-	    depth{other.depth},
-	    levels{other.levels},
 	    info{other.info},
 	    image{other.image},
 	    view{std::move(other.view)},
@@ -271,10 +267,6 @@ struct Image
 	Image &operator=(const Image &other) = delete;
 	Image &operator                      =(Image &&other)
 	{
-		width       = other.width;
-		height      = other.height;
-		depth       = other.depth;
-		levels      = other.levels;
 		info        = other.info;
 		image       = other.image;
 		other.image = nullptr;
