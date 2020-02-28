@@ -126,6 +126,7 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 void AccelerationStructureNode::buildAccelerationStructure(
     vk::CommandBuffer cmd, Graph *graph, Renderer *renderer, bool update, bool tl_only)
 {
+	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
 	vk::MemoryBarrier memoryBarrier;
 	memoryBarrier.srcAccessMask =
 	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
@@ -179,6 +180,7 @@ void AccelerationStructureNode::buildAccelerationStructure(
 void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 {
 	if (asset == ~0u) return;
+	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
 	createBottomLevel(graph, renderer);
 	createTopLevel(graph, renderer);
 	
@@ -968,6 +970,7 @@ void PipelineNode::executeRaytracing(Graph *           graph,
                                      uint32_t          i,
                                      vk::CommandBuffer cmd)
 {
+	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
 	bindDescriptorSets(graph, renderer, i, cmd);
 
 	auto width  = renderer->ctx.swapchain.width;
@@ -1329,12 +1332,12 @@ void Graph::createRenderQueue(RenderQueueElement &e, std::string entry) const
 		}
 	}
 
-	hashmap<uint32_t, bool, 16> added;
+	hashset<uint32_t, 16> added;
 	e.queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx)) continue;
-		added.insert(idx, true);
+		added.insert(idx);
 		e.queue.add(idx);
 	}
 }
