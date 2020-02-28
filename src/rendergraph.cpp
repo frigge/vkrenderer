@@ -734,6 +734,7 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 
 void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
+	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
 	idx = renderer->raytracingPipelines.size();
 	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
 	auto &pipeline = renderer->raytracingPipelines.back();
@@ -811,6 +812,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	}
 	case PipelineType::Raytracing:
 	{
+		if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
 		auto *p = &renderer->raytracingPipelines[idx];
 		p->init(renderer->ctx, descriptorSetLayouts);
 		pipeline = p;
@@ -1028,6 +1030,8 @@ void PipelineNode::execute(Graph *           graph,
 	}
 	case PipelineType::Raytracing:
 	{
+		if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing"))
+			return;
 		auto &pipeline = renderer->raytracingPipelines[idx];
 		pipeline.bind(cmd);
 		executeRaytracing(graph, renderer, i, cmd);
