@@ -261,11 +261,13 @@ void Device::setupDevice()
 	    .setPQueuePriorities(&queuePriority);
 
 	vk::PhysicalDeviceFeatures deviceFeatures     = {};
-	deviceFeatures.multiDrawIndirect              = VK_TRUE;
-	deviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
-	deviceFeatures.fillModeNonSolid               = VK_TRUE;
-	deviceFeatures.shaderFloat64                  = VK_TRUE;
-	deviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
+	deviceFeatures.multiDrawIndirect                    = VK_TRUE;
+	deviceFeatures.fragmentStoresAndAtomics             = VK_TRUE;
+	deviceFeatures.fillModeNonSolid                     = VK_TRUE;
+	deviceFeatures.shaderFloat64                        = VK_TRUE;
+	deviceFeatures.vertexPipelineStoresAndAtomics       = VK_TRUE;
+	deviceFeatures.shaderStorageImageWriteWithoutFormat = VK_TRUE;
+	deviceFeatures.shaderStorageImageReadWithoutFormat  = VK_TRUE;
 
 	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
 	std::vector<const char *> enabledDeviceExtensions;
