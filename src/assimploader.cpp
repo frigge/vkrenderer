@@ -63,7 +63,13 @@ private:
 	{
 		for (int i = 0; i < n->mNumMeshes; ++i) {
 			auto*       mesh = scene->mMeshes[n->mMeshes[i]];
-			std::string name = fmt::format("{}_mesh{}", n->mName.C_Str(), i);
+			std::string name;
+			if (n->mNumMeshes > 1) {
+				name = fmt::format("{}_mesh{}", n->mName.C_Str(), i);
+			}
+			else {
+				name = n->mName.C_Str();
+			}
 			parseMesh(mesh, worldTrans(n), name);
 		}
 
@@ -99,6 +105,8 @@ private:
 		impscene.meshData.perObject.vertexCnt.push_back(aim->mNumVertices);
 		impscene.meshData.perObject.triangleCnt.push_back(aim->mNumFaces);
 
+		impscene.meshData.objectMap.insert(
+		    name.c_str(), impscene.meshData.perObject.names.size());
 		impscene.meshData.perObject.names.push_back(name);
 
 		verts.resize(offset + aim->mNumVertices);

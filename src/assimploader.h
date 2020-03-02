@@ -6,6 +6,8 @@
 #pragma GCC diagnostic pop
 
 #include <vector>
+#include "hashmap.h"
+#include "str.h"
 
 struct VertexData
 {
@@ -42,9 +44,10 @@ struct TextureMap
 
 struct MeshObject
 {
-	VertexData   perVertex;
-	TriangleData perTriangle;
-	ObjectData   perObject;
+	VertexData                perVertex;
+	TriangleData              perTriangle;
+	ObjectData                perObject;
+	hashmap<String, uint32_t> objectMap;
 };
 
 template<typename T>
