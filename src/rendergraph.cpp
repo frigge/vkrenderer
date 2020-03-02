@@ -1119,6 +1119,15 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 
 	renderer->passes[renderPassIdx].init(
 	    renderer->ctx, width, height, views, depthImages);
+
+#ifdef DEBUG
+	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	    vk::ObjectType::eRenderPass,
+	    (uint64_t)VkRenderPass(*renderer->passes[renderPassIdx].renderPass),
+	    name.c_str());
+	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	                                              renderer->ctx.dldi);
+#endif
 }
 
 vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
