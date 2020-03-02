@@ -1182,9 +1182,11 @@ void RenderPassNode::preTransitions(Graph *   graph,
 	}
 }
 
-void RenderPassNode::postTransitions(Graph *   graph,
-                                     Renderer *renderer,
-                                     uint32_t  i)
+void RenderPassNode::postTransitions(Graph *                graph,
+                                     Renderer *             renderer,
+                                     uint32_t               i,
+                                     vk::PipelineStageFlags srcStages,
+                                     vk::PipelineStageFlags dstStages)
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	auto &pass = renderer->passes[renderPassIdx];
