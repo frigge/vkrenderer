@@ -178,6 +178,26 @@ struct UniformBuffer : Buffer
 	}
 };
 
+struct ImageTransition
+{
+	vk::PipelineStageFlags oldStage;
+	vk::PipelineStageFlags newStage;
+	vk::AccessFlags        srcAccess;
+	vk::AccessFlags        dstAccess{vk::AccessFlagBits::eColorAttachmentRead |
+                              vk::AccessFlagBits::eColorAttachmentWrite};
+
+	vk::ImageLayout newLayout;
+};
+
+inline ImageTransition defaultTransition()
+{
+	return ImageTransition{vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                       vk::PipelineStageFlagBits::eTopOfPipe,
+	                       vk::AccessFlagBits::eColorAttachmentRead |
+	                           vk::AccessFlagBits::eColorAttachmentWrite,
+	                       vk::AccessFlagBits::eShaderRead};
+}
+
 struct Image
 {
 	Image() = default;
