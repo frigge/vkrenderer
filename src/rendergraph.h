@@ -60,6 +60,12 @@ struct AccelerationStructureNode
 	uint32_t asset{~0u};
 };
 
+enum class PipelineType {
+	Graphics,
+	Compute,
+	Raytracing
+};
+
 struct DescriptorSetNode
 {
 	struct Descriptor
@@ -73,9 +79,32 @@ struct DescriptorSetNode
 	void init(Graph *graph,  Renderer *renderer);
 	void create(Renderer *renderer);
 
+	void bind(vk::CommandBuffer cmd,
+	          Graph *           graph,
+	          Renderer *        renderer,
+	          Pipeline *        pipeline,
+	          uint32_t          setIdx,
+	          uint32_t          i);
+
+	void configurePreTransitions(Graph &                 graph,
+	                             Array<ImageTransition> &potentialTransitions,
+	                             PipelineType            pipelineType);
+
+	void executePreTransitions(vk::CommandBuffer cmd,
+	                           Graph *           graph,
+	                           Renderer *        renderer,
+	                           uint32_t          i);
+
+	struct TransitionInfo
+	{
+		uint32_t imageIdx;
+		uint32_t transitionChainLinkIdx;
+	};
+
 	uint32_t                idx{~0u};
 	std::string             name;
 	std::vector<Descriptor> descriptors;
+	Array<TransitionInfo> preTransitions;
 };
 
 struct VertexAttributeNode
@@ -88,7 +117,7 @@ struct VertexAttributeNode
 
 struct ImageNode
 {
-	void createImage(Graph *graph, Renderer *renderer, bool setLayout = true);
+	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
 	std::string                name;
@@ -100,6 +129,8 @@ struct ImageNode
 	vk::Format                 format;
 	VkFlags                    usage;
 	uint32_t                   array_size{1};
+
+	Array<ImageTransition> transitionChain;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -187,7 +218,7 @@ enum class BufferType
 
 struct BufferNode
 {
-	void createBuffer(Renderer *renderer);
+	void create(Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
 
 	std::string            name;
@@ -198,12 +229,6 @@ struct BufferNode
 	bool                   external{false};
 	bool                   per_swapchain_image{false};
 	bool                   host_visible{false};
-};
-
-enum class PipelineType {
-	Graphics,
-	Compute,
-	Raytracing
 };
 
 struct PipelineNode
@@ -243,10 +268,17 @@ struct PipelineNode
 	              uint32_t          i,
 	              vk::CommandBuffer cmd);
 
-	void bindDescriptorSets(Graph *           graph,
-	                        Renderer *        renderer,
-	                        uint32_t          i,
-	                        vk::CommandBuffer cmd);
+	void bindDescriptorSets(Graph *            graph,
+	                        Renderer *         renderer,
+	                        uint32_t           i,
+	                        vk::CommandBuffer  cmd);
+
+	void executePreTransitions(Graph *           graph,
+	                           Renderer *        renderer,
+	                           vk::CommandBuffer cmd,
+	                           uint32_t          i);
+
+	Pipeline* getPipeline(Renderer *renderer);
 
 	std::string name;
 
@@ -287,7 +319,13 @@ struct RenderPassNode
 	void init(Graph *graph, Renderer *renderer);
 
 	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
-	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
+	void postTransitions(Graph *                graph,
+	                     Renderer *             renderer,
+	                     uint32_t               i,
+	                     vk::PipelineStageFlags srcStages =
+	                         vk::PipelineStageFlagBits::eTopOfPipe,
+	                     vk::PipelineStageFlags dstStages =
+	                         vk::PipelineStageFlagBits::eColorAttachmentOutput);
 
 	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
 	vk::CommandBuffer beginSubCommandBuffer(Graph *   graph,
@@ -307,15 +345,14 @@ struct RenderPassNode
 	std::vector<uint32_t> pipelines;
 	Array<uint32_t>       dependencies;
 
-	struct ImageTransition
+	struct TransitionInfo
 	{
-		uint32_t        image;
-		vk::ImageLayout oldLayout;
-		vk::ImageLayout newLayout;
+		uint32_t imageIdx;
+		uint32_t transitionChainLinkIdx;
 	};
 
-	Array<ImageTransition> pre_transitions;
-	Array<ImageTransition> post_transitions;
+	// Array<TransitionInfo> pre_transitions;
+	Array<TransitionInfo> post_transitions;
 
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
 	    customDraw;
@@ -331,7 +368,8 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void createRenderQueue(RenderQueueElement &queue, std::string entry) const;
+	void fillCommandBuffers(Renderer *renderer);
+	void createRenderQueue(RenderQueueElement &queue, std::string entry);
 
 	void buildDependencyList();
 
@@ -366,8 +404,6 @@ struct Graph
 	Array<AccelerationStructureNode> accelerationStructureNodes;
 
 	Array<RenderQueueElement> queues;
-
-	Array<ImageTransitionChain> imageTransitionChain;
 
 	//TODO move this alongside bufferStore to its own resource
 	//structure and store it in the renderer. Eventually the plan

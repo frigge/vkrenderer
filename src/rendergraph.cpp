@@ -18,7 +18,9 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	OneShotCommandBuffer cmd{*renderer->ctx.dev,
 	                         *renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
-	img.setLayout(cmd.cmd, vk::ImageLayout::eTransferDstOptimal);
+	auto transition = defaultTransition();
+	transition.newLayout = vk::ImageLayout::eTransferDstOptimal;
+	img.setLayout(cmd.cmd, transition);
 
 	std::vector<vk::BufferImageCopy> copyRegions;
 	vk::DeviceSize                   offset{0};
@@ -39,7 +41,8 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	                          copyRegions.size(),
 	                          copyRegions.data());
 
-	img.setLayout(cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
+	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+	img.setLayout(cmd.cmd, transition);
 }
 
 uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
@@ -187,7 +190,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
 	if (instanceDataBuffer.buffers.empty()) {
 		instanceDataBuffer.size = sizeof(VkGeometryInstanceNV) * bottomLevels.size();
-		instanceDataBuffer.createBuffer(renderer);
+		instanceDataBuffer.create(renderer);
 	}
 
 	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
@@ -366,9 +369,136 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
-void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
+void DescriptorSetNode::bind(vk::CommandBuffer cmd,
+                             Graph *           graph,
+                             Renderer *        renderer,
+                             Pipeline *        pipeline,
+                             uint32_t          setIdx,
+                             uint32_t          i)
 {
-	if (!views.empty()) return;
+	cmd.bindDescriptorSets(pipeline->bindPoint,
+	                       *pipeline->pipelineLayout,
+	                       setIdx,
+	                       renderer->descriptorSets[idx].descriptorSets[i],
+	                       {});
+}
+
+vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type) {
+	switch (type) {
+	case PipelineType::Graphics:
+		return vk::PipelineStageFlagBits::eTopOfPipe;
+	case PipelineType::Compute:
+		return vk::PipelineStageFlagBits::eComputeShader;
+	case PipelineType::Raytracing:
+		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+	}
+}
+
+vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type) {
+	switch (type) {
+	case PipelineType::Graphics:
+		return vk::PipelineStageFlagBits::eColorAttachmentOutput;
+	case PipelineType::Compute:
+		return vk::PipelineStageFlagBits::eComputeShader;
+	case PipelineType::Raytracing:
+		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+	}
+}
+
+void DescriptorSetNode::configurePreTransitions(
+    Graph &                 graph,
+    Array<ImageTransition> &potentialTransitions,
+    PipelineType            pipelineType)
+{
+	preTransitions.clear();
+	for (auto &desc : descriptors) {
+		if (desc.type != vk::DescriptorType::eStorageImage &&
+		    desc.type != vk::DescriptorType::eCombinedImageSampler)
+			continue;
+
+		auto &          imageNode       = graph.imageNodes[desc.idx];
+		auto &          transitionChain = imageNode.transitionChain;
+		vk::ImageLayout lastKnownLayout =
+		    vk::ImageLayout::eShaderReadOnlyOptimal;
+		if (!(imageNode.usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+		    (imageNode.usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+			lastKnownLayout = vk::ImageLayout::eGeneral;
+		}
+		if (!transitionChain.empty()) {
+			lastKnownLayout = transitionChain.last().newLayout;
+		}
+
+		auto &pTransition     = potentialTransitions[desc.idx];
+		pTransition.oldLayout = lastKnownLayout;
+		if (desc.type == vk::DescriptorType::eStorageImage) {
+			pTransition.newLayout = vk::ImageLayout::eGeneral;
+			switch (lastKnownLayout) {
+			case vk::ImageLayout::eGeneral:
+				// no transition necessary, but we need to track the last known
+				// access
+				pTransition.oldStage =
+				    old_pipeline_stage_from_pipeline_type(pipelineType);
+				// pTransition.srcAccess = vk::AccessFlagBits::eShaderRead |
+				//                         vk::AccessFlagBits::eShaderWrite;
+				break;
+			case vk::ImageLayout::eShaderReadOnlyOptimal:
+				pTransition.newStage =
+				    new_pipeline_stage_from_pipeline_type(pipelineType);
+				pTransition.dstAccess = vk::AccessFlagBits::eShaderRead |
+				                        vk::AccessFlagBits::eShaderWrite;
+				preTransitions.add({desc.idx, transitionChain.size()});
+				transitionChain.add(pTransition);
+				break;
+			}
+		} else if (desc.type == vk::DescriptorType::eCombinedImageSampler) {
+			pTransition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+			switch (lastKnownLayout) {
+			case vk::ImageLayout::eGeneral:
+				pTransition.newStage =
+				    new_pipeline_stage_from_pipeline_type(pipelineType);
+				pTransition.dstAccess = vk::AccessFlagBits::eShaderRead |
+				                        vk::AccessFlagBits::eShaderWrite;
+				preTransitions.add({desc.idx, transitionChain.size()});
+				transitionChain.add(pTransition);
+				break;
+			case vk::ImageLayout::eShaderReadOnlyOptimal:
+				// no transition necessary, but we need to track the last known
+				// access
+				pTransition.oldStage =
+				    old_pipeline_stage_from_pipeline_type(pipelineType);
+				// pTransition.srcAccess = vk::AccessFlagBits::eShaderRead |
+				//                         vk::AccessFlagBits::eShaderWrite;
+				break;
+			}
+		}
+	}
+}
+
+void DescriptorSetNode::executePreTransitions(vk::CommandBuffer cmd,
+                                              Graph *           graph,
+                                              Renderer *        renderer,
+                                              uint32_t          i)
+{
+	for (const auto &transitionInfo : preTransitions) {
+		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
+		auto &      transition =
+		    imageNode.transitionChain[transitionInfo.transitionChainLinkIdx];
+		for (int j = 0; j < imageNode.array_size; ++j) {
+			auto &image = graph->imageStore[imageNode.idx[i] + j];
+			if (imageNode.format != vk::Format::eD32Sfloat) {
+				image.setLayout(cmd, transition);
+			} else {
+				//TODO fix transitions for depth images as well
+				image.setDepthLayout(cmd, transition.newLayout);
+			}
+		}
+	}
+}
+
+void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
+{
+	if (!views.empty() || (width == 0 && !inherit_swapchain_resolution)) return;
+
 	if (name == "swapchain") {
 		inherit_swapchain_resolution = true;
 		per_swapchain_image          = true;
@@ -425,8 +555,8 @@ void ImageNode::createImage(Graph *graph, Renderer *renderer, bool setLayout)
 			}
 
 			if (depthImage) {
-				renderer->ctx.setDepthImageLayoutTransition(
-				    cmd.cmd, graph->imageStore.back().image);
+				graph->imageStore.back().setDepthLayout(
+				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 			} else {
 				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
 			}
@@ -487,8 +617,8 @@ void ImageNode::createImagePerSwapchain(Graph *             graph,
 			}
 
 			if (depthImage) {
-				renderer->ctx.setDepthImageLayoutTransition(
-				    cmd.cmd, graph->imageStore.back().image);
+				graph->imageStore.back().setDepthLayout(
+				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 			} else {
 				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
 			}
@@ -504,13 +634,13 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
 		auto &bufferNode = graph->bufferNodes[attribNode.bufferIdx];
 		if (bufferNode.size > 0 && bufferNode.buffers.empty()) {
-			bufferNode.createBuffer(renderer);
+			bufferNode.create(renderer);
 		}
 	}
 
 	auto &indexBufferNode = graph->bufferNodes[indexBufferIdx];
 	if (indexBufferNode.size > 0 && indexBufferNode.buffers.empty())
-		indexBufferNode.createBuffer(renderer);
+		indexBufferNode.create(renderer);
 }
 
 void AssetNode::bindAttributes(Graph *           graph,
@@ -611,7 +741,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 	}
 }
 
-void BufferNode::createBuffer(Renderer *renderer)
+void BufferNode::create(Renderer *renderer)
 {
 	if (!usage || !buffers.empty() || size == 0) return;
 
@@ -779,6 +909,7 @@ void PipelineNode::init(Graph *   graph,
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
 {
+	init(graph, renderer);
 	auto &pass = renderer->passes[renderPassIdx];
 	std::vector<vk::DescriptorSetLayout> descriptorSetLayouts;
 	for (auto descriptorSetIdx : descriptorSets) {
@@ -886,42 +1017,23 @@ void PipelineNode::bindData(Graph *           graph,
 	assetNode.bindAttributes(graph, renderer, cmd);
 }
 
-void PipelineNode::bindDescriptorSets(Graph *           graph,
-                                      Renderer *        renderer,
-                                      uint32_t          i,
-                                      vk::CommandBuffer cmd)
+Pipeline* PipelineNode::getPipeline(Renderer *renderer)
 {
-	vk::PipelineLayout layout;
-
-	Pipeline *pipeline = nullptr;
-
 	switch (type) {
-	case PipelineType::Graphics:
-	{
-		pipeline = &renderer->graphicsPipelines[idx];
-		break;
+	case PipelineType::Graphics: return &renderer->graphicsPipelines[idx];
+	case PipelineType::Compute: return &renderer->computePipelines[idx];
+	case PipelineType::Raytracing: return &renderer->raytracingPipelines[idx];
 	}
-	case PipelineType::Compute:
-	{
-		pipeline = &renderer->computePipelines[idx];
-		break;
-	}
-	case PipelineType::Raytracing:
-	{
-		pipeline = &renderer->raytracingPipelines[idx];
-		break;
-	}
-	}
+}
 
-	layout = *pipeline->pipelineLayout;
+void PipelineNode::bindDescriptorSets(Graph *            graph,
+                                      Renderer *         renderer,
+                                      uint32_t           i,
+                                      vk::CommandBuffer  cmd)
+{
 	for (size_t j = 0; j < descriptorSets.size(); ++j) {
-		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSets[j]];
-		cmd.bindDescriptorSets(
-		    pipeline->bindPoint,
-		    layout,
-		    j,
-		    renderer->descriptorSets[descriptorSetNode.idx].descriptorSets[i],
-		    {});
+		graph->descriptorSetNodes[descriptorSets[j]].bind(
+		    cmd, graph, renderer, getPipeline(renderer), j, i);
 	}
 }
 
@@ -1108,8 +1220,8 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			    vk::ImageUsageFlagBits::eDepthStencilAttachment,
 			    vk::ImageAspectFlagBits::eDepth);
 			depthImages.add(graph->imageStore.back().view);
-			renderer->ctx.setDepthImageLayoutTransition(
-			    cmd.cmd, graph->imageStore.back().image);
+			graph->imageStore.back().setDepthLayout(
+			    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 		}
 	} else if (depthImageIdx != ~0u) {
 		auto &imageNode = graph->imageNodes[depthImageIdx];
@@ -1136,7 +1248,17 @@ vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	auto &pass = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+
+	pass.extraPrimaryCmdBufferWork =
+	    [this, graph, renderer, i](vk::CommandBuffer cmd) {
+		    for (auto pIdx : pipelines) {
+			    for (auto dIdx : graph->pipelineNodes[pIdx].descriptorSets) {
+				    graph->descriptorSetNodes[dIdx].executePreTransitions(
+				        cmd, graph, renderer, i);
+			    }
+		    }
+	    };
+	vk::CommandBuffer &              cmd = *pass.commandBuffers[i];
 	vk::CommandBufferBeginInfo       beginInfo;
 	vk::CommandBufferInheritanceInfo inheritanceInfo;
 	vk::CommandBufferUsageFlags      usageFlags =
@@ -1163,23 +1285,24 @@ void RenderPassNode::preTransitions(Graph *   graph,
                                     Renderer *renderer,
                                     uint32_t  i)
 {
-	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	auto &pass = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+	// uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
+	// auto &             pass          = renderer->passes[renderPassIdx];
+	// vk::CommandBuffer &cmd           = *pass.commandBuffers[i];
 
-	for (const auto &transition : pre_transitions) {
-		const auto &imageNode = graph->imageNodes[transition.image];
-		for (int j = 0; j < imageNode.array_size; ++j) {
-			auto &image = graph->imageStore[imageNode.idx[i] + j];
-			// if (image.layout == transition.newLayout) continue;
-			if (imageNode.format != vk::Format::eD32Sfloat) {
-				image.setLayout(cmd, transition.newLayout);
-			} else {
-				renderer->ctx.setDepthImageLayoutTransition(
-					cmd, image.image, transition.oldLayout, transition.newLayout);
-			}
-		}
-	}
+	// for (const auto &transitionInfo : pre_transitions) {
+	// 	const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
+	// 	auto &      transition =
+	// 	    imageNode.transitionChain[transitionInfo.transitionChainLinkIdx];
+	// 	for (int j = 0; j < imageNode.array_size; ++j) {
+	// 		auto &image = graph->imageStore[imageNode.idx[i] + j];
+	// 		if (imageNode.format != vk::Format::eD32Sfloat) {
+	// 			image.setLayout(cmd, transition);
+	// 		} else {
+	// 			//TODO fix transitions for depth images as well
+	// 			image.setDepthLayout(cmd, transition.newLayout);
+	// 		}
+	// 	}
+	// }
 }
 
 void RenderPassNode::postTransitions(Graph *                graph,
@@ -1192,16 +1315,16 @@ void RenderPassNode::postTransitions(Graph *                graph,
 	auto &pass = renderer->passes[renderPassIdx];
 	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
 
-	for (const auto &transition : post_transitions) {
-		const auto &imageNode = graph->imageNodes[transition.image];
+	for (const auto &transitionInfo : post_transitions) {
+		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &image = graph->imageStore[imageNode.idx[i] + j];
-			// if (image.layout == transition.newLayout) continue;
+			auto &transition =
+			    imageNode.transitionChain[transitionInfo.transitionChainLinkIdx];
 			if (imageNode.format != vk::Format::eD32Sfloat) {
 				image.setLayout(cmd, transition.newLayout);
 			} else {
-				renderer->ctx.setDepthImageLayoutTransition(
-					cmd, image.image, transition.oldLayout, transition.newLayout);
+				image.setDepthLayout(cmd, transition.newLayout);
 			}
 		}
 	}
@@ -1217,7 +1340,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		pipelineNode.execute(graph, renderer, i, cmd, width, height);
 	}
-	postTransitions(graph, renderer, i);
+	// postTransitions(graph, renderer, i);
 	cmd.end();
 }
 
@@ -1328,14 +1451,69 @@ void Graph::buildDependencyList()
 	}
 }
 
-void Graph::createRenderQueue(RenderQueueElement &e, std::string entry) const
+void createLayoutTransitions(Graph &graph, RenderQueueElement &e)
+{
+	Array<ImageTransition> potentialTransitions;
+
+	potentialTransitions.resize(graph.imageNodes.size());
+	for (uint32_t i = 0; i < potentialTransitions.size(); ++i) {
+		potentialTransitions[i] = defaultTransition();
+	}
+
+	hashset<uint32_t> descNodeReferenced;
+
+	for (uint32_t idx : e.queue) {
+		auto &rp = graph.renderPassNodes[idx];
+		for (uint32_t outIdx : rp.outputs) {
+			auto &imageNode = graph.imageNodes[outIdx];
+			potentialTransitions[outIdx].oldStage =
+			    vk::PipelineStageFlagBits::eColorAttachmentOutput;
+			potentialTransitions[outIdx].srcAccess =
+			    vk::AccessFlagBits::eColorAttachmentWrite |
+			    vk::AccessFlagBits::eColorAttachmentRead;
+		}
+		for (uint32_t pIdx : rp.pipelines) {
+			auto &pipelineNode = graph.pipelineNodes[pIdx];
+			for (uint32_t dIdx : pipelineNode.descriptorSets) {
+				descNodeReferenced.insert(dIdx);
+				auto &descNode = graph.descriptorSetNodes[dIdx];
+				descNode.configurePreTransitions(
+				    graph, potentialTransitions, pipelineNode.type);
+			}
+		}
+	}
+	//lets assume that all descriptorsetNodes that just float around
+	//e.g. aren't referenced in a pipelineNode are used for GUI output
+	//so they're usually referenced in the output pipeline and used at
+	//the end of a frame.
+	auto &outputPipelineNode =
+	    graph.pipelineNodes[graph.renderPassNodes[e.queue.last()].pipelines[0]];
+	for (uint32_t i = 0; i < graph.descriptorSetNodes.size(); ++i) {
+		if (!descNodeReferenced.contains(i)) {
+			graph.descriptorSetNodes[i].configurePreTransitions(
+			    graph, potentialTransitions, outputPipelineNode.type);
+		}
+	}
+	for (auto &imageNode : graph.imageNodes) {
+		if (!imageNode.transitionChain.empty()) {
+			imageNode.transitionChain[0].oldStage =
+			    vk::PipelineStageFlagBits::eTopOfPipe;
+			// imageNode.transitionChain[0].srcAccess =
+			//     imageNode.transitionChain.last().dstAccess;
+		}
+	}
+}
+
+void Graph::createRenderQueue(RenderQueueElement &e, std::string entry)
 {
 	Stack<uint32_t, 16> renderPassStack;
 
 	//find output node and map images of renderpass outputs to the
 	//renderpasses in which they're written to
 
-	renderPassStack.push(renderPassNodeMap[entry]);
+	auto entryIdx = renderPassNodeMap[entry];
+
+	renderPassStack.push(entryIdx);
 
 	Array<uint32_t> renderQueue;
 	//fill remaining queue recursively
@@ -1355,50 +1533,37 @@ void Graph::createRenderQueue(RenderQueueElement &e, std::string entry) const
 		added.insert(idx);
 		e.queue.add(idx);
 	}
+	createLayoutTransitions(*this, e);
 }
 
-void Graph::configureRenderer(Renderer *renderer)
+void Graph::fillCommandBuffers(Renderer *renderer)
 {
-	for (auto &bufferNode : bufferNodes) { bufferNode.createBuffer(renderer); }
-	for (auto &imageNode : imageNodes) {
-		if (imageNode.width > 0 || imageNode.inherit_swapchain_resolution) {
-			imageNode.createImage(this, renderer);
-		}
-	}
-	for (auto &asset : assetNodes) { asset.init(this, renderer); }
-	for (auto &accelerationStructureNode : accelerationStructureNodes) {
-		accelerationStructureNode.init(this, renderer);
-	}
-	for (auto &shaderNode : shaderNodes) { shaderNode.init(renderer); }
-	for (auto &passNode : renderPassNodes) { passNode.init(this, renderer); }
-
-	for (auto &descriptorSetNode : descriptorSetNodes) {
-		descriptorSetNode.init(this, renderer);
-	}
-
-	//TODO: Ugly design. for now pipelines add textures to the
-	//descriptorsets, hence we need to init pipelines as well as
-	//descriptors before creating the descriptor pool and actually
-	//creating the pipelines and the descriptorsets
-	for (auto &pipelineNode : pipelineNodes) {
-		pipelineNode.init(this, renderer);
-	}
-	//the pool can allocate exactly as many descriptorsets as
-	//necessary. Hence the need to init descriptorsets and pipelines
-	//before creating the pool
-	renderer->ctx.setupDescriptorPool();
-	for (auto &descriptorSetNode : descriptorSetNodes) {
-		descriptorSetNode.create(renderer);
-	}
-	//Also, pipelines need a discriptorsetlayout during creation
-	for (auto &pipelineNode : pipelineNodes) {
-		pipelineNode.create(this, renderer);
-	}
-
-	renderer->setupCommandBuffers();
 	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 		for (auto &node : renderPassNodes) {
 			node.fillCommandBuffer(this, renderer, i);
 		}
 	}
+}
+
+void Graph::configureRenderer(Renderer *renderer)
+{
+	for (auto &node : bufferNodes) { node.create(renderer); }
+	for (auto &node : imageNodes) { node.create(this, renderer); }
+	for (auto &node : assetNodes) { node.init(this, renderer); }
+	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }
+	for (auto &node : shaderNodes) { node.init(renderer); }
+	for (auto &node : renderPassNodes) { node.init(this, renderer); }
+
+	for (auto &node : descriptorSetNodes) { node.init(this, renderer); }
+
+	// the pool can allocate exactly as many descriptorsets as
+	// necessary. Hence the need to init descriptorsets and pipelines
+	// before creating the pool
+	renderer->ctx.setupDescriptorPool();
+	for (auto &node : descriptorSetNodes) { node.create(renderer); }
+	// Also, pipelines need a discriptorsetlayout during creation
+	for (auto &node : pipelineNodes) { node.create(this, renderer); }
+
+	renderer->setupCommandBuffers();
+	fillCommandBuffers(renderer);
 }

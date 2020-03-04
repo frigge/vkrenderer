@@ -574,29 +574,34 @@ vk::ImageLayout parse_image_layout(ParserState state, std::string_view str)
 	return vk::ImageLayout::eUndefined;
 }
 
-void parse_image_transition(Graph &                                 graph,
-                            ParserState &                           state,
-                            const Node &                            node,
-                            Array<RenderPassNode::ImageTransition> &transitions)
+void parse_image_transition(Graph &                                graph,
+                            ParserState &                          state,
+                            const Node &                           node,
+                            Array<RenderPassNode::TransitionInfo> &transitions)
 {
 	auto name = parse_next_token(state);
 	advance(state); //skip over ':'
 	auto initial = parse_next_token(state);
 	auto transition = peek_next_token(state);
-	std::string_view destination = initial;
-	if (transition == "->") {
-		//consume token peeked at
-		parse_next_token(state);
-		destination = parse_next_token(state);
-	}
+	// std::string_view destination = initial;
+	// if (transition == "->") {
+	// 	//consume token peeked at
+	// 	parse_next_token(state);
+	// 	destination = parse_next_token(state);
+	// }
 
-	transitions.add(RenderPassNode::ImageTransition{
-	    get_node_idx(graph.imageNodeMap,
-	                 "ImageNode",
-	                 node.module_prefix + std::string(name),
-	                 report_parser_error(state, "")),
-	    parse_image_layout(state, initial),
-	    parse_image_layout(state, destination)});
+	// auto imageNodeIdx = get_node_idx(graph.imageNodeMap,
+	//                                  "ImageNode",
+	//                                  node.module_prefix + std::string(name),
+	//                                  report_parser_error(state, ""));
+
+	// auto &transitionChain = graph.imageNodes[imageNodeIdx].transitionChain;
+	// auto transitionChainLinkIdx = transitionChain.size();
+	// transitionChain.add(defaultTransition());
+	// transitionChain.last().newLayout = parse_image_layout(state, destination);
+
+	// transitions.add(
+	//     RenderPassNode::TransitionInfo{imageNodeIdx, transitionChainLinkIdx});
 }
 
 void parse_renderpass_nodes(Graph &            graph,
@@ -620,13 +625,13 @@ void parse_renderpass_nodes(Graph &            graph,
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 				imageNode.inherit_swapchain_resolution = true;
 			} else if (kv.key == "pretransitions") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
-					parse_image_transition(graph,
-					                       kv.value_parser,
-					                       node,
-					                       renderPassNode.pre_transitions);
-				}
+				// for (kv.value_parser.str = kv.value;
+				//      kv.value_parser.i < kv.value.size();) {
+				// 	parse_image_transition(graph,
+				// 	                       kv.value_parser,
+				// 	                       node,
+				// 	                       renderPassNode.pre_transitions);
+				// }
 			} else if (kv.key == "posttransitions") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {

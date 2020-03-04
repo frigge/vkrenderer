@@ -359,28 +359,6 @@ void Device::setupDescriptorPool()
 	}
 }
 
-void Device::setDepthImageLayoutTransition(vk::CommandBuffer cmd,
-                                           vk::Image         image,
-                                           vk::ImageLayout   oldLayout,
-                                           vk::ImageLayout   newLayout)
-{
-	vk::ImageMemoryBarrier barrier;
-	barrier.setOldLayout(oldLayout)
-	    .setNewLayout(newLayout)
-	    .setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setImage(image)
-	    .setSubresourceRange({vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1})
-	    .setDstAccessMask(vk::AccessFlagBits::eDepthStencilAttachmentRead |
-	                      vk::AccessFlagBits::eDepthStencilAttachmentWrite);
-	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-	                    vk::PipelineStageFlagBits::eEarlyFragmentTests,
-	                    {},
-	                    {},
-	                    {},
-	                    {barrier});
-}
-
 void Device::copyBuffer(vk::CommandBuffer cmd,
                         BufferRef         srcBuffer,
                         BufferRef         dstBuffer)

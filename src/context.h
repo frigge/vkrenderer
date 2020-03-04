@@ -41,13 +41,6 @@ struct Device
 
 	void setupCommandPool();
 
-	void setDepthImageLayoutTransition(
-	    vk::CommandBuffer cmd,
-	    vk::Image         image,
-	    vk::ImageLayout   oldLayout = vk::ImageLayout::eUndefined,
-	    vk::ImageLayout   newLayout =
-	        vk::ImageLayout::eDepthStencilAttachmentOptimal);
-
 	//private methods
 	void setupDescriptorPool();
 

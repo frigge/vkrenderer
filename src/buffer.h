@@ -183,19 +183,19 @@ struct ImageTransition
 	vk::PipelineStageFlags oldStage;
 	vk::PipelineStageFlags newStage;
 	vk::AccessFlags        srcAccess;
-	vk::AccessFlags        dstAccess{vk::AccessFlagBits::eColorAttachmentRead |
-                              vk::AccessFlagBits::eColorAttachmentWrite};
+	vk::AccessFlags        dstAccess;
 
+	vk::ImageLayout oldLayout;
 	vk::ImageLayout newLayout;
 };
 
 inline ImageTransition defaultTransition()
 {
-	return ImageTransition{vk::PipelineStageFlagBits::eColorAttachmentOutput,
-	                       vk::PipelineStageFlagBits::eTopOfPipe,
+	return ImageTransition{vk::PipelineStageFlagBits::eTopOfPipe,
+	                       vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	                       {},
 	                       vk::AccessFlagBits::eColorAttachmentRead |
-	                           vk::AccessFlagBits::eColorAttachmentWrite,
-	                       vk::AccessFlagBits::eShaderRead};
+	                           vk::AccessFlagBits::eColorAttachmentWrite};
 }
 
 struct Image
@@ -303,25 +303,68 @@ struct Image
 		return *this;
 	}
 
-	void setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
+	vk::ImageMemoryBarrier getMemoryBarrier()
 	{
 		vk::ImageMemoryBarrier barrier;
 		barrier.setOldLayout(layout)
-			.setNewLayout(newLayout)
+			.setNewLayout(layout)
 			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 			.setImage(image)
-			.setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1})
-			.setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
-							vk::AccessFlagBits::eColorAttachmentWrite);
-		cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe,
-							vk::PipelineStageFlagBits::eColorAttachmentOutput,
-							{},
-							{},
-							{},
-							{barrier});
+			.setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1});
 
-		layout = newLayout;
+		return barrier;
+	}
+
+	void memoryBarrier(vk::CommandBuffer      cmd,
+	                   vk::ImageMemoryBarrier barrier,
+	                   vk::PipelineStageFlags srcStages,
+	                   vk::PipelineStageFlags dstStages)
+	{
+		cmd.pipelineBarrier(srcStages, dstStages, {}, {}, {}, {barrier});
+	}
+
+	void setLayout(vk::CommandBuffer cmd, ImageTransition transition)
+	{
+		auto barrier = getMemoryBarrier();
+		barrier.setNewLayout(transition.newLayout)
+		    .setDstAccessMask(transition.dstAccess);
+		    // .setSrcAccessMask(transition.srcAccess);
+
+		using StageFlags = vk::PipelineStageFlagBits;
+		memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
+
+		layout = transition.newLayout;
+	}
+
+	void setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
+	{
+		auto transition = defaultTransition();
+		transition.newLayout = newLayout;
+		setLayout(cmd, transition);
+	}
+
+	void setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
+	{
+		auto barrier = getMemoryBarrier();
+		ImageTransition transition{
+		    vk::PipelineStageFlagBits::eTopOfPipe,
+		    vk::PipelineStageFlagBits::eEarlyFragmentTests,
+		    {},
+		    vk::AccessFlagBits::eDepthStencilAttachmentRead |
+		        vk::AccessFlagBits::eDepthStencilAttachmentWrite};
+
+		barrier.setNewLayout(newLayout)
+		    .setDstAccessMask(transition.dstAccess)
+		    .setSrcAccessMask(transition.srcAccess);
+
+		barrier.setSubresourceRange(
+		    {vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1});
+
+		using StageFlags = vk::PipelineStageFlagBits;
+		memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
+
+		layout = transition.newLayout;
 	}
 
 	void destroy()

@@ -41,20 +41,20 @@ void initImGui(GLFWwindow *        window,
 
 	Texture tx(width, height, VK_FORMAT_R8G8B8A8_UNORM);
 	std::memcpy(tx.data(), pixels, tx.size());
-	auto &   imguiAssetNode = graph.getAssetNode("imgui/asset");
-	auto &   fontImageNode  = graph.getImageNode("imgui/fonts");
-	auto &fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
+	auto &   imguiAssetNode        = graph.getAssetNode("imgui/asset");
+	auto &   fontImageNode         = graph.getImageNode("imgui/fonts");
+	auto &   fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
+	intptr_t fontDescriptorSetNodeIdx = graph.descriptorSetNodeMap["imgui/imgui"];
 	fontDescriptorSetNode.init(&graph, &renderer);
-	intptr_t fontDescriptorSetIdx = fontDescriptorSetNode.idx;
 
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
 	fontImageNode.usage |=
 	    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-	fontImageNode.createImage(&graph, &renderer);
+	fontImageNode.create(&graph, &renderer);
 
-	io.Fonts->TexID = (ImTextureID)fontDescriptorSetIdx;
+	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;
 	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.back());
 
 	auto &posNode   = graph.getVertexAttributeNode("imgui/vertex_attribute");
@@ -99,12 +99,10 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto *draw_data = ImGui::GetDrawData();
 	assert(draw_data);
 
-	intptr_t fontDescriptorSetIdx =
-	    graph.getDescriptorSetNode("imgui/imgui").idx;
+	auto &fontDescriptorSet =
+	    renderer.descriptorSets[graph.getDescriptorSetNode("imgui/imgui").idx];
 
-	auto &fontDescriptorSet = renderer.descriptorSets[fontDescriptorSetIdx];
-
-    // Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
+	// Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
     int fb_width = (int)(draw_data->DisplaySize.x * draw_data->FramebufferScale.x);
     int fb_height = (int)(draw_data->DisplaySize.y * draw_data->FramebufferScale.y);
     if (fb_width <= 0 || fb_height <= 0 || draw_data->TotalVtxCount == 0)
@@ -118,6 +116,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &posNode = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
+	auto &fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
 
 	if (posBufferNode.buffers[0].ref.size < vertex_size)
 		posBufferNode.buffers[0] =
@@ -177,6 +176,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	pipelineNode.bindData(&graph, &renderer, imguiAssetNode, i, cmd);
 
 	pipelineNode.bindDescriptorSets(&graph, &renderer, i, cmd);
+
 	for (int n = 0; n < draw_data->CmdListsCount; n++) {
 		const ImDrawList *cmd_list = draw_data->CmdLists[n];
 		for (int cmd_i = 0; cmd_i < cmd_list->CmdBuffer.Size; cmd_i++) {
@@ -206,14 +206,12 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 				intptr_t descriptorSetIdx =
 					(intptr_t)pcmd->TextureId;
 				if (descriptorSetIdx > 0 &&
-				    descriptorSetIdx < renderer.descriptorSets.size()) {
-					auto &descriptorSet =
-					    renderer.descriptorSets[descriptorSetIdx];
-					cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
-					                       *pipeline.pipelineLayout,
-					                       0,
-					                       descriptorSet.descriptorSets[i],
-					                       {});
+				    descriptorSetIdx < graph.descriptorSetNodes.size()) {
+					auto &descriptorSetNode =
+					    graph.descriptorSetNodes[descriptorSetIdx];
+
+					descriptorSetNode.bind(
+					    cmd, &graph, &renderer, &pipeline, 0, i);
 				}
 				// Draw
 				cmd.drawIndexed(pcmd->ElemCount,
@@ -221,11 +219,8 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 				                pcmd->IdxOffset + global_idx_offset,
 				                pcmd->VtxOffset + global_vtx_offset,
 				                0);
-				cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,
-										*pipeline.pipelineLayout,
-										0,
-										fontDescriptorSet.descriptorSets[i],
-										{});
+				fontDescriptorSetNode.bind(
+				    cmd, &graph, &renderer, &pipeline, 0, i);
 			}
 		}
 		global_idx_offset += cmd_list->IdxBuffer.Size;

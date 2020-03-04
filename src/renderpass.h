@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include <optional>
+#include <functional>
 
 #include "context.h"
 #include "buffer.h"
@@ -19,7 +19,14 @@ struct ClearValues
 	bool      clear{false};
 };
 
-struct RenderPass
+struct Pass
+{
+	void setupCommandBuffers(Device &device);
+
+	std::vector<vk::UniqueCommandBuffer> commandBuffers;
+};
+
+struct RenderPass : Pass
 {
 	RenderPass() = default;
 	RenderPass(std::string name);
@@ -36,25 +43,18 @@ struct RenderPass
 	void setupFramebuffers(Device &device);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRenderPass(vk::CommandBuffer cmd);
-	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-	void setupCommandBuffers(Device &device);
 
 	void execute(vk::CommandBuffer cmd, uint32_t imageIndex);
 
 	//members
 	vk::UniqueRenderPass renderPass;
 
-	std::string vertexShader;
-	std::string fragmentShader;
-
 	std::vector<vk::ImageView> framebufferOutputs;
-
-	Array<vk::ImageView> depthImages;
+	Array<vk::ImageView>       depthImages;
 
 	std::vector<vk::AttachmentDescription> attachments;
 	std::vector<vk::AttachmentReference>   attachmentRefs;
 	std::vector<vk::UniqueFramebuffer>     framebuffers;
-	std::vector<vk::UniqueCommandBuffer>   commandBuffers;
 	vk::AttachmentReference                depthAttachmentRef;
 
 	std::string name;
@@ -69,4 +69,6 @@ struct RenderPass
 
 	bool isGraphicsPass{false};
 	bool enabled{true};
+
+	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferWork;
 };

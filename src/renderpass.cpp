@@ -53,7 +53,7 @@ void RenderPass::init(Device &                   device,
 	setupCommandBuffers(device);
 }
 
-void RenderPass::setupCommandBuffers(Device &device)
+void Pass::setupCommandBuffers(Device &device)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
 	allocInfo.setCommandBufferCount(uint32_t(device.swapchain.images.size()))
@@ -94,6 +94,7 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
 	if (!enabled) return;
+	if (extraPrimaryCmdBufferWork) extraPrimaryCmdBufferWork(cmd);
 	beginRenderPass(cmd, imageIndex);
 	cmd.executeCommands(*commandBuffers[imageIndex]);
 	endRenderPass(cmd);
@@ -102,7 +103,7 @@ void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 void RenderPass::addOutput(vk::Format format, bool present)
 {
 	vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
-	if (!present) layout = vk::ImageLayout::eShaderReadOnlyOptimal;
+	if (!present) layout = vk::ImageLayout::eGeneral;
 
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
