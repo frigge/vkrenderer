@@ -94,10 +94,11 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
 	if (!enabled) return;
-	if (extraPrimaryCmdBufferWork) extraPrimaryCmdBufferWork(cmd);
+	if (extraPrimaryCmdBufferPrepWork) extraPrimaryCmdBufferPrepWork(cmd);
 	beginRenderPass(cmd, imageIndex);
 	cmd.executeCommands(*commandBuffers[imageIndex]);
 	endRenderPass(cmd);
+	if (extraPrimaryCmdBufferPostWork) extraPrimaryCmdBufferPostWork(cmd);
 }
 
 void RenderPass::addOutput(vk::Format format, bool present)

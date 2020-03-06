@@ -195,7 +195,9 @@ inline ImageTransition defaultTransition()
 	                       vk::PipelineStageFlagBits::eColorAttachmentOutput,
 	                       {},
 	                       vk::AccessFlagBits::eColorAttachmentRead |
-	                           vk::AccessFlagBits::eColorAttachmentWrite};
+	                           vk::AccessFlagBits::eColorAttachmentWrite,
+							   vk::ImageLayout::eUndefined,
+							   vk::ImageLayout::eGeneral};
 }
 
 struct Image
@@ -327,9 +329,10 @@ struct Image
 	void setLayout(vk::CommandBuffer cmd, ImageTransition transition)
 	{
 		auto barrier = getMemoryBarrier();
-		barrier.setNewLayout(transition.newLayout)
+		barrier.setOldLayout(transition.oldLayout)
+		    .setNewLayout(transition.newLayout)
 		    .setDstAccessMask(transition.dstAccess);
-		    // .setSrcAccessMask(transition.srcAccess);
+		// .setSrcAccessMask(transition.srcAccess);
 
 		using StageFlags = vk::PipelineStageFlagBits;
 		memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
