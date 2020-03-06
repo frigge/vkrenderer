@@ -70,5 +70,6 @@ struct RenderPass : Pass
 	bool isGraphicsPass{false};
 	bool enabled{true};
 
-	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferWork;
+	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferPrepWork;
+	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferPostWork;
 };

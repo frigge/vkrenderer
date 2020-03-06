@@ -633,13 +633,13 @@ void parse_renderpass_nodes(Graph &            graph,
 				// 	                       renderPassNode.pre_transitions);
 				// }
 			} else if (kv.key == "posttransitions") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
-					parse_image_transition(graph,
-					                       kv.value_parser,
-					                       node,
-					                       renderPassNode.post_transitions);
-				}
+				// for (kv.value_parser.str = kv.value;
+				//      kv.value_parser.i < kv.value.size();) {
+				// 	parse_image_transition(graph,
+				// 	                       kv.value_parser,
+				// 	                       node,
+				// 	                       renderPassNode.post_transitions);
+				// }
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};

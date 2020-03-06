@@ -50,6 +50,7 @@ struct AccelerationStructureNode
 	AccelerationStructure        topLevel;
 	Array<AccelerationStructure> bottomLevels;
 
+	//TODO move all buffers to BufferNodes to make it more consistent
 	Buffer scratchBuffer;
 	uint32_t instanceDataIdx;
 
@@ -88,6 +89,7 @@ struct DescriptorSetNode
 
 	void configurePreTransitions(Graph &                 graph,
 	                             Array<ImageTransition> &potentialTransitions,
+	                             uint32_t                renderPassIdx,
 	                             PipelineType            pipelineType);
 
 	void executePreTransitions(vk::CommandBuffer cmd,
@@ -115,6 +117,13 @@ struct VertexAttributeNode
 	uint32_t                bufferIdx;
 };
 
+struct TransitionChainLink
+{
+	ImageTransition transition;
+	uint32_t        renderpass;
+	bool            preTransition{true};
+};
+
 struct ImageNode
 {
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
@@ -130,7 +139,7 @@ struct ImageNode
 	VkFlags                    usage;
 	uint32_t                   array_size{1};
 
-	Array<ImageTransition> transitionChain;
+	Array<TransitionChainLink> transitionChain;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -188,10 +197,14 @@ struct AssetNode
 	uint32_t               indexBufferIdx;
 	uint32_t               transformationBufferIdx;
 	vk::IndexType          indexType{vk::IndexType::eUint32};
+
+	//TODO move all Buffers to BufferNodes to make it more consistent
 	Buffer                 indirectBuffer;
 	uint32_t               objectCount{1};
 	std::vector<uint32_t>  material_to_object_mapping;
 	TextureIndices         textureIndices;
+
+	//TODO move all Buffers to BufferNodes to make it more consistent
 	Buffer                 txIndicesBuffer;
 	std::vector<BufferRef> txIndicesBufferRefs;
 };
@@ -222,6 +235,8 @@ struct BufferNode
 	void createBufferPerSwapchainImage(Renderer *renderer);
 
 	std::string            name;
+
+	//TODO move buffers to the Graph's bufferStore
 	std::vector<Buffer>    buffers;
 	std::vector<BufferRef> bufferRefs;
 	VkBufferUsageFlags     usage;
@@ -302,6 +317,7 @@ struct PipelineNode
 	BlendFactors            alphaBlendFactors;
 	PipelineType            type{PipelineType::Graphics};
 
+	//TODO move buffer to BufferNode to make it more consistent
 	Buffer shaderBindingTable;
 	size_t raygenShaderOffset{0};
 	size_t missShaderOffset{0};
@@ -319,13 +335,7 @@ struct RenderPassNode
 	void init(Graph *graph, Renderer *renderer);
 
 	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
-	void postTransitions(Graph *                graph,
-	                     Renderer *             renderer,
-	                     uint32_t               i,
-	                     vk::PipelineStageFlags srcStages =
-	                         vk::PipelineStageFlagBits::eTopOfPipe,
-	                     vk::PipelineStageFlags dstStages =
-	                         vk::PipelineStageFlagBits::eColorAttachmentOutput);
+	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
 
 	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
 	vk::CommandBuffer beginSubCommandBuffer(Graph *   graph,
