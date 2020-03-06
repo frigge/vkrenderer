@@ -294,6 +294,7 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
     shaderStages = std::move(other.shaderStages);
 	bindPoint = other.bindPoint;
 	other.pipeline = nullptr;
+	return *this;
 }
 
 void Pipeline::createPipelineLayout(vk::Device                   device,

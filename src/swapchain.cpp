@@ -11,8 +11,10 @@ void Swapchain::reset()
 bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
                              vk::SurfaceKHR     surface)
 {
-	details.capabilities =
-	    physicalDevice.getSurfaceCapabilitiesKHR(surface);
+	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+	    physicalDevice,
+	    surface,
+	    (VkSurfaceCapabilitiesKHR *)&details.capabilities);
 
 	details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
 
