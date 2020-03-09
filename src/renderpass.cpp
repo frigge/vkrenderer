@@ -101,17 +101,14 @@ void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 	if (extraPrimaryCmdBufferPostWork) extraPrimaryCmdBufferPostWork(cmd);
 }
 
-void RenderPass::addOutput(vk::Format format, bool present)
+void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 {
-	vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
-	if (!present) layout = vk::ImageLayout::eGeneral;
-
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
 	    .setLoadOp(clearSettings.clear ? vk::AttachmentLoadOp::eClear
 	                                   : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-	    .setFinalLayout(layout)
+	    .setFinalLayout(postLayout)
 	    .setFormat(format);
 
 	vk::AttachmentReference attachmentRef;

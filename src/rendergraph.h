@@ -87,10 +87,10 @@ struct DescriptorSetNode
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
-	void configurePreTransitions(Graph &                 graph,
-	                             Array<ImageTransition> &potentialTransitions,
-	                             uint32_t                renderPassIdx,
-	                             PipelineType            pipelineType);
+	void configureTransitions(Graph &                 graph,
+	                          Array<ImageTransition> &potentialTransitions,
+	                          uint32_t                renderPassIdx,
+	                          PipelineType            pipelineType);
 
 	void executePreTransitions(vk::CommandBuffer cmd,
 	                           Graph *           graph,
@@ -122,6 +122,7 @@ struct TransitionChainLink
 	ImageTransition transition;
 	uint32_t        renderpass;
 	bool            preTransition{true};
+	bool            implicit{false};
 };
 
 struct ImageNode
