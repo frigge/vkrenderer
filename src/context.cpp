@@ -120,7 +120,7 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	instance = vk::createInstanceUnique(instanceCreateInfo);
 
 	setupDevice();
-	dldi = vk::DispatchLoaderDynamic(*instance, *dev);
+	dldi.init(*instance, *dev);
 
 #ifdef DEBUG
 	setupDebugCallback();
