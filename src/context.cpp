@@ -120,7 +120,7 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	instance = vk::createInstanceUnique(instanceCreateInfo);
 
 	setupDevice();
-	dldi = vk::DispatchLoaderDynamic(*instance, *dev);
+	dldi.init(*instance, *dev);
 
 #ifdef DEBUG
 	setupDebugCallback();
@@ -266,8 +266,6 @@ void Device::setupDevice()
 	deviceFeatures.fillModeNonSolid                     = VK_TRUE;
 	deviceFeatures.shaderFloat64                        = VK_TRUE;
 	deviceFeatures.vertexPipelineStoresAndAtomics       = VK_TRUE;
-	deviceFeatures.shaderStorageImageWriteWithoutFormat = VK_TRUE;
-	deviceFeatures.shaderStorageImageReadWithoutFormat  = VK_TRUE;
 
 	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
 	std::vector<const char *> enabledDeviceExtensions;

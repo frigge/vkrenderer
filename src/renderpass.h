@@ -38,7 +38,7 @@ struct RenderPass : Pass
 	          std::vector<vk::ImageView> views,
 	          Array<vk::ImageView>       depth);
 
-	void addOutput(vk::Format format, bool present);
+	void addOutput(vk::Format format, vk::ImageLayout postLayout);
 	void setDepthAttachment();
 	void setupFramebuffers(Device &device);
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
