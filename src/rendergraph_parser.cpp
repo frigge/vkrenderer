@@ -45,6 +45,7 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rg32") return vk::Format::eR32G32Sfloat;
+	if (str == "r16u") return vk::Format::eR16Uint;
 	if (str == "r8") return vk::Format::eR8Unorm;
 	if (str == "d32") return vk::Format::eD32Sfloat;
 	if (str == "r32") return vk::Format::eR32Sfloat;
