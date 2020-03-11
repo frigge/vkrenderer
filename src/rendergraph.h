@@ -67,6 +67,11 @@ enum class PipelineType {
 	Raytracing
 };
 
+struct PotentialTransition : ImageTransition
+{
+	uint32_t lastRenderPassIdx;
+};
+
 struct DescriptorSetNode
 {
 	struct Descriptor
@@ -87,10 +92,10 @@ struct DescriptorSetNode
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
-	void configureTransitions(Graph &                 graph,
-	                          Array<ImageTransition> &potentialTransitions,
-	                          uint32_t                renderPassIdx,
-	                          PipelineType            pipelineType);
+	void configureTransitions(Graph &                     graph,
+	                          Array<PotentialTransition> &potentialTransitions,
+	                          uint32_t                    renderPassIdx,
+	                          PipelineType                pipelineType);
 
 	void executePreTransitions(vk::CommandBuffer cmd,
 	                           Graph *           graph,

@@ -405,17 +405,25 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type) 
 	}
 }
 
-void add_transition(Graph &            graph,
-                    DescriptorSetNode &descNode,
-                    uint32_t           renderPassIdx)
+void add_transition(DescriptorSetNode &                  descNode,
+                    const DescriptorSetNode::Descriptor &desc,
+                    PotentialTransition &                pTransition,
+                    PipelineType                         pipelineType,
+                    Array<TransitionChainLink> &         transitionChain,
+                    uint32_t                             renderPassIdx)
 {
+	pTransition.newStage = new_pipeline_stage_from_pipeline_type(pipelineType);
+	pTransition.dstAccess =
+	    vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite;
+	descNode.preTransitions.add({desc.idx, transitionChain.size()});
+	transitionChain.add({pTransition, renderPassIdx, true});
 }
 
 void DescriptorSetNode::configureTransitions(
-    Graph &                 graph,
-    Array<ImageTransition> &potentialTransitions,
-    uint32_t                renderPassIdx,
-    PipelineType            pipelineType)
+    Graph &                     graph,
+    Array<PotentialTransition> &potentialTransitions,
+    uint32_t                    renderPassIdx,
+    PipelineType                pipelineType)
 {
 	preTransitions.clear();
 	for (auto &desc : descriptors) {
@@ -433,7 +441,7 @@ void DescriptorSetNode::configureTransitions(
 			lastKnownLayout = transitionChain.last().transition.newLayout;
 		}
 
-		auto &pTransition     = potentialTransitions[desc.idx];
+		auto &pTransition = potentialTransitions[desc.idx];
 
 		if (pTransition.oldLayout == vk::ImageLayout::eUndefined)
 			pTransition.oldLayout = lastKnownLayout;
@@ -446,17 +454,16 @@ void DescriptorSetNode::configureTransitions(
 				// access
 				pTransition.oldStage =
 				    old_pipeline_stage_from_pipeline_type(pipelineType);
-				// pTransition.srcAccess = vk::AccessFlagBits::eShaderRead |
-				//                         vk::AccessFlagBits::eShaderWrite;
+				pTransition.lastRenderPassIdx = renderPassIdx;
 				break;
 			case vk::ImageLayout::eShaderReadOnlyOptimal:
-				pTransition.newStage =
-				    new_pipeline_stage_from_pipeline_type(pipelineType);
-				pTransition.dstAccess = vk::AccessFlagBits::eShaderRead |
-				                        vk::AccessFlagBits::eShaderWrite;
-				preTransitions.add({desc.idx, transitionChain.size()});
-				transitionChain.add({pTransition, renderPassIdx, true});
 				pTransition.oldLayout = pTransition.newLayout;
+				add_transition(*this,
+				               desc,
+				               pTransition,
+				               pipelineType,
+				               transitionChain,
+				               renderPassIdx);
 				break;
 			}
 		} else if (desc.type == vk::DescriptorType::eCombinedImageSampler) {
@@ -476,8 +483,7 @@ void DescriptorSetNode::configureTransitions(
 				// access
 				pTransition.oldStage =
 				    old_pipeline_stage_from_pipeline_type(pipelineType);
-				// pTransition.srcAccess = vk::AccessFlagBits::eShaderRead |
-				//                         vk::AccessFlagBits::eShaderWrite;
+				pTransition.lastRenderPassIdx = renderPassIdx;
 				break;
 			}
 		}
@@ -1496,11 +1502,11 @@ void checkTransitionChains(Graph &graph)
 
 void createLayoutTransitions(Graph &graph, RenderQueueElement &e)
 {
-	Array<ImageTransition> potentialTransitions;
+	Array<PotentialTransition> potentialTransitions;
 
 	potentialTransitions.resize(graph.imageNodes.size());
 	for (uint32_t i = 0; i < potentialTransitions.size(); ++i) {
-		potentialTransitions[i] = defaultTransition();
+		*(ImageTransition*)&potentialTransitions[i] = defaultTransition();
 	}
 
 	hashset<uint32_t> descNodeReferenced;
@@ -1520,6 +1526,8 @@ void createLayoutTransitions(Graph &graph, RenderQueueElement &e)
 				transition.newLayout = vk::ImageLayout::eGeneral;
 			}
 			imageNode.transitionChain.add({transition, idx, true, true});
+
+			potentialTransitions[outIdx].lastRenderPassIdx = idx;
 
 			potentialTransitions[outIdx].oldStage =
 			    vk::PipelineStageFlagBits::eColorAttachmentOutput;

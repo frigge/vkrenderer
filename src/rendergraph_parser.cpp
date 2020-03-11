@@ -40,16 +40,18 @@ NodeType parse_node_type(const Node &node)
 
 vk::Format parse_format(std::string_view str)
 {
-	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
-	if (str == "rgba16") return vk::Format::eR16G16B16A16Sfloat;
-	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
-	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
-	if (str == "rg32") return vk::Format::eR32G32Sfloat;
-	if (str == "r16u") return vk::Format::eR16Uint;
 	if (str == "r8") return vk::Format::eR8Unorm;
-	if (str == "d32") return vk::Format::eD32Sfloat;
-	if (str == "r32") return vk::Format::eR32Sfloat;
+	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
+
 	if (str == "r16u") return vk::Format::eR16Uint;
+	if (str == "r16") return vk::Format::eR16Sfloat;
+	if (str == "rgba16") return vk::Format::eR16G16B16A16Sfloat;
+
+	if (str == "r32") return vk::Format::eR32Sfloat;
+	if (str == "d32") return vk::Format::eD32Sfloat;
+	if (str == "rg32") return vk::Format::eR32G32Sfloat;
+	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
+	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
 	auto msg = fmt::format("Unknown format: {}", str);
 	throw std::runtime_error(msg);
