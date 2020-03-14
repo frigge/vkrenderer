@@ -1484,7 +1484,7 @@ void checkTransitionChains(Graph &graph)
 		//exception are images used as renderpass outputs (TODO!?)
 		assert(imageNode.transitionChain.empty() ||
 		       imageNode.transitionChain.size() > 1 ||
-		       imageNode.transitionChain[0].implicit);
+		       imageNode.transitionChain[0].renderpassOutput);
 
 		for (uint32_t j = 1; j < imageNode.transitionChain.size(); ++j) {
 			TransitionChainLink &prevLink = imageNode.transitionChain[j - 1];
@@ -1500,8 +1500,36 @@ void checkTransitionChains(Graph &graph)
 	}
 }
 
+struct ImageUsage
+{
+	uint32_t        renderPassNodeIdx;
+	vk::ImageLayout neededLayout;
+};
+
 void createLayoutTransitions(Graph &graph, RenderQueueElement &e)
 {
+	Array<Array<ImageUsage>> imageUsages;
+	imageUsages.resize(graph.imageNodes.size());
+	for (uint32_t idx : e.queue) {
+		for (uint32_t outIdx : rp.outputs) {
+			auto &imageNode = graph.imageNodes[outIdx];
+			imageUsages[oudIdx].add({idx, vk::ImageLayout::eColorAttachmentOptimal});
+		}
+		for (uint32_t pIdx : rp.pipelines) {
+			auto &pipelineNode = graph.pipelineNodes[pIdx];
+			for (uint32_t dIdx : pipelineNode.descriptorSets) {
+				auto &descNode = graph.descriptorSetNodes[dIdx];
+				for (auto &descriptor : descNode.descriptors) {
+
+					if (descriptor.type == vk::DescriptorType::eCombinedImageSampler) {
+
+					}
+					else if (descriptor.type == vk::DescriptorType::eCombinedImageSampler) {
+					}
+				}
+			}
+		}
+	}
 	Array<PotentialTransition> potentialTransitions;
 
 	potentialTransitions.resize(graph.imageNodes.size());

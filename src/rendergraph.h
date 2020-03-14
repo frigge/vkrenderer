@@ -126,8 +126,9 @@ struct TransitionChainLink
 {
 	ImageTransition transition;
 	uint32_t        renderpass;
+	PipelineStage   stage;
 	bool            preTransition{true};
-	bool            implicit{false};
+	bool            renderPassOutput{false};
 };
 
 struct ImageNode
