@@ -383,77 +383,6 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 	                       {});
 }
 
-// void DescriptorSetNode::configureTransitions(
-//     Graph &                     graph,
-//     Array<PotentialTransition> &potentialTransitions,
-//     uint32_t                    renderPassIdx,
-//     PipelineType                pipelineType)
-// {
-// 	preTransitions.clear();
-// 	for (auto &desc : descriptors) {
-// 		if (desc.type != vk::DescriptorType::eStorageImage &&
-// 		    desc.type != vk::DescriptorType::eCombinedImageSampler)
-// 			continue;
-
-// 		auto &          imageNode       = graph.imageNodes[desc.idx];
-// 		auto &          transitionChain = imageNode.transitionChain;
-// 		vk::ImageLayout lastKnownLayout = vk::ImageLayout::eGeneral;
-// 		if (imageNode.usage & VK_IMAGE_USAGE_SAMPLED_BIT) {
-// 		    lastKnownLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-// 		}
-// 		if (!transitionChain.empty()) {
-// 			lastKnownLayout = transitionChain.last().transition.newLayout;
-// 		}
-
-// 		auto &pTransition = potentialTransitions[desc.idx];
-
-// 		if (pTransition.oldLayout == vk::ImageLayout::eUndefined)
-// 			pTransition.oldLayout = lastKnownLayout;
-
-// 		if (desc.type == vk::DescriptorType::eStorageImage) {
-// 			pTransition.newLayout = vk::ImageLayout::eGeneral;
-// 			switch (pTransition.oldLayout) {
-// 			case vk::ImageLayout::eGeneral:
-// 				// no transition necessary, but we need to track the last known
-// 				// access
-// 				pTransition.oldStage =
-// 				    old_pipeline_stage_from_pipeline_type(pipelineType);
-// 				pTransition.lastRenderPassIdx = renderPassIdx;
-// 				break;
-// 			case vk::ImageLayout::eShaderReadOnlyOptimal:
-// 				pTransition.oldLayout = pTransition.newLayout;
-// 				add_transition(*this,
-// 				               desc,
-// 				               pTransition,
-// 				               pipelineType,
-// 				               transitionChain,
-// 				               renderPassIdx);
-// 				break;
-// 			}
-// 		} else if (desc.type == vk::DescriptorType::eCombinedImageSampler) {
-// 			pTransition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-// 			switch (pTransition.oldLayout) {
-// 			case vk::ImageLayout::eGeneral:
-// 				pTransition.newStage =
-// 				    new_pipeline_stage_from_pipeline_type(pipelineType);
-// 				pTransition.dstAccess = vk::AccessFlagBits::eShaderRead |
-// 				                        vk::AccessFlagBits::eShaderWrite;
-// 				preTransitions.add({desc.idx, transitionChain.size()});
-// 				transitionChain.add({pTransition, renderPassIdx, true});
-// 				pTransition.oldLayout = pTransition.newLayout;
-// 				break;
-// 			case vk::ImageLayout::eShaderReadOnlyOptimal:
-// 				// no transition necessary, but we need to track the last known
-// 				// access
-// 				pTransition.oldStage =
-// 				    old_pipeline_stage_from_pipeline_type(pipelineType);
-// 				pTransition.lastRenderPassIdx = renderPassIdx;
-// 				break;
-// 			}
-// 		}
-// 	}
-// }
-
 void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 {
 	if (!views.empty() || (width == 0 && !inherit_swapchain_resolution)) return;
@@ -507,14 +436,14 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 			                         *renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
 
-			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-			if (initialLayout != vk::ImageLayout::eUndefined)
-				newLayout = initialLayout;
-
+			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 				newLayout = vk::ImageLayout::eGeneral;
 			}
+
+			if (initialLayout != vk::ImageLayout::eUndefined)
+				newLayout = initialLayout;
 
 			if (depthImage) {
 				graph->imageStore.back().setDepthLayout(
@@ -571,11 +500,14 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 #endif
-			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 				newLayout = vk::ImageLayout::eGeneral;
 			}
+
+			if (initialLayout != vk::ImageLayout::eUndefined)
+				newLayout = initialLayout;
 
 			if (depthImage) {
 				graph->imageStore.back().setDepthLayout(
@@ -1473,6 +1405,8 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	for (uint32_t idx : e.queue) {
 		auto &rp = graph.renderPassNodes[idx];
 		for (uint32_t outIdx : rp.outputs) {
+			//first one is swapchain
+			if (!outIdx) continue;
 			auto &imageNode = graph.imageNodes[outIdx];
 			imageUsages[outIdx].add({idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
 		}
@@ -1522,22 +1456,22 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			auto currentUsage = imageUsages[i][j];
 			ImageUsage lastUsage;
 			if (j == 0) {
-				graph.imageNodes[i].initialLayout = lastUsage.neededLayout;
 				lastUsage                         = imageUsages[i].last();
+				graph.imageNodes[i].initialLayout = lastUsage.neededLayout;
 			} else {
 				lastUsage = imageUsages[i][j - 1];
 			}
 			if (currentUsage.neededLayout != lastUsage.neededLayout) {
 				if (currentUsage.pipelineNodeIdx == ~0u) {
+					// RenderPass output image; previous data is
+					// overwritten here, so previous layout doesn't
+					// matter;
 					continue;
 				}
 				if (lastUsage.pipelineNodeIdx == ~0u) {
 					graph.imageNodes[i].initialLayout =
 					    currentUsage.neededLayout;
-					// RenderPass output image; previous data is
-					// overwritten here, so previous layout doesn't
-					// matter;
-					// correct post layout is passed to
+					// RenderPass output image; correct post layout is passed to
 					// addOutput in RenderPassNode::init
 					continue;
 				}
