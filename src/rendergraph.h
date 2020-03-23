@@ -67,11 +67,6 @@ enum class PipelineType {
 	Raytracing
 };
 
-struct PotentialTransition : ImageTransition
-{
-	uint32_t lastRenderPassIdx;
-};
-
 struct DescriptorSetNode
 {
 	struct Descriptor
@@ -92,26 +87,9 @@ struct DescriptorSetNode
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
-	void configureTransitions(Graph &                     graph,
-	                          Array<PotentialTransition> &potentialTransitions,
-	                          uint32_t                    renderPassIdx,
-	                          PipelineType                pipelineType);
-
-	void executePreTransitions(vk::CommandBuffer cmd,
-	                           Graph *           graph,
-	                           Renderer *        renderer,
-	                           uint32_t          i);
-
-	struct TransitionInfo
-	{
-		uint32_t imageIdx;
-		uint32_t transitionChainLinkIdx;
-	};
-
 	uint32_t                idx{~0u};
 	std::string             name;
 	std::vector<Descriptor> descriptors;
-	Array<TransitionInfo> preTransitions;
 };
 
 struct VertexAttributeNode
@@ -120,14 +98,6 @@ struct VertexAttributeNode
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
 	uint32_t                bufferIdx;
-};
-
-struct TransitionChainLink
-{
-	ImageTransition transition;
-	uint32_t        renderpass;
-	bool            preTransition{true};
-	bool            renderPassOutput{false};
 };
 
 struct ImageNode
@@ -142,10 +112,9 @@ struct ImageNode
 	uint32_t                   depth{1};
 	std::vector<vk::ImageView> views;
 	vk::Format                 format;
+	vk::ImageLayout            initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags                    usage;
 	uint32_t                   array_size{1};
-
-	Array<TransitionChainLink> transitionChain;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -363,11 +332,11 @@ struct RenderPassNode
 
 	struct TransitionInfo
 	{
-		uint32_t imageIdx;
-		uint32_t transitionChainLinkIdx;
+		ImageTransition transition;
+		uint32_t        imageIdx;
 	};
 
-	// Array<TransitionInfo> pre_transitions;
+	Array<TransitionInfo> pre_transitions;
 	Array<TransitionInfo> post_transitions;
 
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
