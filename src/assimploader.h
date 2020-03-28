@@ -33,7 +33,7 @@ struct ObjectData
 	std::vector<glm::mat4>   transformations;
 };
 
-struct TextureMap
+struct PBRTextureFileNames
 {
 	std::string albedo;
 	std::string specular;
@@ -58,14 +58,15 @@ struct MaterialProperty
 	MaterialProperty &operator=(const MaterialProperty &other) = default;
 
 	explicit MaterialProperty(T value) : value(value), texture(~0u) {}
-	uint32_t texture{~0u};
-	T        value{0};
 
 	MaterialProperty &operator=(T value)
 	{
 		value = value;
 		return *this;
 	}
+
+	uint32_t texture{~0u};
+	T        value{0};
 };
 
 struct Material
@@ -94,8 +95,8 @@ namespace geometryloader
 {
 struct Scene
 {
-	std::vector<Material>   materials;
-	std::vector<TextureMap> textures;
+	std::vector<Material>            materials;
+	std::vector<PBRTextureFileNames> textures;
 
 	std::vector<std::string> material_names;
 	MeshObject               meshData;

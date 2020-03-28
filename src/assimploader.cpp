@@ -173,10 +173,10 @@ private:
 		return filename;
 	}
 
-	TextureMap parseTextures(aiMaterial* aim)
+	PBRTextureFileNames parseTextures(aiMaterial *aim)
 	{
 		std::string path = filename_.substr(0, filename_.find_last_of('/') + 1);
-		TextureMap  textures;
+		PBRTextureFileNames  textures;
 		auto        albedo    = getTexture(aim, aiTextureType_DIFFUSE);
 		auto        emit      = getTexture(aim, aiTextureType_EMISSIVE);
 		auto        specular  = getTexture(aim, aiTextureType_SPECULAR);
