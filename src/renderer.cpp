@@ -95,7 +95,7 @@ void Renderer::present(uint32_t imageIndex)
 		throw e;
 	}
 
-	// currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
 void Renderer::draw(uint32_t imageIndex)

@@ -349,6 +349,13 @@ struct RenderPassNode
 	ClearValues clearSettings;
 };
 
+struct ImageUsage
+{
+	uint32_t        renderPassNodeIdx;
+	uint32_t        pipelineNodeIdx;
+	vk::ImageLayout neededLayout;
+};
+
 struct Graph
 {
 	Graph();
@@ -389,6 +396,8 @@ struct Graph
 	Array<AccelerationStructureNode> accelerationStructureNodes;
 
 	Array<RenderQueueElement> queues;
+
+	Array<Array<ImageUsage>> imageUsages;
 
 	//TODO move this alongside bufferStore to its own resource
 	//structure and store it in the renderer. Eventually the plan

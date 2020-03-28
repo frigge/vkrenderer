@@ -1159,7 +1159,7 @@ vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
 	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
 	if (pass.isGraphicsPass) {
 		inheritanceInfo.setRenderPass(*pass.renderPass)
-		    .setFramebuffer(*pass.framebuffers[i]);
+		    .setFramebuffer(*pass.framebuffer.fbs[i]);
 		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
 	}
 	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
@@ -1341,13 +1341,6 @@ void Graph::buildDependencyList()
 	}
 }
 
-struct ImageUsage
-{
-	uint32_t        renderPassNodeIdx;
-	uint32_t        pipelineNodeIdx;
-	vk::ImageLayout neededLayout;
-};
-
 bool is_graphics_pass(Graph &graph, uint32_t renderPassNodeIdx)
 {
 	for (auto &pIdx : graph.renderPassNodes[renderPassNodeIdx].pipelines) {
@@ -1397,18 +1390,18 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 
 void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 {
-	Array<Array<ImageUsage>> imageUsages;
-	imageUsages.resize(graph.imageNodes.size());
+	graph.imageUsages.resize(graph.imageNodes.size());
 
 	hashset<uint32_t> descNodeReferenced;
-	//first track where the image is used and for what
+	// first track where the image is used and for what
 	for (uint32_t idx : e.queue) {
 		auto &rp = graph.renderPassNodes[idx];
 		for (uint32_t outIdx : rp.outputs) {
-			//first one is swapchain
+			// first one is swapchain
 			if (!outIdx) continue;
 			auto &imageNode = graph.imageNodes[outIdx];
-			imageUsages[outIdx].add({idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
+			graph.imageUsages[outIdx].add(
+			    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
 		}
 		for (uint32_t pIdx : rp.pipelines) {
 			auto &pipelineNode = graph.pipelineNodes[pIdx];
@@ -1418,13 +1411,13 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 				for (auto &descriptor : descNode.descriptors) {
 					if (descriptor.type ==
 					    vk::DescriptorType::eCombinedImageSampler) {
-						imageUsages[descriptor.idx].add(
+						graph.imageUsages[descriptor.idx].add(
 						    {idx,
 						     pIdx,
 						     vk::ImageLayout::eShaderReadOnlyOptimal});
 					} else if (descriptor.type ==
 					           vk::DescriptorType::eStorageImage) {
-						imageUsages[descriptor.idx].add(
+						graph.imageUsages[descriptor.idx].add(
 						    {idx, pIdx, vk::ImageLayout::eGeneral});
 					}
 				}
@@ -1432,10 +1425,10 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		}
 	}
 
-	//lets assume that all descriptorsetNodes that just float around
-	//e.g. aren't referenced in a pipelineNode are used for GUI output
-	//so they're usually referenced in the output pipeline and used at
-	//the end of a frame.
+	// lets assume that all descriptorsetNodes that just float around
+	// e.g. aren't referenced in a pipelineNode are used for GUI output
+	// so they're usually referenced in the output pipeline and used at
+	// the end of a frame.
 	auto outputPipelineIdx = graph.renderPassNodes[e.queue.last()].pipelines[0];
 	auto &outputPipelineNode = graph.pipelineNodes[outputPipelineIdx];
 	for (uint32_t i = 0; i < graph.descriptorSetNodes.size(); ++i) {
@@ -1444,22 +1437,22 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		    descNode.descriptors.size() == 1 &&
 		    descNode.descriptors[0].type ==
 		        vk::DescriptorType::eCombinedImageSampler) {
-			imageUsages[descNode.descriptors[0].idx].add(
+			graph.imageUsages[descNode.descriptors[0].idx].add(
 			    {e.queue.last(),
 			     outputPipelineIdx,
 			     vk::ImageLayout::eShaderReadOnlyOptimal});
 		}
 	}
 
-	for (uint32_t i = 0; i < imageUsages.size(); ++i) {
-		for (uint32_t j = 0; j < imageUsages[i].size(); ++j) {
-			auto currentUsage = imageUsages[i][j];
+	for (uint32_t i = 0; i < graph.imageUsages.size(); ++i) {
+		for (uint32_t j = 0; j < graph.imageUsages[i].size(); ++j) {
+			auto       currentUsage = graph.imageUsages[i][j];
 			ImageUsage lastUsage;
 			if (j == 0) {
-				lastUsage                         = imageUsages[i].last();
+				lastUsage                         = graph.imageUsages[i].last();
 				graph.imageNodes[i].initialLayout = lastUsage.neededLayout;
 			} else {
-				lastUsage = imageUsages[i][j - 1];
+				lastUsage = graph.imageUsages[i][j - 1];
 			}
 			if (currentUsage.neededLayout != lastUsage.neededLayout) {
 				if (currentUsage.pipelineNodeIdx == ~0u) {

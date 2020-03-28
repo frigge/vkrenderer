@@ -76,7 +76,7 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 			    {clearSettings.depth, clearSettings.stencil});
 
 		renderPassInfo.setRenderPass(*renderPass)
-		    .setFramebuffer(*framebuffers[i])
+		    .setFramebuffer(*framebuffer.fbs[i])
 		    .setRenderArea(vk::Rect2D().setExtent({width, height}))
 		    .setClearValueCount(clearValues.size())
 		    .setPClearValues(clearValues.data());
@@ -94,11 +94,9 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
 	if (!enabled) return;
-	if (extraPrimaryCmdBufferPrepWork) extraPrimaryCmdBufferPrepWork(cmd);
 	beginRenderPass(cmd, imageIndex);
 	cmd.executeCommands(*commandBuffers[imageIndex]);
 	endRenderPass(cmd);
-	if (extraPrimaryCmdBufferPostWork) extraPrimaryCmdBufferPostWork(cmd);
 }
 
 void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
@@ -163,7 +161,7 @@ void RenderPass::setupFramebuffers(Device &device)
 		    .setHeight(height)
 		    .setLayers(1);
 
-		framebuffers.push_back(
+		framebuffer.fbs.add(
 		    device.dev->createFramebufferUnique(framebufferInfo));
 	}
 }

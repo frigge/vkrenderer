@@ -19,6 +19,11 @@ struct ClearValues
 	bool      clear{false};
 };
 
+struct Framebuffer
+{
+	Array<vk::UniqueFramebuffer> fbs;
+};
+
 struct Pass
 {
 	void setupCommandBuffers(Device &device);
@@ -54,7 +59,11 @@ struct RenderPass : Pass
 
 	std::vector<vk::AttachmentDescription> attachments;
 	std::vector<vk::AttachmentReference>   attachmentRefs;
-	std::vector<vk::UniqueFramebuffer>     framebuffers;
+
+	//TODO split out framebuffer because renderpass itself does not
+	//need to be recreated when size changes
+	Framebuffer framebuffer;
+
 	vk::AttachmentReference                depthAttachmentRef;
 
 	std::string name;
@@ -69,7 +78,4 @@ struct RenderPass : Pass
 
 	bool isGraphicsPass{false};
 	bool enabled{true};
-
-	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferPrepWork;
-	std::function<void(vk::CommandBuffer)> extraPrimaryCmdBufferPostWork;
 };
