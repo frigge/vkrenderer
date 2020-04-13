@@ -45,15 +45,17 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	img.setLayout(cmd.cmd, transition);
 }
 
-uint32_t RenderGraph::get_node_idx(const hashmap<std::string, uint32_t> &map,
-                                   const char *     map_name,
-                                   std::string_view key,
-                                   std::string      error_message)
+uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
+                                   const char *                     map_name,
+                                   std::string_view                 key,
+                                   std::string error_message)
 {
-	std::string k(key);
+	String k = StringView(&key[0], key.size());
 	if (!map.contains(k)) {
-		std::string msg = fmt::format(
-		    error_message + "No {} Node named \"{}\" found", map_name, k);
+		std::string msg =
+		    fmt::format(error_message + "No {} Node named \"{}\" found",
+		                map_name,
+		                std::string(key));
 		throw std::runtime_error(msg);
 	}
 	return map[k];
@@ -256,7 +258,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
 	//TODO fragile design, if we initialize manually, bindings may or
 	//may not succeed to be set since we don't know whether their data
-	//is yet initialized. So binds a added twice potentially
+	//is yet initialized. So binds are added twice potentially
 	if (idx == ~0u) {
 		idx = renderer->descriptorSets.size();
 		renderer->descriptorSets.emplace_back(renderer->ctx);
@@ -272,8 +274,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    "WARNING: BufferNode \"%s\"'s buffers are not "
 				    "initialized\n\tFailed trying to add it to DescriptorSet "
 				    "%s\n",
-				    bufferNode.name.c_str(),
-				    name.c_str());
+				    bufferNode.name.begin(),
+				    name.begin());
 			}
 			else {
 				descriptorSet.addUniformBufferBinding(
@@ -288,8 +290,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    "WARNING: BufferNode \"%s\"'s buffers are not "
 				    "initialized\n\tFailed trying to add it to DescriptorSet "
 				    "%s\n",
-				    bufferNode.name.c_str(),
-				    name.c_str());
+				    bufferNode.name.begin(),
+				    name.begin());
 			}
 			else {
 				descriptorSet.addStorageBufferBinding(
@@ -304,8 +306,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    "WARNING: ImageNode \"%s\"'s images are not "
 				    "initialized\n\tFailed trying to add it to DescriptorSet "
 				    "\"%s\"\n",
-				    imageNode.name.c_str(),
-				    name.c_str());
+				    imageNode.name.begin(),
+				    name.begin());
 			} else {
 				descriptorSet.addStorageImageBinding(
 				    renderer->ctx, imageNode.views, desc.shaderStages);
@@ -319,8 +321,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    "WARNING: ImageNode \"%s\"'s images are not "
 				    "initialized\n\tFailed trying to add it to DescriptorSet "
 				    "\"%s\"\n",
-				    imageNode.name.c_str(),
-				    name.c_str());
+				    imageNode.name.begin(),
+				    name.begin());
 			} else {
 				descriptorSet.addTextureBinding(
 				    renderer->ctx, imageNode.views, desc.shaderStages);
@@ -336,8 +338,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    "acceleration structures are not "
 				    "initialized\n\tFailed trying to add it to DescriptorSet "
 				    "%s\n",
-				    accelerationStructureNode.name.c_str(),
-				    name.c_str());
+				    accelerationStructureNode.name.begin(),
+				    name.begin());
 			} else {
 				descriptorSet.addAccelerationStructureBinding(
 				    renderer->ctx,
@@ -361,7 +363,7 @@ void DescriptorSetNode::create(Renderer *renderer)
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 			    vk::ObjectType::eDescriptorSet,
 			    (uint64_t)VkDescriptorSet(descriptorSet.descriptorSets[i]),
-			    name.c_str());
+			    name.begin());
 			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 		}
@@ -426,7 +428,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eImage,
 		    (uint64_t)VkImage(graph->imageStore.back().image),
-		    name.c_str());
+		    name.begin());
 		renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                              renderer->ctx.dldi);
 #endif
@@ -496,7 +498,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 			    vk::ObjectType::eImage,
 			    (uint64_t)VkImage(graph->imageStore.back().image),
-			    name.c_str());
+			    name.begin());
 			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 #endif
@@ -625,7 +627,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 	    vk::ObjectType::eBuffer,
 	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
-	    name.c_str());
+	    name.begin());
 	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
@@ -656,7 +658,7 @@ void BufferNode::create(Renderer *renderer)
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 	    vk::ObjectType::eBuffer,
 	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
-	    name.c_str());
+	    name.begin());
 	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
@@ -706,7 +708,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
 	}
 
-	hashmap<std::string, bool> addedAttributes;
+	hashmap<String, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		for (const auto &attribIdx : asset.vertexAttributes) {
@@ -895,7 +897,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		vk::ObjectType::ePipeline,
 		(uint64_t)VkPipeline(pipeline->pipeline),
-		name.c_str());
+		name.begin());
 	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 												renderer->ctx.dldi);
 #endif
@@ -917,6 +919,7 @@ Pipeline* PipelineNode::getPipeline(Renderer *renderer)
 	case PipelineType::Compute: return &renderer->computePipelines[idx];
 	case PipelineType::Raytracing: return &renderer->raytracingPipelines[idx];
 	}
+	return nullptr;
 }
 
 void PipelineNode::bindDescriptorSets(Graph *            graph,
@@ -1018,6 +1021,7 @@ void PipelineNode::execute(Graph *           graph,
                            uint32_t          width,
                            uint32_t          height)
 {
+	if (!enabled) return;
 	switch (type) {
 	case PipelineType::Graphics:
 	{
@@ -1045,7 +1049,7 @@ void PipelineNode::execute(Graph *           graph,
 	}
 }
 
-RenderPassNode::RenderPassNode(std::string name, uint32_t width, uint32_t height) :
+RenderPassNode::RenderPassNode(String name, uint32_t width, uint32_t height) :
 	name(name), width(width), height(height)
 {
 }
@@ -1070,7 +1074,7 @@ void RenderPassNode::buildDependencyList(
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	renderer->passes.emplace_back(name);
+	renderer->passes.emplace_back(name.begin());
 	auto &pass = renderer->passes.back();
 	pass.enabled = enabled;
 
@@ -1083,7 +1087,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	pass.clearSettings = clearSettings;
 
 	for (auto &outputIdx : outputs) {
-		auto &outputImageNode = graph->imageNodes[outputIdx];
+		auto &outputImageNode  = graph->imageNodes[outputIdx];
 		vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
 		if (outputIdx > 0) {
 			if (outputImageNode.initialLayout != vk::ImageLayout::eUndefined) {
@@ -1139,7 +1143,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 	    vk::ObjectType::eRenderPass,
 	    (uint64_t)VkRenderPass(*renderer->passes[renderPassIdx].renderPass),
-	    name.c_str());
+	    name.begin());
 	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
@@ -1234,7 +1238,7 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 	cmd.end();
 }
 
-VertexAttributeNode& Graph::getVertexAttributeNode(std::string name)
+VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
 {
 	if (!vertexAttributeNodeMap.contains(name)) {
 		auto msg =
@@ -1244,7 +1248,7 @@ VertexAttributeNode& Graph::getVertexAttributeNode(std::string name)
 	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
 }
 
-AssetNode& Graph::getAssetNode(std::string name)
+AssetNode& Graph::getAssetNode(const char *name)
 {
 	if (!assetNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No AssetNode named {} found", name);
@@ -1253,7 +1257,7 @@ AssetNode& Graph::getAssetNode(std::string name)
 	return assetNodes[assetNodeMap[name]];
 }
 
-RenderPassNode& Graph::getRenderPassNode(std::string name)
+RenderPassNode& Graph::getRenderPassNode(const char *name)
 {
 	if (!renderPassNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No RenderPassNode named {} found", name);
@@ -1262,7 +1266,7 @@ RenderPassNode& Graph::getRenderPassNode(std::string name)
 	return renderPassNodes[renderPassNodeMap[name]];
 }
 
-BufferNode& Graph::getBufferNode(std::string name)
+BufferNode& Graph::getBufferNode(const char *name)
 {
 	if (!bufferNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No BufferNode named {} found", name);
@@ -1271,7 +1275,7 @@ BufferNode& Graph::getBufferNode(std::string name)
 	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
 }
 
-ShaderNode& Graph::getShaderNode(std::string name)
+ShaderNode& Graph::getShaderNode(const char *name)
 {
 	if (!shaderNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No ShaderNode named {} found", name);
@@ -1280,7 +1284,7 @@ ShaderNode& Graph::getShaderNode(std::string name)
 	return shaderNodes[shaderNodeMap[name]];
 }
 
-ImageNode& Graph::getImageNode(std::string name)
+ImageNode& Graph::getImageNode(const char *name)
 {
 	if (!imageNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No ImageNode named {} found", name);
@@ -1289,7 +1293,7 @@ ImageNode& Graph::getImageNode(std::string name)
 	return imageNodes[imageNodeMap[name]];
 }
 
-PipelineNode &Graph::getPipelineNode(std::string name)
+PipelineNode &Graph::getPipelineNode(const char *name)
 {
 	if (!pipelineNodeMap.contains(name)) {
 		auto msg = fmt::format("ERROR: No PipelineNode named {} found", name);
@@ -1298,7 +1302,7 @@ PipelineNode &Graph::getPipelineNode(std::string name)
 	return pipelineNodes[pipelineNodeMap[name]];
 }
 
-DescriptorSetNode& Graph::getDescriptorSetNode(std::string name)
+DescriptorSetNode& Graph::getDescriptorSetNode(const char *name)
 {
 	if (!descriptorSetNodeMap.contains(name)) {
 		auto msg =
@@ -1308,7 +1312,7 @@ DescriptorSetNode& Graph::getDescriptorSetNode(std::string name)
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
 }
 
-AccelerationStructureNode& Graph::getAccelerationStructureNode(std::string name)
+AccelerationStructureNode& Graph::getAccelerationStructureNode(const char *name)
 {
 	if (!accelerationStructureNodeMap.contains(name)) {
 		auto msg = fmt::format(
@@ -1350,7 +1354,8 @@ bool is_graphics_pass(Graph &graph, uint32_t renderPassNodeIdx)
 	return false;
 }
 
-vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type) {
+vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type)
+{
 	switch (type) {
 	case PipelineType::Graphics:
 		return vk::PipelineStageFlagBits::eTopOfPipe;
@@ -1359,9 +1364,11 @@ vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type) 
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
 	}
+	return vk::PipelineStageFlagBits::eTopOfPipe;
 }
 
-vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type) {
+vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
+{
 	switch (type) {
 	case PipelineType::Graphics:
 		return vk::PipelineStageFlagBits::eFragmentShader;
@@ -1370,6 +1377,7 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type) 
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
 	}
+	return vk::PipelineStageFlagBits::eComputeShader;
 }
 
 ImageTransition get_transition(PipelineType    currentPipeline,
@@ -1390,12 +1398,15 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 
 void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 {
+	graph.imageUsages.clear();
 	graph.imageUsages.resize(graph.imageNodes.size());
 
 	hashset<uint32_t> descNodeReferenced;
 	// first track where the image is used and for what
 	for (uint32_t idx : e.queue) {
 		auto &rp = graph.renderPassNodes[idx];
+		rp.pre_transitions.clear();
+		rp.post_transitions.clear();
 		for (uint32_t outIdx : rp.outputs) {
 			// first one is swapchain
 			if (!outIdx) continue;
@@ -1496,7 +1507,7 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	}
 }
 
-void Graph::createRenderQueue(RenderQueueElement &e, std::string entry)
+void Graph::createRenderQueue(RenderQueueElement &e, const String &entry)
 {
 	Stack<uint32_t, 16> renderPassStack;
 

@@ -35,6 +35,7 @@ struct Node
 	std::string               module_prefix;
 	std::vector<KeyValuePair> settings;
 	uint32_t                  type;
+	bool                      is_override;
 };
 
 struct Parser

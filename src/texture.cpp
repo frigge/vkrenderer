@@ -22,8 +22,8 @@ struct TextureCompressed : public Texture
 {
 	gli::texture2d tx;
 
-	TextureCompressed(std::string filename) :
-		tx(gli::load(filename))
+	TextureCompressed(String filename) :
+		tx(gli::load(filename.begin()))
 	{
 		format = tx.format();
 
@@ -53,12 +53,12 @@ struct TextureCompressed : public Texture
 
 struct TextureUncompressed : public Texture
 {
-	std::vector<uint8_t>  tx;
-	std::vector<uint32_t> mipmapSizes;
-	std::vector<uint32_t> mipmapWidth;
-	std::vector<uint32_t> mipmapHeight;
+	Array<uint8_t>  tx;
+	Array<uint32_t> mipmapSizes;
+	Array<uint32_t> mipmapWidth;
+	Array<uint32_t> mipmapHeight;
 
-	TextureUncompressed(std::string filename) {}
+	TextureUncompressed(String filename) {}
 	TextureUncompressed(uint32_t width, uint32_t height, VkFormat f)
 	{
 		format = f;
@@ -79,9 +79,9 @@ struct TextureUncompressed : public Texture
 		default:
 			throw std::runtime_error("texture format not supported");
 		}
-		mipmapSizes.emplace_back(s);
-		mipmapWidth.emplace_back(width);
-		mipmapHeight.emplace_back(height);
+		mipmapSizes.add(s);
+		mipmapWidth.add(width);
+		mipmapHeight.add(height);
 		tx.resize(s);
 		levels = 1;
 	}
@@ -103,26 +103,35 @@ struct TextureUncompressed : public Texture
 		return mipmapHeight[level];
 	}
 
-	void *data() override { return tx.data(); }
+	void *data() override { return tx.begin(); }
 };
 
 }  // namespace Impl
 
+Texture::Texture() {}
 Texture::Texture(int width, int height, VkFormat format) :
 	m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, format)}
 {
 }
 
-Texture::Texture(std::string filename)
+Texture::Texture(String filename)
 {
-	if (filename.find(".dds") != std::string::npos) {
+	if (filename.contains(".dds")) {
 		m_pimpl = std::make_unique<Impl::TextureCompressed>(filename);
 	} else {
 		m_pimpl = std::make_unique<Impl::TextureUncompressed>(filename);
 	}
 }
 
+Texture::Texture(Texture &&other) : m_pimpl(std::move(other.m_pimpl)) {};
+
 Texture::~Texture() = default;
+
+Texture &Texture::operator=(Texture &&other)
+{
+	m_pimpl = std::move(other.m_pimpl);
+	return *this;
+}
 
 uint32_t Texture::width(int level) const
 {

@@ -233,10 +233,12 @@ void parse_file_(Parser &           parser,
 				parse_module_node(parser, state, nodes, moduleNode);
 			} else {
 				nodes.emplace_back();
-				nodes.back().parser_state  = node_state;
-					nodes.back().name = module_prefix + std::string(node_name);
+				nodes.back().parser_state = node_state;
+				nodes.back().name = module_prefix + std::string(node_name);
 				nodes.back().type_string   = node_type;
 				nodes.back().module_prefix = module_prefix;
+				nodes.back().is_override =
+				    node_name.find("/") != std::string::npos;
 
 				parse_key_values(advance(state), nodes.back());
 			}
@@ -287,7 +289,7 @@ void parse_key_values(ParserState &state, Node &node)
 		                                                state.line,
 		                                                state.col,
 		                                                0};
-		advance(state);  // jump over ';'
+		// advance(state);  // jump over ';'
 	}
 }
 }

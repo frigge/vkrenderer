@@ -25,14 +25,14 @@ void findSupportedDeviceExtensions(hashset<String> &   extensions,
 {
 	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
 	for (auto &prop : properties) {
-		extensions.insert(prop.extensionName);
+		extensions.insert(prop.extensionName.data());
 	}
 }
 
 void findSupportedInstanceExtensions(hashset<String> &extensions)
 {
 	auto properties = vk::enumerateInstanceExtensionProperties();
-	for (auto &prop : properties) extensions.insert(prop.extensionName);
+	for (auto &prop : properties) extensions.insert(prop.extensionName.data());
 }
 }  // namespace
 
@@ -95,7 +95,7 @@ Device::Device(uint32_t idx) : defaultDeviceIdx(0)
 	                                                    glfwext + count);
 
 #ifdef DEBUG
-	layers.push_back("VK_LAYER_LUNARG_standard_validation");
+	// layers.push_back("VK_LAYER_LUNARG_standard_validation");
 	layers.push_back("VK_LAYER_KHRONOS_validation");
 	enabledInstanceExtensions.push_back("VK_EXT_debug_utils");
 #endif

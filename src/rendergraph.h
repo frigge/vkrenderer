@@ -1,6 +1,7 @@
 #pragma once
 
 #include "buffer.h"
+#include "image.h"
 #include "accelerationstructure.h"
 #include "texture.h"
 #include "assimploader.h"
@@ -17,10 +18,10 @@
 
 namespace RenderGraph
 {
-uint32_t get_node_idx(const hashmap<std::string, uint32_t> &map,
-                      const char *                          map_name,
-                      std::string_view                      key,
-                      std::string                           error_message = "");
+uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
+                      const char *                     map_name,
+                      std::string_view                 key,
+                      std::string                      error_message = "");
 
 void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -45,7 +46,7 @@ struct AccelerationStructureNode
 	                                bool              update,
 	                                bool              tl_only = false);
 
-	std::string name;
+	String name;
 
 	AccelerationStructure        topLevel;
 	Array<AccelerationStructure> bottomLevels;
@@ -88,13 +89,13 @@ struct DescriptorSetNode
 	          uint32_t          i);
 
 	uint32_t                idx{~0u};
-	std::string             name;
+	String                  name;
 	std::vector<Descriptor> descriptors;
 };
 
 struct VertexAttributeNode
 {
-	std::string             name;
+	String                  name;
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
 	uint32_t                bufferIdx;
@@ -105,7 +106,7 @@ struct ImageNode
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
-	std::string                name;
+	String                     name;
 	std::vector<uint32_t>      idx;
 	uint32_t                   width{0};
 	uint32_t                   height{0};
@@ -166,7 +167,7 @@ struct AssetNode
 
 	std::vector<uint32_t>  vertexAttributes;
 
-	std::string            name;
+	String                 name;
 	std::string            filepath;
 	geometryloader::Scene  objects;
 	uint32_t               indexBufferIdx;
@@ -191,7 +192,7 @@ struct ShaderNode
 
 	uint32_t idx{~0u};
 
-	std::string name;
+	String      name;
 	std::string byteCodeFileName;
 
 	std::vector<uint32_t> byteCode;
@@ -209,7 +210,7 @@ struct BufferNode
 	void create(Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
 
-	std::string            name;
+	String name;
 
 	//TODO move buffers to the Graph's bufferStore
 	std::vector<Buffer>    buffers;
@@ -270,7 +271,7 @@ struct PipelineNode
 
 	Pipeline* getPipeline(Renderer *renderer);
 
-	std::string name;
+	String name;
 
 	uint32_t idx;
 	uint32_t renderPassIdx;
@@ -301,11 +302,12 @@ struct PipelineNode
 	vk::PolygonMode polygonMode;
 
 	float lineWidth{1};
+	bool enabled{true};
 };
 
 struct RenderPassNode
 {
-	RenderPassNode(std::string name, uint32_t width, uint32_t height);
+	RenderPassNode(String name, uint32_t width, uint32_t height);
 
 	void init(Graph *graph, Renderer *renderer);
 
@@ -323,7 +325,7 @@ struct RenderPassNode
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	std::string           name;
+	String                name;
 	std::vector<uint32_t> outputs;
 	bool                  depth{false};
 	uint32_t              depthImageIdx{~0u};
@@ -336,6 +338,7 @@ struct RenderPassNode
 		uint32_t        imageIdx;
 	};
 
+	//TODO should it contain info about the state ? maybe move this to the render queue ?!
 	Array<TransitionInfo> pre_transitions;
 	Array<TransitionInfo> post_transitions;
 
@@ -361,29 +364,29 @@ struct Graph
 	Graph();
 	void configureRenderer(Renderer *renderer);
 	void fillCommandBuffers(Renderer *renderer);
-	void createRenderQueue(RenderQueueElement &queue, std::string entry);
+	void createRenderQueue(RenderQueueElement &queue, const String &entry);
 
 	void buildDependencyList();
 
-	VertexAttributeNode &      getVertexAttributeNode(std::string name);
-	AssetNode &                getAssetNode(std::string name);
-	RenderPassNode &           getRenderPassNode(std::string name);
-	BufferNode &               getBufferNode(std::string name);
-	ShaderNode &               getShaderNode(std::string name);
-	ImageNode &                getImageNode(std::string name);
-	PipelineNode &             getPipelineNode(std::string name);
-	DescriptorSetNode &        getDescriptorSetNode(std::string name);
-	AccelerationStructureNode &getAccelerationStructureNode(std::string name);
+	VertexAttributeNode &      getVertexAttributeNode(const char *name);
+	AssetNode &                getAssetNode(const char *name);
+	RenderPassNode &           getRenderPassNode(const char *name);
+	BufferNode &               getBufferNode(const char *name);
+	ShaderNode &               getShaderNode(const char *name);
+	ImageNode &                getImageNode(const char *name);
+	PipelineNode &             getPipelineNode(const char *name);
+	DescriptorSetNode &        getDescriptorSetNode(const char *name);
+	AccelerationStructureNode &getAccelerationStructureNode(const char *name);
 
-	hashmap<std::string, uint32_t> vertexAttributeNodeMap;
-	hashmap<std::string, uint32_t> assetNodeMap;
-	hashmap<std::string, uint32_t> renderPassNodeMap;
-	hashmap<std::string, uint32_t> bufferNodeMap;
-	hashmap<std::string, uint32_t> shaderNodeMap;
-	hashmap<std::string, uint32_t> imageNodeMap;
-	hashmap<std::string, uint32_t> pipelineNodeMap;
-	hashmap<std::string, uint32_t> descriptorSetNodeMap;
-	hashmap<std::string, uint32_t> accelerationStructureNodeMap;
+	hashmap<String, uint32_t> vertexAttributeNodeMap;
+	hashmap<String, uint32_t> assetNodeMap;
+	hashmap<String, uint32_t> renderPassNodeMap;
+	hashmap<String, uint32_t> bufferNodeMap;
+	hashmap<String, uint32_t> shaderNodeMap;
+	hashmap<String, uint32_t> imageNodeMap;
+	hashmap<String, uint32_t> pipelineNodeMap;
+	hashmap<String, uint32_t> descriptorSetNodeMap;
+	hashmap<String, uint32_t> accelerationStructureNodeMap;
 
 	Array<VertexAttributeNode>       vertexAttributeNodes;
 	Array<AssetNode>                 assetNodes;

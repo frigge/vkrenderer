@@ -127,7 +127,7 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 	for (const auto &node : nodes) {
 		if (node.type != NODETYPE_Buffer) continue;
 		for (const auto &kv : node.settings) {
-			auto &bufferNode = graph.getBufferNode(std::string(node.name));
+			auto &bufferNode = graph.getBufferNode(node.name.c_str());
 			if (kv.key == "size") {
 				size_t size  = std::atoi(std::string(kv.value).data());
 				bufferNode.size = size;
@@ -156,7 +156,7 @@ void parse_acceleration_structure_nodes(Graph &graph, std::vector<Node> &nodes)
 		for (auto &kv : node.settings) {
 			kv.value_parser.str = kv.value;
 			auto &accelerationStructureNode =
-			    graph.getAccelerationStructureNode(std::string(node.name));
+			    graph.getAccelerationStructureNode(node.name.c_str());
 			if (kv.key == "instancedata") {
 				auto idx = get_node_idx(
 				    graph.bufferNodeMap,
@@ -182,7 +182,7 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 {
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_Image) continue;
-		auto &imageNode = graph.getImageNode(std::string(node.name));
+		auto &imageNode = graph.getImageNode(node.name.c_str());
 		for (auto &kv : node.settings) {
 			if (kv.key == "size") {
 				int dim = 0;
@@ -235,8 +235,7 @@ void parse_vertexattribute_nodes(Graph &graph, std::vector<Node> &nodes)
 {
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_VertexAttribute) continue;
-		auto &vertexAttribute =
-		    graph.getVertexAttributeNode(std::string(node.name));
+		auto &vertexAttribute = graph.getVertexAttributeNode(node.name.c_str());
 
 		for (auto &kv : node.settings) {
 			if (kv.key == "format") {
@@ -273,7 +272,7 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_Asset) continue;
 
-		auto &asset = graph.getAssetNode(std::string(node.name));
+		auto &asset = graph.getAssetNode(node.name.c_str());
 		for (auto &kv : node.settings) {
 			if (kv.key == "transformations") {
 				asset.transformationBufferIdx =
@@ -319,7 +318,7 @@ void parse_shader_nodes(Graph &graph, const std::vector<Node> &nodes)
 {
 	for (const auto &node : nodes) {
 		if (node.type != NODETYPE_Shader) continue;
-		auto &shaderNode = graph.getShaderNode(std::string(node.name));
+		auto &shaderNode = graph.getShaderNode(node.name.c_str());
 		for (const auto &kv : node.settings) {
 			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value;
 		}
@@ -331,7 +330,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_DescriptorSet) continue;
 		auto &descriptorSetNode =
-		    graph.getDescriptorSetNode(std::string(node.name));
+		    graph.getDescriptorSetNode(node.name.c_str());
 		for (auto &kv : node.settings) {
 			uint32_t bindingOffset = descriptorSetNode.descriptors.size();
 
@@ -467,7 +466,7 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_Pipeline) continue;
 		for (auto &kv : node.settings) {
-			auto &pipelineNode = graph.getPipelineNode(std::string(node.name));
+			auto &pipelineNode = graph.getPipelineNode(node.name.c_str());
 			if (kv.key == "assets") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -585,7 +584,7 @@ void parse_renderpass_nodes(Graph &            graph,
 {
 	for (auto &node : nodes) {
 		if (node.type != NODETYPE_RenderPass) continue;
-		auto &renderPassNode = graph.getRenderPassNode(std::string(node.name));
+		auto &renderPassNode = graph.getRenderPassNode(node.name.c_str());
 		for (auto &kv : node.settings) {
 			if (kv.key == "depth") {
 				renderPassNode.depth = parse_bool(kv.value);
@@ -680,17 +679,24 @@ void parse_renderpass_nodes(Graph &            graph,
 }
 
 template<typename T>
-void maybe_create_node(Array<T> &                rendergraph_nodes,
-                       hashmap<std::string, uint32_t> &map,
-                       Node &                          parser_node)
+void maybe_create_node(Array<T> &                 rendergraph_nodes,
+                       hashmap<String, uint32_t> &map,
+                       Node &                     parser_node)
 {
-	if (map.contains(parser_node.name))
+	if (map.contains(parser_node.name.c_str()))
 		return;
+
+	if (parser_node.is_override) {
+		std::string msg = fmt::format(
+		    "Overwritten Node {} not previously defined", parser_node.name);
+		throw std::runtime_error(
+		    report_parser_error(parser_node.parser_state, msg));
+	}
 
 	uint32_t idx = rendergraph_nodes.size();
 	rendergraph_nodes.add(T());
-	rendergraph_nodes[idx].name = parser_node.name;
-	map.insert(parser_node.name, idx);
+	rendergraph_nodes[idx].name = parser_node.name.c_str();
+	map.insert(parser_node.name.c_str(), idx);
 }
 
 void parse_graph(Graph &            graph,
@@ -715,14 +721,15 @@ void parse_graph(Graph &            graph,
 		case NODETYPE_RenderPass:
 		{
 			size_t idx;
-			if (graph.renderPassNodeMap.contains(node.name)) {
-				idx = graph.renderPassNodeMap[node.name]; 
+			if (graph.renderPassNodeMap.contains(node.name.c_str())) {
+				idx = graph.renderPassNodeMap[node.name.c_str()]; 
 			}
 			else {
 				idx = graph.renderPassNodes.size();
-				graph.renderPassNodes.add(RenderPassNode(node.name, width, height));
+				graph.renderPassNodes.add(
+				    RenderPassNode(node.name.c_str(), width, height));
 			}
-			graph.renderPassNodeMap.insert(node.name, idx);
+			graph.renderPassNodeMap.insert(node.name.c_str(), idx);
 			break;
 		}
 

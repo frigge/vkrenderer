@@ -99,8 +99,9 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto *draw_data = ImGui::GetDrawData();
 	assert(draw_data);
 
+	auto &fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
 	auto &fontDescriptorSet =
-	    renderer.descriptorSets[graph.getDescriptorSetNode("imgui/imgui").idx];
+	    renderer.descriptorSets[fontDescriptorSetNode.idx];
 
 	// Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
     int fb_width = (int)(draw_data->DisplaySize.x * draw_data->FramebufferScale.x);
@@ -116,7 +117,6 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &posNode = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
-	auto &fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
 
 	if (posBufferNode.buffers[0].ref.size < vertex_size)
 		posBufferNode.buffers[0] =
@@ -203,12 +203,12 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 				cmd.setScissor(0, 1, &scissor);
 
 				//update descriptorset
-				intptr_t descriptorSetIdx =
+				intptr_t descriptorSetNodeIdx =
 					(intptr_t)pcmd->TextureId;
-				if (descriptorSetIdx > 0 &&
-				    descriptorSetIdx < graph.descriptorSetNodes.size()) {
+				if (descriptorSetNodeIdx >= 0 &&
+				    descriptorSetNodeIdx < graph.descriptorSetNodes.size()) {
 					auto &descriptorSetNode =
-					    graph.descriptorSetNodes[descriptorSetIdx];
+					    graph.descriptorSetNodes[descriptorSetNodeIdx];
 
 					descriptorSetNode.bind(
 					    cmd, &graph, &renderer, &pipeline, 0, i);

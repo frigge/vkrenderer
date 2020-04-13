@@ -101,22 +101,22 @@ void Renderer::present(uint32_t imageIndex)
 void Renderer::draw(uint32_t imageIndex)
 {
 	auto cmd = beginRecordCommandBuffer(imageIndex);
-	executeQueue(cmd, queue, imageIndex);
-	endRecordCommandBuffer(cmd);
-
-	vk::SubmitInfo         submitInfo;
-	vk::PipelineStageFlags waitStages =
-	    vk::PipelineStageFlagBits::eColorAttachmentOutput;
-
-	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
-	    .setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&(*imageAvailableSemaphore[currentFrame]))
-	    .setPWaitDstStageMask(&waitStages)
-	    .setSignalSemaphoreCount(1)
-	    .setPSignalSemaphores(&(*renderFinishedSemaphore[currentFrame]));
-
 	try {
+		executeQueue(cmd, queue, imageIndex);
+		endRecordCommandBuffer(cmd);
+
+		vk::SubmitInfo         submitInfo;
+		vk::PipelineStageFlags waitStages =
+		    vk::PipelineStageFlagBits::eColorAttachmentOutput;
+
+		submitInfo.setCommandBufferCount(1)
+		    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
+		    .setWaitSemaphoreCount(1)
+		    .setPWaitSemaphores(&(*imageAvailableSemaphore[currentFrame]))
+		    .setPWaitDstStageMask(&waitStages)
+		    .setSignalSemaphoreCount(1)
+		    .setPSignalSemaphores(&(*renderFinishedSemaphore[currentFrame]));
+
 		ctx.graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
 		present(imageIndex);
 	} catch (vk::OutOfDateKHRError &) {

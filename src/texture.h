@@ -3,6 +3,9 @@
 #include "vulkan_include.h"
 #include <memory>
 
+#include "str.h"
+#include "list.h"
+
 namespace Impl
 {
 struct Texture;
@@ -11,9 +14,15 @@ struct Texture;
 class Texture
 {
 public:
+	Texture();
+
 	Texture(int width, int height, VkFormat format);
-	Texture(std::string filename);
+	Texture(Texture &&other);
+
+	Texture(String filename);
 	~Texture();
+
+	Texture & operator=(Texture &&other);
 
 	uint32_t levels() const;
 	uint32_t size(int level=-1) const;
