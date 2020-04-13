@@ -84,6 +84,13 @@ struct Image
 		    .setFormat(format)
 		    .setSubresourceRange({aspect, 0, 1, 0, 1});
 
+		if (format == vk::Format::eR32Sfloat) {
+			viewInfo.components.r = vk::ComponentSwizzle::eR;
+			viewInfo.components.g = vk::ComponentSwizzle::eR;
+			viewInfo.components.b = vk::ComponentSwizzle::eR;
+			viewInfo.components.a = vk::ComponentSwizzle::eR;
+		}
+
 		view = device.createImageView(viewInfo);
 	}
 
