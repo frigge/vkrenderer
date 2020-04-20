@@ -1,5 +1,6 @@
 #pragma once
 
+#include "str.h"
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,7 +46,8 @@ struct Parser
 	std::vector<ParserState> parser_states;
 };
 
-std::string report_parser_error(const ParserState &state, const std::string msg);
+String report_parser_error(const ParserState &state, const std::string msg);
+void   report_error_and_exit(const String &str);
 ParserState &    advance(ParserState &state);
 bool             parse_bool(std::string_view val);
 bool             is_end_of_token(char c);

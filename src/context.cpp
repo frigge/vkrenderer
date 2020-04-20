@@ -25,14 +25,14 @@ void findSupportedDeviceExtensions(hashset<String> &   extensions,
 {
 	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
 	for (auto &prop : properties) {
-		extensions.insert(prop.extensionName.data());
+		extensions.insert(prop.extensionName);
 	}
 }
 
 void findSupportedInstanceExtensions(hashset<String> &extensions)
 {
 	auto properties = vk::enumerateInstanceExtensionProperties();
-	for (auto &prop : properties) extensions.insert(prop.extensionName.data());
+	for (auto &prop : properties) extensions.insert(prop.extensionName);
 }
 }  // namespace
 

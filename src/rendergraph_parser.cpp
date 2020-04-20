@@ -34,8 +34,9 @@ NodeType parse_node_type(const Node &node)
 	if (node.type_string == "AccelerationStructure")
 		return NODETYPE_AccelerationStructure;
 
-	auto msg = fmt::format("Unknown Node Type: {}", node.type_string);
-	throw std::runtime_error(report_parser_error(node.parser_state, msg));
+	String msg;
+	msg.format("Unknown Node Type: %s", node.type_string.c_str());
+	report_error_and_exit(report_parser_error(node.parser_state, msg.begin()));
 }
 
 vk::Format parse_format(std::string_view str)
@@ -53,8 +54,8 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
-	auto msg = fmt::format("Unknown format: {}", str);
-	throw std::runtime_error(msg);
+	printf("Unknown format: %s\n", std::string(str).c_str());
+	exit(EXIT_FAILURE);
 }
 
 vk::IndexType parse_indextype(std::string_view str)
@@ -62,8 +63,8 @@ vk::IndexType parse_indextype(std::string_view str)
 	if (str == "uint32") return vk::IndexType::eUint32;
 	if (str == "uint16") return vk::IndexType::eUint16;
 
-	auto msg = fmt::format("Unknown index type: {}", str);
-	throw std::runtime_error(msg);
+	printf("Unknown index type: %s\n", std::string(str).c_str());
+	exit(EXIT_FAILURE);
 }
 
 vk::BlendFactor parse_blendfactor(std::string_view str)
@@ -73,8 +74,8 @@ vk::BlendFactor parse_blendfactor(std::string_view str)
 	if (str == "zero") return vk::BlendFactor::eZero;
 	if (str == "one") return vk::BlendFactor::eOne;
 
-	auto msg = fmt::format("Unknown blend factor: {}", str);
-	throw std::runtime_error(msg);
+	printf("Unknown blend factor: %s\n", std::string(str).c_str());
+	exit(EXIT_FAILURE);
 }
 
 PipelineType parse_pipeline_type(std::string_view str)
@@ -83,8 +84,8 @@ PipelineType parse_pipeline_type(std::string_view str)
 	if (str == "compute") return PipelineType::Compute;
 	if (str == "raytracing") return PipelineType::Raytracing;
 
-	auto msg = fmt::format("Unknown Pipeline type: {}", str);
-	throw std::runtime_error(msg);
+	printf("Unknown Pipeline type: %s\n", std::string(str).c_str());
+	exit(EXIT_FAILURE);
 }
 
 vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, std::string_view str)
@@ -99,8 +100,9 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, std::string_view 
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
 	if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
 
-	auto msg = fmt::format("Unknown Shader Stage: {}", str);
-	throw std::runtime_error(report_parser_error(state, msg));
+	String msg;
+	msg.format("Unknown Shader Stage: %s", std::string(str).c_str());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
 	return vk::ShaderStageFlagBits::eVertex;
 }
 
@@ -142,8 +144,10 @@ void parse_buffer_nodes(Graph &graph, const std::vector<Node> &nodes)
 				bufferNode.host_visible = parse_bool(kv.value);
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -162,7 +166,7 @@ void parse_acceleration_structure_nodes(Graph &graph, std::vector<Node> &nodes)
 				    graph.bufferNodeMap,
 				    "BufferNode",
 				    node.module_prefix + std::string(kv.value).data(),
-				    report_parser_error(kv.value_parser, ""));
+				    report_parser_error(kv.value_parser, "").begin());
 
 				graph.bufferNodes[idx].usage |= VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
 				accelerationStructureNode.instanceDataIdx = idx;
@@ -172,7 +176,7 @@ void parse_acceleration_structure_nodes(Graph &graph, std::vector<Node> &nodes)
 				    graph.assetNodeMap,
 				    "AssetNode",
 				    node.module_prefix + std::string(kv.value).data(),
-				    report_parser_error(kv.value_parser, ""));
+				    report_parser_error(kv.value_parser, "").begin());
 			}
 		}
 	}
@@ -195,7 +199,7 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 					case 1: imageNode.height = value; break;
 					case 2: imageNode.depth = value; break;
 					default:
-						throw std::runtime_error(report_parser_error(
+						report_error_and_exit(report_parser_error(
 						    kv.value_parser, "Too many dimensions"));
 					}
 				}
@@ -224,8 +228,10 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 				imageNode.inherit_swapchain_resolution = parse_bool(kv.value);
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -253,15 +259,17 @@ void parse_vertexattribute_nodes(Graph &graph, std::vector<Node> &nodes)
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
 				                 node.module_prefix + std::string(bufferName),
-				                 report_parser_error(kv.value_parser, ""));
+				                 report_parser_error(kv.value_parser, "").begin());
 
 				auto &bufferNode = graph.bufferNodes[vertexAttribute.bufferIdx];
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT |
 				                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -279,14 +287,14 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
 				                 node.module_prefix + std::string(kv.value),
-				                 report_parser_error(kv.value_parser, ""));
+				                 report_parser_error(kv.value_parser, "").begin());
 			}
 			else if (kv.key == "index_buffer") {
 				asset.indexBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
 				                 node.module_prefix + std::string(kv.value),
-				                 report_parser_error(kv.value_parser, ""));
+				                 report_parser_error(kv.value_parser, "").begin());
 
 				auto &indexBufferNode = graph.bufferNodes[asset.indexBufferIdx];
 				indexBufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT |
@@ -303,12 +311,14 @@ void parse_asset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    get_node_idx(graph.vertexAttributeNodeMap,
 					                 "VertexAttributeNode",
 					                 node.module_prefix + std::string(name),
-					                 report_parser_error(kv.value_parser, "")));
+					                 report_parser_error(kv.value_parser, "").begin()));
 				}
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -342,7 +352,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    "BufferNode",
 					    node.module_prefix +
 					        std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    report_parser_error(kv.value_parser, "").begin());
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
@@ -368,7 +378,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    get_node_idx(graph.bufferNodeMap,
 					                 "BufferNode",
 					                 node.module_prefix + name,
-					                 report_parser_error(kv.value_parser, ""));
+					                 report_parser_error(kv.value_parser, "").begin());
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
@@ -396,7 +406,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
 					                 node.module_prefix + name,
-					                 report_parser_error(kv.value_parser, ""));
+					                 report_parser_error(kv.value_parser, "").begin());
 
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 					descriptorSetNode.descriptors.push_back(
@@ -417,7 +427,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
 					                 node.module_prefix + name,
-					                 report_parser_error(kv.value_parser, ""));
+					                 report_parser_error(kv.value_parser, "").begin());
 
 					// graph.imageNodes[imageIdx].storage = true;
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
@@ -438,15 +448,17 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					    {get_node_idx(graph.accelerationStructureNodeMap,
 					                  "AccelerationStructureNode",
 					                  node.module_prefix + name,
-					                  report_parser_error(kv.value_parser, "")),
+					                  report_parser_error(kv.value_parser, "").begin()),
 					     bindingOffset++,
 					     vk::DescriptorType::eAccelerationStructureNV,
 					     shaderStages});
 				}
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -457,8 +469,9 @@ vk::PolygonMode parse_polygon_mode(ParserState &state, std::string_view str)
 	if (str == "fill") { return vk::PolygonMode::eFill; }
 	if (str == "line") { return vk::PolygonMode::eLine; }
 	if (str == "point") { return vk::PolygonMode::ePoint; }
-	throw std::runtime_error(report_parser_error(
-	    state, fmt::format("Unknown Polygon Mode: {}", str)));
+	String msg;
+	msg.format("Unknown Polygon Mode: %s", std::string(str).c_str());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
 }
 
 void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
@@ -473,8 +486,9 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					uint32_t assetNodeIdx = get_node_idx(
 					    graph.assetNodeMap,
 					    "AssetNode",
-					    node.module_prefix + std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    node.module_prefix +
+					        std::string(parse_next_token(kv.value_parser)),
+					    report_parser_error(kv.value_parser, "").begin());
 					pipelineNode.assets.emplace_back(assetNodeIdx);
 				}
 			}
@@ -514,16 +528,16 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					    "Shader",
 					    node.module_prefix +
 					        std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    report_parser_error(kv.value_parser, "").begin());
 
 					auto stage_parser = kv.value_parser;
 					if (kv.value_parser.str[kv.value_parser.i] != ':')
-						throw std::runtime_error(report_parser_error(
+						report_error_and_exit(report_parser_error(
 						    kv.value_parser, "missing shader stage"));
 					stage_parser.str =
 					    parse_next_token(advance(kv.value_parser));
 					if (kv.value_parser.str[kv.value_parser.i] != ':')
-						throw std::runtime_error(report_parser_error(
+						report_error_and_exit(report_parser_error(
 						    kv.value_parser, "missing entry point"));
 					auto entry = parse_next_token(advance(kv.value_parser));
 					pipelineNode.shaders.push_back(
@@ -550,13 +564,15 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					    "DescriptorSet",
 					    node.module_prefix +
 					        std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    report_parser_error(kv.value_parser, "").begin());
 					pipelineNode.descriptorSets.push_back(idx);
 				}
 			}
 			else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -571,8 +587,9 @@ vk::ImageLayout parse_image_layout(ParserState state, std::string_view str)
 	if (str == "general")
 		return vk::ImageLayout::eGeneral;
 
-	auto msg = fmt::format("Unknown Image Layout: \"{}\"", str);
-	throw std::runtime_error(report_parser_error(state, msg));
+	String msg;
+	msg.format("Unknown Image Layout: \"%s\"", std::string(str).c_str());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
 
 	return vk::ImageLayout::eUndefined;
 }
@@ -593,7 +610,7 @@ void parse_renderpass_nodes(Graph &            graph,
 				    get_node_idx(graph.imageNodeMap,
 				                 "ImageNode",
 				                 node.module_prefix + std::string(kv.value),
-				                 report_parser_error(kv.value_parser, ""));
+				                 report_parser_error(kv.value_parser, "").begin());
 				auto &imageNode = graph.imageNodes[renderPassNode.depthImageIdx];
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 				imageNode.inherit_swapchain_resolution = true;
@@ -617,7 +634,7 @@ void parse_renderpass_nodes(Graph &            graph,
 					    "RenderPass",
 					    node.module_prefix +
 					        std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    report_parser_error(kv.value_parser, "").begin());
 					renderPassNode.dependencies.add(depIdx);
 				}
 			}
@@ -648,7 +665,7 @@ void parse_renderpass_nodes(Graph &            graph,
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
 					                 node_name,
-					                 report_parser_error(kv.value_parser, ""));
+					                 report_parser_error(kv.value_parser, "").begin());
 
 					auto &imageNode = graph.imageNodes[imageNodeIdx];
 					// imageNode.color_attachment = true;
@@ -667,12 +684,14 @@ void parse_renderpass_nodes(Graph &            graph,
 					    "PipelineNode",
 					    node.module_prefix +
 					        std::string(parse_next_token(kv.value_parser)),
-					    report_parser_error(kv.value_parser, ""));
+					    report_parser_error(kv.value_parser, "").begin());
 					renderPassNode.pipelines.push_back(pipeline_idx);
 				}
 			} else {
-				throw std::runtime_error(report_parser_error(
-				    kv.value_parser, fmt::format("Unknown Key: {}", kv.key)));
+				String msg;
+				msg.format("Unknown key: %s", kv.key.c_str());
+				report_error_and_exit(
+				    report_parser_error(kv.value_parser, msg.begin()));
 			}
 		}
 	}
@@ -687,10 +706,11 @@ void maybe_create_node(Array<T> &                 rendergraph_nodes,
 		return;
 
 	if (parser_node.is_override) {
-		std::string msg = fmt::format(
-		    "Overwritten Node {} not previously defined", parser_node.name);
-		throw std::runtime_error(
-		    report_parser_error(parser_node.parser_state, msg));
+		String msg;
+		msg.format("Overwritten Node %s not previously defined",
+		           parser_node.name.c_str());
+		report_error_and_exit(
+		    report_parser_error(parser_node.parser_state, msg.begin()));
 	}
 
 	uint32_t idx = rendergraph_nodes.size();

@@ -8,7 +8,6 @@
 #include "glm_include.h"
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <fmt/format.h>
 #include "debug_helper.h"
 
 #include "pipeline.h"

@@ -65,7 +65,9 @@ private:
 			auto*       mesh = scene->mMeshes[n->mMeshes[i]];
 			std::string name;
 			if (n->mNumMeshes > 1) {
-				name = fmt::format("{}_mesh{}", n->mName.C_Str(), i);
+				String strname;
+				strname.format("%s_mesh%i", n->mName.C_Str(), i);
+				name = strname.begin();
 			}
 			else {
 				name = n->mName.C_Str();

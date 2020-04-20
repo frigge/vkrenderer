@@ -52,11 +52,11 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
 {
 	String k = StringView(&key[0], key.size());
 	if (!map.contains(k)) {
-		std::string msg =
-		    fmt::format(error_message + "No {} Node named \"{}\" found",
-		                map_name,
-		                std::string(key));
-		throw std::runtime_error(msg);
+		printf("%s No %s Node named \"%s\" found",
+		       error_message.c_str(),
+		       map_name,
+		       std::string(key).c_str());
+		exit(EXIT_FAILURE);
 	}
 	return map[k];
 }
@@ -684,8 +684,8 @@ void ShaderNode::readShader(std::string filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
-		throw std::runtime_error(
-		    fmt::format("could not open shader file {}", filepath));
+		printf("ERROR: could not open shader file %s", filepath.c_str());
+		exit(EXIT_FAILURE);
 	}
 
 	uint32_t size = file.tellg();
@@ -1241,9 +1241,8 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
 {
 	if (!vertexAttributeNodeMap.contains(name)) {
-		auto msg =
-		    fmt::format("ERROR: No VertexAttributeNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No VertexAttributeNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
 }
@@ -1251,8 +1250,8 @@ VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
 AssetNode& Graph::getAssetNode(const char *name)
 {
 	if (!assetNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No AssetNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No AssetNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return assetNodes[assetNodeMap[name]];
 }
@@ -1260,8 +1259,8 @@ AssetNode& Graph::getAssetNode(const char *name)
 RenderPassNode& Graph::getRenderPassNode(const char *name)
 {
 	if (!renderPassNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No RenderPassNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No RenderPassNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return renderPassNodes[renderPassNodeMap[name]];
 }
@@ -1269,8 +1268,8 @@ RenderPassNode& Graph::getRenderPassNode(const char *name)
 BufferNode& Graph::getBufferNode(const char *name)
 {
 	if (!bufferNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No BufferNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No BufferNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
 }
@@ -1278,8 +1277,8 @@ BufferNode& Graph::getBufferNode(const char *name)
 ShaderNode& Graph::getShaderNode(const char *name)
 {
 	if (!shaderNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No ShaderNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No ShaderNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return shaderNodes[shaderNodeMap[name]];
 }
@@ -1287,8 +1286,8 @@ ShaderNode& Graph::getShaderNode(const char *name)
 ImageNode& Graph::getImageNode(const char *name)
 {
 	if (!imageNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No ImageNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No ImageNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return imageNodes[imageNodeMap[name]];
 }
@@ -1296,8 +1295,8 @@ ImageNode& Graph::getImageNode(const char *name)
 PipelineNode &Graph::getPipelineNode(const char *name)
 {
 	if (!pipelineNodeMap.contains(name)) {
-		auto msg = fmt::format("ERROR: No PipelineNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No PipelineNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return pipelineNodes[pipelineNodeMap[name]];
 }
@@ -1305,9 +1304,8 @@ PipelineNode &Graph::getPipelineNode(const char *name)
 DescriptorSetNode& Graph::getDescriptorSetNode(const char *name)
 {
 	if (!descriptorSetNodeMap.contains(name)) {
-		auto msg =
-		    fmt::format("ERROR: No DescriptorSetNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No DescriptorSetNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
 }
@@ -1315,9 +1313,8 @@ DescriptorSetNode& Graph::getDescriptorSetNode(const char *name)
 AccelerationStructureNode& Graph::getAccelerationStructureNode(const char *name)
 {
 	if (!accelerationStructureNodeMap.contains(name)) {
-		auto msg = fmt::format(
-		    "ERROR: No AccelerationStructureNode named {} found", name);
-		throw std::runtime_error(msg);
+		printf("ERROR: No AccelerationStructureNode named %s found\n", name);
+		exit(EXIT_FAILURE);
 	}
 	return accelerationStructureNodes[accelerationStructureNodeMap[name]];
 }

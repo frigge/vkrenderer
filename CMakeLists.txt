@@ -62,6 +62,7 @@ set(files
   )
 
 option(BUILD_TEST_APP "build test application" OFF)
+add_definitions("-fPIC")
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   message("Debug Build")
@@ -78,10 +79,7 @@ set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
 #link_directories(${ASSIMP_LIBRARY_DIRS})
 
-target_link_libraries(vkr PUBLIC
-  ${ASSIMP_LIBRARIES}
-  ${Vulkan_LIBRARIES}
-  fmt::fmt)
+target_link_libraries(vkr PUBLIC ${ASSIMP_LIBRARIES} ${Vulkan_LIBRARIES})
 
 message("Vulkan_LIBRARIES = ${Vulkan_LIBRARIES}")
 

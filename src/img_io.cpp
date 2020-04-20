@@ -21,8 +21,8 @@ std::vector<uint8_t> loadFloat(
 	auto *data = stbi_loadf(filename.c_str(), w, h, channels, nchannels);
 
 	if (*channels != nchannels || !data || !*w || !*h) {
-		auto msg = fmt::format("Failed to load image %s\n", filename);
-		throw std::runtime_error(msg);
+		printf("Failed to load image %s\n", filename.c_str());
+		exit(EXIT_FAILURE);
 	}
 
 	std::vector<uint8_t> ret(*w * *h * sizeof(float) * *channels);
@@ -39,8 +39,8 @@ std::vector<uint8_t> loadByte(
 {
 	auto *data = stbi_load(filename.c_str(), w, h, channels, nchannels);
 	if (*channels != nchannels || !data || !*w || !*h) {
-		auto msg = fmt::format("Failed to load image %s\n", filename);
-		throw std::runtime_error(msg);
+		printf("Failed to load image %s\n", filename.c_str());
+		exit(EXIT_FAILURE);
 	}
 	std::vector<uint8_t> ret(*w * *h * *channels);
 	std::copy(data, data + *w * *h * nchannels, ret.begin());

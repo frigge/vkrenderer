@@ -1,7 +1,7 @@
 #include <cctype>
 #include <string>
 #include <fstream>
-#include <fmt/format.h>
+#include <cassert>
 #include "parser_base.h"
 
 namespace cfg
@@ -35,22 +35,34 @@ ParserState& advance(ParserState &state)
 	return state;
 }
 
-std::string report_parser_error(const ParserState &state, const std::string msg)
+String report_parser_error(const ParserState &state, const std::string msg)
 {
-	std::string module_msg;
+	StringBuilder module_msg_builder;
 	uint32_t prev = state.prev_state_idx;
 	while (prev != ~0u && !state.parser->parser_states[prev].filename.empty()) {
 		const ParserState &ps = state.parser->parser_states[prev];
-		module_msg += fmt::format(
-		    "module included at: {}:{}:{}\n", ps.filename, ps.line, ps.col);
+		String msg;
+		msg.format(
+		    "module included at: %s:%i:%i\n", ps.filename, ps.line, ps.col);
+		module_msg_builder.list.add(msg);
 		prev = ps.prev_state_idx;
 	}
-	return fmt::format("\n{}[{}:{}:{}] ERROR: {}",
-	                   module_msg,
-	                   state.filename,
-	                   state.line,
-	                   state.col,
-	                   msg);
+
+	String module_msg = module_msg_builder.build();
+	String ret;
+	ret.format("\n%s[%s:%i:%i] ERROR: %s",
+	           module_msg.begin(),
+	           state.filename.c_str(),
+	           state.line,
+	           state.col,
+	           msg.c_str());
+	return ret;
+}
+
+void report_error_and_exit(const String &str)
+{
+	printf("%s\n", str.begin());
+	exit(EXIT_FAILURE);
 }
 
 bool parse_bool(std::string_view val)
@@ -101,8 +113,7 @@ std::string_view peek_next_token(ParserState state)
 std::string_view parse_next_token(ParserState &state)
 {
 	if (state.i >= state.str.size()) {
-		throw std::runtime_error(
-		    report_parser_error(state, "Unexpected end of parser input"));
+		report_error_and_exit(report_parser_error(state, "Unexpected end of parser input"));
 	}
 	assert(state.i < state.str.size());
 	consume_all_ignorable(state);
@@ -190,9 +201,10 @@ void parse_file_(Parser &           parser,
 	std::ifstream graph_file(filename, std::ios_base::ate);
 
 	if (!graph_file) {
-		throw std::runtime_error(report_parser_error(
-		    parser.parser_states[prev_state_idx],
-		    fmt::format("Graph file \"{}\" not found", filename)));
+		String err;
+		err.format("Graph file \"%s\" not found", filename.c_str());
+		report_error_and_exit(report_parser_error(
+		    parser.parser_states[prev_state_idx], err.begin()));
 	}
 
 	size_t end = graph_file.tellg();
@@ -272,11 +284,12 @@ void parse_key_values(ParserState &state, Node &node)
 		if (t != "=") {
 			state.i -= t.size();
 			state.col -= t.size();
-			std::string err = fmt::format(
+			String err;
+			err.format(
 			    "Unexpected token; expected '=', "
-			    "but got '{}'",
+			    "but got '%c'",
 			    t);
-			throw std::runtime_error(report_parser_error(state, err));
+			report_error_and_exit(report_parser_error(state, err.begin()));
 		}
 		advance(state);  // jump over '='
 		consume_all_ignorable(state);

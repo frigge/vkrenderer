@@ -6,7 +6,6 @@
 #include "hashmap.h"
 #include "hashset.h"
 #include "glm_include.h"
-#include <fmt/core.h>
 #include "iostream"
 
 template<typename Key, typename Value, size_t buffersize>
@@ -121,7 +120,7 @@ void print_helper(const T &first, const Args&... tail)
 	print_helper(tail...);
 }
 
-#define dbreached fmt::print("reached {}:{}\n", __PRETTY_FUNCTION__, __LINE__)
+#define dbreached printf("reached %s:%s\n", __PRETTY_FUNCTION__, __LINE__)
 
 #define dbarg(x) fmt::format("{}: {}", #x, x)
 
@@ -131,11 +130,11 @@ void print_helper(const T &first, const Args&... tail)
 #define FUNCTION_SIGNATURE __PRETTY_FUNCTION__
 #endif
 #ifdef DEBUG
-#define dbout(...)                                                     \
-	do {                                                               \
-		fmt::print("{}:{}\n\t", FUNCTION_SIGNATURE , __LINE__);	   \
-		print_helper(__VA_ARGS__);                                     \
-		fmt::print("\n");	   \
+#define dbout(...)                                         \
+	do {                                                   \
+		printf("%s:%i\n\t", FUNCTION_SIGNATURE, __LINE__); \
+		print_helper(__VA_ARGS__);                         \
+		printf("\n");                                      \
 	} while (0)
 #else
 #define dbout(...) /**/
