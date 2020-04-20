@@ -755,9 +755,11 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 
 }
 
-void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
+bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
-	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
+	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing"))
+		return false;
+
 	idx = renderer->raytracingPipelines.size();
 	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
 	auto &pipeline = renderer->raytracingPipelines.back();
@@ -770,6 +772,7 @@ void PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	}
 
 	pipeline.maxRecursionDepth = maxRecursionDepth;
+	return true;
 }
 
 void PipelineNode::init(Graph *   graph,
@@ -791,7 +794,7 @@ void PipelineNode::init(Graph *   graph,
 	}
 	case PipelineType::Raytracing:
 	{
-		initAsRaytracingPipeline(graph, renderer);
+		if (!initAsRaytracingPipeline(graph, renderer)) break;
 		p = &renderer->raytracingPipelines[idx];
 		break;
 	}

@@ -248,7 +248,7 @@ struct PipelineNode
 
 	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
 	void initAsComputePipeline(Graph *graph, Renderer *renderer);
-	void initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
+	bool initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
 
 	void create(Graph *graph, Renderer *renderer);
 

@@ -8,7 +8,6 @@
 
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
-#include <GLFW/glfw3.h>
 #include "glm_include.h"
 
 #define DEFINE_DBNL
@@ -85,14 +84,11 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 	return VK_FALSE;
 }
 
-Device::Device(uint32_t idx) : defaultDeviceIdx(0)
+Device::Device(const char **extensions, const size_t extenstionsCount, uint32_t idx) : defaultDeviceIdx(0)
 {
-	uint32_t     count;
-	const char **glfwext = glfwGetRequiredInstanceExtensions(&count);
-
 	findSupportedInstanceExtensions(instanceExtensions);
-	std::vector<const char *> enabledInstanceExtensions(glfwext,
-	                                                    glfwext + count);
+	std::vector<const char *> enabledInstanceExtensions(extensions,
+	                                                    extensions + extenstionsCount);
 
 #ifdef DEBUG
 	layers.push_back("VK_LAYER_LUNARG_standard_validation");

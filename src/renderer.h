@@ -22,6 +22,8 @@ struct RenderQueueElement
 
 struct Renderer
 {
+	Renderer(const char **extensions, const size_t extCount);
+	
 	void init();
 	void resize();
 	void reset();

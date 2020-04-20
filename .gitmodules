@@ -15,7 +15,7 @@
 	url = https://github.com/c42f/tinyformat
 [submodule "libs/include/container"]
 	path = libs/include/container
-	url = git@gitlab.com:frigge/container.git
+	url = https://gitlab.com/frigge/container.git
 [submodule "libs/include/fmt"]
 	path = libs/include/fmt
 	url = https://github.com/fmtlib/fmt
