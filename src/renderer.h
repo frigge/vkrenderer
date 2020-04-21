@@ -1,26 +1,27 @@
 #pragma once
 
+#include "context.h"
+
 #include "renderpass.h"
 #include "pipeline.h"
 #include "assimploader.h"
-#include "context.h"
 #include "list.h"
 
 //TODO finish, not used as of now
-struct SubmissionQueueElement
+struct VKR_DLL_EXPORT SubmissionQueueElement
 {
 	vk::UniqueSemaphore semaphore;
 	vk::UniqueFence fence;
 };
 
-struct RenderQueueElement
+struct VKR_DLL_EXPORT RenderQueueElement
 {
 	Array<uint32_t>     queue;
 	RenderQueueElement *next{nullptr};
 	bool                enabled{true};
 };
 
-struct Renderer
+struct VKR_DLL_EXPORT Renderer
 {
 	Renderer(const char **extensions, const size_t extCount);
 	

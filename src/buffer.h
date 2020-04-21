@@ -9,7 +9,7 @@ struct BufferRef
 	size_t     size;
 };
 
-struct Buffer
+struct VKR_DLL_EXPORT Buffer
 {
 	Buffer() = default;
 
@@ -89,7 +89,7 @@ struct Buffer
 	VmaVulkanAllocator       vma_allocator{nullptr};
 };
 
-struct StagingBuffer : Buffer
+struct VKR_DLL_EXPORT StagingBuffer : Buffer
 {
 	template<typename Allocator>
 	StagingBuffer(Allocator allocator,
@@ -103,7 +103,7 @@ struct StagingBuffer : Buffer
 	}
 };
 
-struct BufferMapper
+struct VKR_DLL_EXPORT BufferMapper
 {
 	Buffer &   buffer;
 	vk::Device device;
@@ -128,7 +128,7 @@ struct BufferMapper
     }
 };
 
-struct VertexBuffer : Buffer
+struct VKR_DLL_EXPORT VertexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
@@ -145,7 +145,7 @@ struct VertexBuffer : Buffer
 	}
 };
 
-struct IndexBuffer : Buffer
+struct VKR_DLL_EXPORT IndexBuffer : Buffer
 {
 	using Buffer::Buffer;
 
@@ -162,7 +162,7 @@ struct IndexBuffer : Buffer
 	}
 };
 
-struct UniformBuffer : Buffer
+struct VKR_DLL_EXPORT UniformBuffer : Buffer
 {
 	using Buffer::Buffer;
 
@@ -178,7 +178,7 @@ struct UniformBuffer : Buffer
 	}
 };
 
-struct CommandBuffer
+struct VKR_DLL_EXPORT CommandBuffer
 {
 	vk::Device        device;
 	vk::CommandPool   pool;
@@ -246,7 +246,7 @@ struct CommandBuffer
 	}
 };
 
-struct OneShotCommandBuffer : CommandBuffer
+struct VKR_DLL_EXPORT OneShotCommandBuffer : CommandBuffer
 {
 	OneShotCommandBuffer(vk::Device      device,
 	                     vk::CommandPool pool,
