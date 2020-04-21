@@ -31,7 +31,7 @@ struct Pass
 	std::vector<vk::UniqueCommandBuffer> commandBuffers;
 };
 
-struct VKR_DLL_EXPORT RenderPass : Pass
+struct RenderPass : Pass
 {
 	RenderPass() = default;
 	RenderPass(std::string name);

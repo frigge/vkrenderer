@@ -11,7 +11,7 @@ namespace Impl
 struct Texture;
 }
 
-class VKR_DLL_EXPORT Texture
+class Texture
 {
 public:
 	Texture();

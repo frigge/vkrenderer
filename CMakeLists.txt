@@ -39,6 +39,8 @@ endif()
 add_definitions("-fPIC")
 add_library(vkr ${files} ${tracy_files})
 
+target_compile_definitions(vkr PRIVATE -DVKR_LIB -DDEBUG)
+
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})

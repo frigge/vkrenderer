@@ -8,20 +8,20 @@
 #include "list.h"
 
 //TODO finish, not used as of now
-struct VKR_DLL_EXPORT SubmissionQueueElement
+struct SubmissionQueueElement
 {
 	vk::UniqueSemaphore semaphore;
 	vk::UniqueFence fence;
 };
 
-struct VKR_DLL_EXPORT RenderQueueElement
+struct RenderQueueElement
 {
 	Array<uint32_t>     queue;
 	RenderQueueElement *next{nullptr};
 	bool                enabled{true};
 };
 
-struct VKR_DLL_EXPORT Renderer
+struct Renderer
 {
 	Renderer(const char **extensions, const size_t extCount);
 	

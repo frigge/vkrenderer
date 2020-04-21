@@ -23,7 +23,7 @@ uint32_t VKR_DLL_EXPORT get_node_idx(const hashmap<String, uint32_t> &map,
                       std::string_view                 key,
                       std::string                      error_message = "");
 
-void VKR_DLL_EXPORT uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 #define MAX_TEXTURES 256
     struct TextureIndices
@@ -34,7 +34,7 @@ void VKR_DLL_EXPORT uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 struct Graph;
 
-struct VKR_DLL_EXPORT AccelerationStructureNode
+struct AccelerationStructureNode
 {
 	void init(Graph *graph, Renderer *renderer);
 
@@ -62,13 +62,13 @@ struct VKR_DLL_EXPORT AccelerationStructureNode
 	uint32_t asset{~0u};
 };
 
-enum class VKR_DLL_EXPORT PipelineType {
+enum class PipelineType {
 	Graphics,
 	Compute,
 	Raytracing
 };
 
-struct VKR_DLL_EXPORT DescriptorSetNode
+struct DescriptorSetNode
 {
 	struct Descriptor
 	{
@@ -93,7 +93,7 @@ struct VKR_DLL_EXPORT DescriptorSetNode
 	std::vector<Descriptor> descriptors;
 };
 
-struct VKR_DLL_EXPORT VertexAttributeNode
+struct VertexAttributeNode
 {
 	String                  name;
 	uint32_t                size{0};
@@ -101,7 +101,7 @@ struct VKR_DLL_EXPORT VertexAttributeNode
 	uint32_t                bufferIdx;
 };
 
-struct VKR_DLL_EXPORT ImageNode
+struct ImageNode
 {
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
@@ -121,9 +121,9 @@ struct VKR_DLL_EXPORT ImageNode
 	bool per_swapchain_image{false};
 };
 
-struct VKR_DLL_EXPORT RenderPassNode;
+struct RenderPassNode;
 
-struct VKR_DLL_EXPORT AssetNode
+struct AssetNode
 {
 	void initGeometry(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
@@ -185,7 +185,7 @@ struct VKR_DLL_EXPORT AssetNode
 	std::vector<BufferRef> txIndicesBufferRefs;
 };
 
-struct VKR_DLL_EXPORT ShaderNode
+struct ShaderNode
 {
 	void readShader(std::string filepath);
 	void init(Renderer *renderer);
@@ -198,14 +198,14 @@ struct VKR_DLL_EXPORT ShaderNode
 	std::vector<uint32_t> byteCode;
 };
 
-enum class VKR_DLL_EXPORT BufferType
+enum class BufferType
 {
 	None,
 	Uniform,
 	Storage
 };
 
-struct VKR_DLL_EXPORT BufferNode
+struct BufferNode
 {
 	void create(Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
@@ -222,7 +222,7 @@ struct VKR_DLL_EXPORT BufferNode
 	bool                   host_visible{false};
 };
 
-struct VKR_DLL_EXPORT PipelineNode
+struct PipelineNode
 {
 	void init(Graph *graph, Renderer *renderer);
 	void execute(Graph *           graph,
@@ -305,7 +305,7 @@ struct VKR_DLL_EXPORT PipelineNode
 	bool enabled{true};
 };
 
-struct VKR_DLL_EXPORT RenderPassNode
+struct RenderPassNode
 {
 	RenderPassNode(String name, uint32_t width, uint32_t height);
 
@@ -359,7 +359,7 @@ struct ImageUsage
 	vk::ImageLayout neededLayout;
 };
 
-struct VKR_DLL_EXPORT Graph
+struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);

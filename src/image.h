@@ -24,7 +24,7 @@ inline ImageTransition defaultTransition()
 							   vk::ImageLayout::eGeneral};
 }
 
-struct VKR_DLL_EXPORT Image
+struct Image
 {
 	Image() = default;
 

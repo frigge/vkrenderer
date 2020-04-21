@@ -6,10 +6,10 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
-#ifdef MT_CORE_LIB
-#define MT_DLL_EXPORT __declspec(dllexport)
+#ifdef VKR_LIB
+#define VKR_DLL_EXPORT __declspec(dllexport)
 #else
-#define MT_DLL_EXPORT __declspec(dllimport)
+#define VKR_DLL_EXPORT __declspec(dllimport)
 #endif
 #endif
 

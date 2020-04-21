@@ -22,7 +22,9 @@ struct Device
 	void     init();
 	void     initAllocator();
 	void     setupDebugCallback();
-	bool     isDeviceSuitable(vk::PhysicalDevice device);
+	bool     isDeviceSuitable(vk::PhysicalDevice            device,
+	                          vk::PhysicalDeviceProperties *properies);
+
 	uint32_t findSuitableQueueFamily();
 
 	vk::PresentModeKHR   getPresentMode();

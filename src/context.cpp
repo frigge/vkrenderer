@@ -172,15 +172,14 @@ void Device::setupDebugCallback()
 	debugMessenger = instance->createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
 }
 
-bool Device::isDeviceSuitable(vk::PhysicalDevice device)
+bool Device::isDeviceSuitable(vk::PhysicalDevice device, vk::PhysicalDeviceProperties *properties)
 {
-	vk::PhysicalDeviceProperties deviceProperties = device.getProperties();
-	vk::PhysicalDeviceFeatures   deviceFeatures   = device.getFeatures();
+	*properties = device.getProperties();
+	vk::PhysicalDeviceFeatures   deviceFeatures = device.getFeatures();
 
-	return true;
-	/*deviceProperties.deviceType ==
+	return properties->deviceType ==
 	           vk::PhysicalDeviceType::eDiscreteGpu &&
-	       deviceFeatures.geometryShader;//*/
+	       deviceFeatures.geometryShader;
 }
 
 uint32_t Device::findSuitableQueueFamily()
@@ -205,13 +204,12 @@ vk::PresentModeKHR Device::getPresentMode()
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
 	//not the best mode but works pretty much everywhere ...
-	vk::PresentModeKHR bestMode = vk::PresentModeKHR::eImmediate;
-
-	// for (const auto &mode : swapchainDetails.presentModes) {
-	// 	if (mode == vk::PresentModeKHR::eMailbox) {
-	// 		bestMode = mode;
-	// 	}
-	// }
+	vk::PresentModeKHR bestMode = swapchain.details.presentModes[0];
+	 for (const auto &mode : swapchain.details.presentModes) {
+	 	if (mode == vk::PresentModeKHR::eMailbox) {
+	 		bestMode = mode;
+	 	}
+	 }
 
 	return bestMode;
 }
@@ -237,17 +235,26 @@ void Device::setupDevice()
 
 	printf("found %lu device(s)\n", devices.size());
 
+	physicalDevice = devices[defaultDeviceIdx];
+	vk::PhysicalDeviceProperties deviceProperties;
 	// only try to find another device if default one is not suitable
-	if (!isDeviceSuitable(devices[defaultDeviceIdx])) {
+	if (!isDeviceSuitable(physicalDevice, &deviceProperties)) {
+		physicalDevice = nullptr;
 		for (auto &device : devices) {
-			if (isDeviceSuitable(device)) {
+			if (isDeviceSuitable(device, &deviceProperties)) {
 				physicalDevice = device;
 				break;
 			}
 		}
-	} else {
-		physicalDevice = devices[defaultDeviceIdx];
 	}
+
+	if (!physicalDevice) {
+		printf("ERROR: could not find a suitable physical device\n");
+		exit(EXIT_FAILURE);
+	}
+
+	printf("Found device: %s\n", deviceProperties.deviceName);
+
 	queueFamily = findSuitableQueueFamily();
 
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
