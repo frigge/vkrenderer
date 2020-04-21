@@ -36,6 +36,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 
 endif()
 
+add_definitions("-fPIC")
 add_library(vkr ${files} ${tracy_files})
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
