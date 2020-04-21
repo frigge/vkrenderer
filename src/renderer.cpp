@@ -5,6 +5,11 @@
 #include "vulkan_include.h"
 #include "renderer.h"
 
+Renderer::Renderer(const char **extensions, const size_t extCount) : 
+	ctx(extensions, extCount) 
+{
+}
+
 void Renderer::init()
 {
 	ctx.init();

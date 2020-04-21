@@ -15,7 +15,7 @@ struct Device
 	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
 	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
 	                                         void *                                      pUserData);
-	Device(uint32_t idx = 0);
+	Device(const char **extensions, const size_t extenstionsCount, uint32_t idx = 0);
 	~Device();
 
 	void     checkAvailableExtensions();
