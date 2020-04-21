@@ -16,7 +16,7 @@ class Texture
 public:
 	Texture();
 
-	Texture(int width, int height, VkFormat format);
+	Texture(uint32_t width, uint32_t height, VkFormat format);
 	Texture(Texture &&other);
 
 	Texture(String filename);

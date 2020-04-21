@@ -109,8 +109,8 @@ struct TextureUncompressed : public Texture
 }  // namespace Impl
 
 Texture::Texture() {}
-Texture::Texture(int width, int height, VkFormat format) :
-	m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, format)}
+Texture::Texture(uint32_t width, uint32_t height, VkFormat format) :
+    m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, format)}
 {
 }
 

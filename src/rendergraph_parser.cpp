@@ -18,7 +18,8 @@ enum NodeType
 	NODETYPE_Image,
 	NODETYPE_Pipeline,
 	NODETYPE_DescriptorSet,
-	NODETYPE_AccelerationStructure
+	NODETYPE_AccelerationStructure,
+	NODETYPE_Ignore
 };
 
 NodeType parse_node_type(const Node &node)
@@ -37,6 +38,8 @@ NodeType parse_node_type(const Node &node)
 	String msg;
 	msg.format("Unknown Node Type: %s", node.type_string.c_str());
 	report_error_and_exit(report_parser_error(node.parser_state, msg.begin()));
+
+	return NODETYPE_Ignore;
 }
 
 vk::Format parse_format(std::string_view str)
@@ -472,6 +475,8 @@ vk::PolygonMode parse_polygon_mode(ParserState &state, std::string_view str)
 	String msg;
 	msg.format("Unknown Polygon Mode: %s", std::string(str).c_str());
 	report_error_and_exit(report_parser_error(state, msg.begin()));
+
+	return vk::PolygonMode::eFill;
 }
 
 void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
