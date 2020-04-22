@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if (WIN32)
-	add_definitions(-DNOMINMAX)
+	add_definitions(-DNOMINMAX /MP)
 endif()
 
 find_package(Vulkan REQUIRED)
@@ -39,7 +39,7 @@ endif()
 add_definitions("-fPIC")
 add_library(vkr ${files} ${tracy_files})
 
-target_compile_definitions(vkr PRIVATE -DVKR_LIB -DDEBUG)
+target_compile_definitions(vkr PRIVATE -DVKR_LIB)
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
