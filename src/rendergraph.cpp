@@ -1440,18 +1440,21 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	// e.g. aren't referenced in a pipelineNode are used for GUI output
 	// so they're usually referenced in the output pipeline and used at
 	// the end of a frame.
-	auto outputPipelineIdx = graph.renderPassNodes[e.queue.last()].pipelines[0];
-	auto &outputPipelineNode = graph.pipelineNodes[outputPipelineIdx];
-	for (uint32_t i = 0; i < graph.descriptorSetNodes.size(); ++i) {
-		auto &descNode = graph.descriptorSetNodes[i];
-		if (!descNodeReferenced.contains(i) &&
-		    descNode.descriptors.size() == 1 &&
-		    descNode.descriptors[0].type ==
-		        vk::DescriptorType::eCombinedImageSampler) {
-			graph.imageUsages[descNode.descriptors[0].idx].add(
-			    {e.queue.last(),
-			     outputPipelineIdx,
-			     vk::ImageLayout::eShaderReadOnlyOptimal});
+	auto &lastPass = graph.renderPassNodes[e.queue.last()];
+	if (!lastPass.pipelines.empty()) {
+		auto  outputPipelineIdx  = lastPass.pipelines[0];
+		auto &outputPipelineNode = graph.pipelineNodes[outputPipelineIdx];
+		for (uint32_t i = 0; i < graph.descriptorSetNodes.size(); ++i) {
+			auto &descNode = graph.descriptorSetNodes[i];
+			if (!descNodeReferenced.contains(i) &&
+			    descNode.descriptors.size() == 1 &&
+			    descNode.descriptors[0].type ==
+			        vk::DescriptorType::eCombinedImageSampler) {
+				graph.imageUsages[descNode.descriptors[0].idx].add(
+				    {e.queue.last(),
+				     outputPipelineIdx,
+				     vk::ImageLayout::eShaderReadOnlyOptimal});
+			}
 		}
 	}
 

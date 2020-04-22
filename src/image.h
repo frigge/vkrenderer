@@ -136,15 +136,15 @@ struct Image
 		return *this;
 	}
 
-	vk::ImageMemoryBarrier getMemoryBarrier()
+	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
+	                                               uint32_t  levels = 1)
 	{
 		vk::ImageMemoryBarrier barrier;
-		barrier.setOldLayout(layout)
-			.setNewLayout(layout)
-			.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-			.setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-			.setImage(image)
-			.setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1});
+		barrier.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+		    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+		    .setImage(image)
+		    .setSubresourceRange(
+		        {vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1});
 
 		return barrier;
 	}
@@ -159,7 +159,7 @@ struct Image
 
 	void setLayout(vk::CommandBuffer cmd, ImageTransition transition)
 	{
-		auto barrier = getMemoryBarrier();
+		auto barrier = getMemoryBarrier(image, levels);
 		barrier.setOldLayout(transition.oldLayout)
 		    .setNewLayout(transition.newLayout)
 		    .setDstAccessMask(transition.dstAccess);
@@ -180,7 +180,7 @@ struct Image
 
 	void setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
 	{
-		auto barrier = getMemoryBarrier();
+		auto barrier = getMemoryBarrier(image, levels);
 		ImageTransition transition{
 		    vk::PipelineStageFlagBits::eTopOfPipe,
 		    vk::PipelineStageFlagBits::eEarlyFragmentTests,
@@ -188,7 +188,8 @@ struct Image
 		    vk::AccessFlagBits::eDepthStencilAttachmentRead |
 		        vk::AccessFlagBits::eDepthStencilAttachmentWrite};
 
-		barrier.setNewLayout(newLayout)
+		barrier.setOldLayout(layout)
+		    .setNewLayout(newLayout)
 		    .setDstAccessMask(transition.dstAccess)
 		    .setSrcAccessMask(transition.srcAccess);
 
