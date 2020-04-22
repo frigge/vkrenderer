@@ -50,7 +50,8 @@ String report_parser_error(const ParserState &state, const std::string msg)
 
 	String module_msg = module_msg_builder.build();
 	String ret;
-	ret.format("\n%s[%s:%i:%i] ERROR: %s",
+	ret.resize(128);
+	ret.format("\n%s[%s:%i:%i] ERROR: %s\n",
 	           module_msg.begin(),
 	           state.filename.c_str(),
 	           state.line,
@@ -202,6 +203,7 @@ void parse_file_(Parser &           parser,
 
 	if (!graph_file) {
 		String err;
+		err.resize(128);
 		err.format("Graph file \"%s\" not found", filename.c_str());
 		report_error_and_exit(report_parser_error(
 		    parser.parser_states[prev_state_idx], err.begin()));
