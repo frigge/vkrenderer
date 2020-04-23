@@ -16,6 +16,7 @@ set(files
   src/accelerationstructure.cpp
   src/context.cpp
   src/img_io.cpp
+  src/image.cpp
   src/parser_base.cpp
   src/pipeline.cpp
   src/renderer.cpp

@@ -21,7 +21,8 @@ struct Swapchain
 	std::vector<vk::UniqueImageView> views;
 	vk::UniqueSwapchainKHR           swapchain;
 	vk::ImageUsageFlags usage{vk::ImageUsageFlagBits::eColorAttachment |
-	                          vk::ImageUsageFlagBits::eTransferDst};
+	                          vk::ImageUsageFlagBits::eTransferDst |
+	                          vk::ImageUsageFlagBits::eStorage};
 
 	uint32_t width;
 	uint32_t height;

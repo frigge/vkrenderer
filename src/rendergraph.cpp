@@ -387,12 +387,16 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 
 void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 {
-	if (!views.empty() || (width == 0 && !inherit_swapchain_resolution)) return;
-
 	if (name == "swapchain") {
+		format = renderer->ctx.swapchain.getFormat().format;
+		usage  = (VkFlags)renderer->ctx.swapchain.usage;
 		inherit_swapchain_resolution = true;
 		per_swapchain_image          = true;
 	}
+	if (!views.empty() || !idx.empty() ||
+	    (width == 0 && !inherit_swapchain_resolution))
+		return;
+
 	if (inherit_swapchain_resolution) {
 		width  = renderer->ctx.swapchain.width;
 		height = renderer->ctx.swapchain.height;
@@ -414,20 +418,20 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		idx.push_back(graph->imageStore.size());
 	}
 	for (int i = 0; i < array_size; ++i) {
-		graph->imageStore.emplace_back(renderer->ctx.vma_allocator,
-		                               *renderer->ctx.dev,
-		                               width,
-		                               height,
-		                               depth,
-		                               1,
-		                               vk::Format(format),
-		                               vk::ImageUsageFlags(usage),
-		                               imageAspect);
+		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
+		                            *renderer->ctx.dev,
+		                            width,
+		                            height,
+		                            depth,
+		                            1,
+		                            vk::Format(format),
+		                            vk::ImageUsageFlags(usage),
+		                            imageAspect));
 
 #ifdef DEBUG
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eImage,
-		    (uint64_t)VkImage(graph->imageStore.back().image),
+		    (uint64_t)VkImage(graph->imageStore.last().image),
 		    name.begin());
 		renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                              renderer->ctx.dldi);
@@ -448,10 +452,10 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 				newLayout = initialLayout;
 
 			if (depthImage) {
-				graph->imageStore.back().setDepthLayout(
+				graph->imageStore.last().setDepthLayout(
 				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 			} else {
-				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
+				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
 			}
 		}
 	}
@@ -483,21 +487,20 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			views.push_back(*renderer->ctx.swapchain.views[i]);
 		} else {
 			idx.push_back(graph->imageStore.size());
-			graph->imageStore.emplace_back(
-			    renderer->ctx.vma_allocator,
-			    *renderer->ctx.dev,
-			    width,
-			    height,
-				depth,
-			    1,
-			    vk::Format(format),
-				vk::ImageUsageFlags(usage),
-			    imageAspect);
+			graph->imageStore.add(Image(renderer->ctx.vma_allocator,
+			                            *renderer->ctx.dev,
+			                            width,
+			                            height,
+			                            depth,
+			                            1,
+			                            vk::Format(format),
+			                            vk::ImageUsageFlags(usage),
+			                            imageAspect));
 
 #ifdef DEBUG
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 			    vk::ObjectType::eImage,
-			    (uint64_t)VkImage(graph->imageStore.back().image),
+			    (uint64_t)VkImage(graph->imageStore.last().image),
 			    name.begin());
 			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
@@ -512,13 +515,13 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				newLayout = initialLayout;
 
 			if (depthImage) {
-				graph->imageStore.back().setDepthLayout(
+				graph->imageStore.last().setDepthLayout(
 				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 			} else {
-				graph->imageStore.back().setLayout(cmd.cmd, newLayout);
+				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
 			}
 
-			views.push_back(graph->imageStore.back().view);
+			views.push_back(graph->imageStore.last().view);
 		}
 	}
 }
@@ -1105,18 +1108,18 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		                         *renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 		for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
-			graph->imageStore.emplace_back(
-			    renderer->ctx.vma_allocator,
-			    *renderer->ctx.dev,
-			    width,
-			    height,
-			    1,
-			    1,
-			    vk::Format::eD32Sfloat,
-			    vk::ImageUsageFlagBits::eDepthStencilAttachment,
-			    vk::ImageAspectFlagBits::eDepth);
-			depthImages.add(graph->imageStore.back().view);
-			graph->imageStore.back().setDepthLayout(
+			graph->imageStore.add(
+			    Image(renderer->ctx.vma_allocator,
+			          *renderer->ctx.dev,
+			          width,
+			          height,
+			          1,
+			          1,
+			          vk::Format::eD32Sfloat,
+			          vk::ImageUsageFlagBits::eDepthStencilAttachment,
+			          vk::ImageAspectFlagBits::eDepth));
+			depthImages.add(graph->imageStore.last().view);
+			graph->imageStore.last().setDepthLayout(
 			    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 		}
 	} else if (depthImageIdx != ~0u) {
@@ -1180,11 +1183,17 @@ void RenderPassNode::preTransitions(Graph *   graph,
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
 		auto &      transition = transitionInfo.transition;
 		for (int j = 0; j < imageNode.array_size; ++j) {
-			auto &image = graph->imageStore[imageNode.idx[i] + j];
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				image.setLayout(cmd, transition);
+				if (transitionInfo.imageIdx == 0) {
+					Image::setLayout(
+					    cmd, renderer->ctx.swapchain.images[i], transition);
+				} else {
+					auto &image = graph->imageStore[imageNode.idx[i] + j];
+					image.setLayout(cmd, transition);
+				}
 			} else {
 				//TODO fix transitions for depth images as well
+				auto &image = graph->imageStore[imageNode.idx[i] + j];
 				image.setDepthLayout(cmd, transition.newLayout);
 			}
 		}
@@ -1202,11 +1211,17 @@ void RenderPassNode::postTransitions(Graph *   graph,
 	for (const auto &transitionInfo : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
 		for (int j = 0; j < imageNode.array_size; ++j) {
-			auto &image      = graph->imageStore[imageNode.idx[i] + j];
 			auto &transition = transitionInfo.transition;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				image.setLayout(cmd, transition);
+				if (transitionInfo.imageIdx == 0) {
+					Image::setLayout(
+					    cmd, renderer->ctx.swapchain.images[i], transition);
+				} else {
+					auto &image = graph->imageStore[imageNode.idx[i] + j];
+					image.setLayout(cmd, transition);
+				}
 			} else {
+				auto &image = graph->imageStore[imageNode.idx[i] + j];
 				image.setDepthLayout(cmd, transition.newLayout);
 			}
 		}
@@ -1333,6 +1348,7 @@ void Graph::buildDependencyList()
 
 bool is_graphics_pass(Graph &graph, uint32_t renderPassNodeIdx)
 {
+	if (renderPassNodeIdx == ~0u) return false;
 	for (auto &pIdx : graph.renderPassNodes[renderPassNodeIdx].pipelines) {
 		if (graph.pipelineNodes[pIdx].type == PipelineType::Graphics)
 			return true;
@@ -1349,6 +1365,8 @@ vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type)
 		return vk::PipelineStageFlagBits::eComputeShader;
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+	case PipelineType::None:
+		return vk::PipelineStageFlagBits::eAllCommands;
 	}
 	return vk::PipelineStageFlagBits::eTopOfPipe;
 }
@@ -1362,6 +1380,8 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
 		return vk::PipelineStageFlagBits::eComputeShader;
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+	case PipelineType::None:
+		return vk::PipelineStageFlagBits::eAllCommands;
 	}
 	return vk::PipelineStageFlagBits::eComputeShader;
 }
@@ -1394,8 +1414,6 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		rp.pre_transitions.clear();
 		rp.post_transitions.clear();
 		for (uint32_t outIdx : rp.outputs) {
-			// first one is swapchain
-			if (!outIdx) continue;
 			auto &imageNode = graph.imageNodes[outIdx];
 			graph.imageUsages[outIdx].add(
 			    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
@@ -1421,6 +1439,7 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			}
 		}
 	}
+	graph.imageUsages[0].add({~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
 
 	// lets assume that all descriptorsetNodes that just float around
 	// e.g. aren't referenced in a pipelineNode are used for GUI output
@@ -1455,24 +1474,43 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 				lastUsage = graph.imageUsages[i][j - 1];
 			}
 			if (currentUsage.neededLayout != lastUsage.neededLayout) {
-				if (currentUsage.pipelineNodeIdx == ~0u) {
+				if (currentUsage.pipelineNodeIdx == ~0u &&
+				    currentUsage.renderPassNodeIdx < ~0u) {
 					// RenderPass output image; previous data is
 					// overwritten here, so previous layout doesn't
 					// matter;
 					continue;
 				}
-				if (lastUsage.pipelineNodeIdx == ~0u) {
+				if (lastUsage.pipelineNodeIdx == ~0u &&
+				    lastUsage.renderPassNodeIdx < ~0u) {
 					graph.imageNodes[i].initialLayout =
 					    currentUsage.neededLayout;
 					// RenderPass output image; correct post layout is passed to
 					// addOutput in RenderPassNode::init
 					continue;
 				}
-				ImageTransition transition = get_transition(
-				    graph.pipelineNodes[currentUsage.pipelineNodeIdx].type,
-				    currentUsage.neededLayout,
-				    graph.pipelineNodes[lastUsage.pipelineNodeIdx].type,
-				    lastUsage.neededLayout);
+				PipelineType currentType{PipelineType::None};
+				PipelineType lastType{PipelineType::None};
+				if (currentUsage.pipelineNodeIdx < ~0u)
+					currentType =
+					    graph.pipelineNodes[currentUsage.pipelineNodeIdx].type;
+				if (lastUsage.pipelineNodeIdx < ~0u)
+					lastType =
+					    graph.pipelineNodes[lastUsage.pipelineNodeIdx].type;
+
+				ImageTransition transition =
+				    get_transition(currentType,
+				                   currentUsage.neededLayout,
+				                   lastType,
+				                   lastUsage.neededLayout);
+
+				if (i == 0) {
+					if (currentUsage.renderPassNodeIdx == ~0u) {
+						graph.renderPassNodes[lastUsage.renderPassNodeIdx]
+						    .post_transitions.add({transition, i});
+						continue;
+					}
+				}
 				if (is_graphics_pass(graph, currentUsage.renderPassNodeIdx)) {
 					// cant put the transition in here, must put it in the
 					// previous pass

@@ -58,7 +58,8 @@ struct AccelerationStructureNode
 enum class PipelineType {
 	Graphics,
 	Compute,
-	Raytracing
+	Raytracing,
+	None
 };
 
 struct DescriptorSetNode
@@ -390,7 +391,7 @@ struct Graph
 	//TODO move this alongside bufferStore to its own resource
 	//structure and store it in the renderer. Eventually the plan
 	//should be that the rendergraph doesn't own any resources at all.
-	std::vector<Image>  imageStore;
+	Array<Image>  imageStore;
 
 	//TODO use this for buffers instead of storing them locally
 	//similar to imageStore
