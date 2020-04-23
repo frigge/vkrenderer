@@ -25,13 +25,6 @@ uint32_t VKR_DLL_EXPORT get_node_idx(const hashmap<String, uint32_t> &map,
 
 void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
-#define MAX_TEXTURES 256
-    struct TextureIndices
-{
-	uint32_t albedo[MAX_TEXTURES];
-	uint32_t specular[MAX_TEXTURES];
-};
-
 struct Graph;
 
 struct AccelerationStructureNode
@@ -161,8 +154,6 @@ struct AssetNode
 		}
 	}
 
-	std::vector<vk::ImageView> albedoViews;
-	std::vector<vk::ImageView> specularViews;
 	std::vector<uint32_t>      images;
 
 	std::vector<uint32_t>  vertexAttributes;
@@ -177,12 +168,6 @@ struct AssetNode
 	//TODO move all Buffers to BufferNodes to make it more consistent
 	Buffer                 indirectBuffer;
 	uint32_t               objectCount{1};
-	std::vector<uint32_t>  material_to_object_mapping;
-	TextureIndices         textureIndices;
-
-	//TODO move all Buffers to BufferNodes to make it more consistent
-	Buffer                 txIndicesBuffer;
-	std::vector<BufferRef> txIndicesBufferRefs;
 };
 
 struct ShaderNode

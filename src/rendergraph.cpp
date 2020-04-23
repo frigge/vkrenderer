@@ -568,11 +568,6 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
 	    objects.meshData.perObject.firstIndex.size());
 
-	material_to_object_mapping.resize(objects.meshData.perObject.names.size());
-	std::memset(material_to_object_mapping.data(),
-	            0,
-	            sizeof(uint32_t) * material_to_object_mapping.size());
-
 	objectCount = objects.meshData.perObject.firstIndex.size();
 	for (int i = 0; i < objectCount; ++i) {
         hostIndirectBuffer[i].indexCount    = objects.meshData.perObject.triangleCnt[i] * 3;
@@ -580,14 +575,6 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
         hostIndirectBuffer[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
         hostIndirectBuffer[i].vertexOffset  = 0;
         hostIndirectBuffer[i].firstInstance = 0;
-
-		// associate materials / textures
-		auto matIdx =
-		    objects.meshData.perTriangle
-		        .materials[objects.meshData.perObject.firstIndex[i] / 3];
-
-		if (matIdx < material_to_object_mapping.size())
-			material_to_object_mapping[matIdx] = i;
 	}
 
 	size_t indirectBufferSize =
@@ -607,7 +594,6 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 
 void AssetNode::init(Graph *graph, Renderer *renderer)
 {
-	std::memset(&textureIndices, ~0, sizeof(TextureIndices));
 	initGeometry(graph, renderer);
 }
 
