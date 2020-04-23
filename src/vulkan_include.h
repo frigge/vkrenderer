@@ -11,6 +11,9 @@
 #else
 #define VKR_DLL_EXPORT __declspec(dllimport)
 #endif
+#ifndef NDEBUG
+#define DEBUG
+#endif
 #endif
 
 #include "vulkan/vulkan.hpp"
