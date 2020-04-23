@@ -1,12 +1,10 @@
+#include "parser_base.h"
+#include "rendergraph.h"
 #include "rendergraph_parser.h"
 #include "hashmap.h"
 
-#include "parser_base.h"
-
 using namespace RenderGraph;
-
-using namespace cfg;
-namespace
+namespace cfg
 {
 enum NodeType
 {
@@ -724,10 +722,10 @@ void maybe_create_node(Array<T> &                 rendergraph_nodes,
 	map.insert(parser_node.name.c_str(), idx);
 }
 
-void parse_graph(Graph &            graph,
-                 std::vector<Node> &nodes,
-                 uint32_t           width,
-                 uint32_t           height)
+void parse_render_graph(Graph &            graph,
+                        std::vector<Node> &nodes,
+                        uint32_t           width,
+                        uint32_t           height)
 {
 	for (auto &node : nodes) {
 		node.type = parse_node_type(node);
@@ -808,15 +806,4 @@ void parse_graph(Graph &            graph,
 
 	parse_renderpass_nodes(graph, nodes, width, height);
 }
-}  // namespace
-
-Graph load_graph(std::string filename, uint32_t width, uint32_t height)
-{
-	std::vector<Node> nodes;
-	Parser parser;
-	parser.parse_file(filename, nodes);
-
-	RenderGraph::Graph graph;
-	parse_graph(graph, nodes, width, height);
-	return graph;
 }

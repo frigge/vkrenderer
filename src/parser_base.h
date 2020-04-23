@@ -61,3 +61,16 @@ std::string_view parse_until(ParserState &state, char c);
 std::string_view parse_until_space(ParserState &state);
 void             parse_key_values(ParserState &state, Node &node);
 }  // namespace cfg
+
+
+namespace RenderGraph
+{
+	struct Graph;
+}
+
+namespace cfg
+{
+RenderGraph::Graph load_render_graph(std::string filename,
+                                     uint32_t    width,
+                                     uint32_t    height);
+}

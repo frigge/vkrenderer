@@ -19,9 +19,9 @@
 namespace RenderGraph
 {
 uint32_t VKR_DLL_EXPORT get_node_idx(const hashmap<String, uint32_t> &map,
-                      const char *                     map_name,
-                      std::string_view                 key,
-                      std::string                      error_message = "");
+                                     const char *                     map_name,
+                                     std::string_view                 key,
+                                     std::string error_message = "");
 
 void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -44,8 +44,8 @@ struct AccelerationStructureNode
 	AccelerationStructure        topLevel;
 	Array<AccelerationStructure> bottomLevels;
 
-	//TODO move all buffers to BufferNodes to make it more consistent
-	Buffer scratchBuffer;
+	// TODO move all buffers to BufferNodes to make it more consistent
+	Buffer   scratchBuffer;
 	uint32_t instanceDataIdx;
 
 	Array<vk::GeometryNV> geometry;
@@ -55,7 +55,8 @@ struct AccelerationStructureNode
 	uint32_t asset{~0u};
 };
 
-enum class PipelineType {
+enum class PipelineType
+{
 	Graphics,
 	Compute,
 	Raytracing,
@@ -72,7 +73,7 @@ struct DescriptorSetNode
 		vk::ShaderStageFlags shaderStages;
 	};
 
-	void init(Graph *graph,  Renderer *renderer);
+	void init(Graph *graph, Renderer *renderer);
 	void create(Renderer *renderer);
 
 	void bind(vk::CommandBuffer cmd,
@@ -122,8 +123,8 @@ struct AssetNode
 	void initGeometry(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
 
-	void createGeometryBuffers(Graph *graph, Renderer *renderer);
-	void uploadGeometry(Graph *graph, Renderer *renderer);
+	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
+	void        uploadGeometry(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 	vk::ImageView loadTexture(Renderer *          renderer,
@@ -135,7 +136,9 @@ struct AssetNode
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer *renderer, const std::vector<T> &data, Buffer &buffer)
+	static void uploadData(Renderer *            renderer,
+	                       const std::vector<T> &data,
+	                       Buffer &              buffer)
 	{
 		if (!data.size()) return;
 		StagingBuffer stagingBuffer(
@@ -149,26 +152,26 @@ struct AssetNode
 
 		{
 			OneShotCommandBuffer cmd{*renderer->ctx.dev,
-									 *renderer->ctx.commandPool,
-									 renderer->ctx.graphicsQueue};
+			                         *renderer->ctx.commandPool,
+			                         renderer->ctx.graphicsQueue};
 			renderer->ctx.copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
 		}
 	}
 
-	std::vector<uint32_t>      images;
+	std::vector<uint32_t> images;
 
-	std::vector<uint32_t>  vertexAttributes;
+	std::vector<uint32_t> vertexAttributes;
 
-	String                 name;
-	std::string            filepath;
-	geometryloader::Scene  objects;
-	uint32_t               indexBufferIdx;
-	uint32_t               transformationBufferIdx;
-	vk::IndexType          indexType{vk::IndexType::eUint32};
+	String                name;
+	std::string           filepath;
+	geometryloader::Scene objects;
+	uint32_t              indexBufferIdx;
+	uint32_t              transformationBufferIdx;
+	vk::IndexType         indexType{vk::IndexType::eUint32};
 
-	//TODO move all Buffers to BufferNodes to make it more consistent
-	Buffer                 indirectBuffer;
-	uint32_t               objectCount{1};
+	// TODO move all Buffers to BufferNodes to make it more consistent
+	Buffer   indirectBuffer;
+	uint32_t objectCount{1};
 };
 
 struct ShaderNode
@@ -198,7 +201,7 @@ struct BufferNode
 
 	String name;
 
-	//TODO move buffers to the Graph's bufferStore
+	// TODO move buffers to the Graph's bufferStore
 	std::vector<Buffer>    buffers;
 	std::vector<BufferRef> bufferRefs;
 	VkBufferUsageFlags     usage;
@@ -245,17 +248,17 @@ struct PipelineNode
 	              uint32_t          i,
 	              vk::CommandBuffer cmd);
 
-	void bindDescriptorSets(Graph *            graph,
-	                        Renderer *         renderer,
-	                        uint32_t           i,
-	                        vk::CommandBuffer  cmd);
+	void bindDescriptorSets(Graph *           graph,
+	                        Renderer *        renderer,
+	                        uint32_t          i,
+	                        vk::CommandBuffer cmd);
 
 	void executePreTransitions(Graph *           graph,
 	                           Renderer *        renderer,
 	                           vk::CommandBuffer cmd,
 	                           uint32_t          i);
 
-	Pipeline* getPipeline(Renderer *renderer);
+	Pipeline *getPipeline(Renderer *renderer);
 
 	String name;
 
@@ -279,7 +282,7 @@ struct PipelineNode
 	BlendFactors            alphaBlendFactors;
 	PipelineType            type{PipelineType::Graphics};
 
-	//TODO move buffer to BufferNode to make it more consistent
+	// TODO move buffer to BufferNode to make it more consistent
 	Buffer shaderBindingTable;
 	size_t raygenShaderOffset{0};
 	size_t missShaderOffset{0};
@@ -288,7 +291,7 @@ struct PipelineNode
 	vk::PolygonMode polygonMode;
 
 	float lineWidth{1};
-	bool enabled{true};
+	bool  enabled{true};
 };
 
 struct RenderPassNode
@@ -324,7 +327,8 @@ struct RenderPassNode
 		uint32_t        imageIdx;
 	};
 
-	//TODO should it contain info about the state ? maybe move this to the render queue ?!
+	// TODO should it contain info about the state ? maybe move this to the
+	// render queue ?!
 	Array<TransitionInfo> pre_transitions;
 	Array<TransitionInfo> post_transitions;
 
@@ -333,7 +337,7 @@ struct RenderPassNode
 
 	uint32_t width;
 	uint32_t height;
-	bool enabled{true};
+	bool     enabled{true};
 
 	ClearValues clearSettings;
 };
@@ -388,14 +392,13 @@ struct Graph
 
 	Array<Array<ImageUsage>> imageUsages;
 
-	//TODO move this alongside bufferStore to its own resource
-	//structure and store it in the renderer. Eventually the plan
-	//should be that the rendergraph doesn't own any resources at all.
-	Array<Image>  imageStore;
+	// TODO move this alongside bufferStore to its own resource
+	// structure and store it in the renderer. Eventually the plan
+	// should be that the rendergraph doesn't own any resources at all.
+	Array<Image> imageStore;
 
-	//TODO use this for buffers instead of storing them locally
-	//similar to imageStore
+	// TODO use this for buffers instead of storing them locally
+	// similar to imageStore
 	std::vector<Buffer> bufferStore;
-
 };
-}
+}  // namespace RenderGraph

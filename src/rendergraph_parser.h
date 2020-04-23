@@ -1,5 +1,18 @@
 #pragma once
 
-#include "rendergraph.h"
+#include <string>
+#include <vector>
 
-RenderGraph::Graph load_graph(std::string filename, uint32_t width, uint32_t height);
+namespace RenderGraph
+{
+	struct Graph;
+}
+
+namespace cfg
+{
+struct Node;
+void parse_render_graph(RenderGraph::Graph &graph,
+                        std::vector<Node> & nodes,
+                        uint32_t            width,
+                        uint32_t            height);
+}

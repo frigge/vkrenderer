@@ -14,14 +14,15 @@ find_package(Vulkan REQUIRED)
 
 set(files
   src/accelerationstructure.cpp
+  src/buffer.cpp
   src/context.cpp
   src/img_io.cpp
   src/image.cpp
   src/parser_base.cpp
+  src/rendergraph_parser.cpp
   src/pipeline.cpp
   src/renderer.cpp
   src/rendergraph.cpp
-  src/rendergraph_parser.cpp
   src/renderpass.cpp
   src/swapchain.cpp
   src/texture.cpp
@@ -37,10 +38,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 
 endif()
 
-add_definitions("-fPIC")
-add_library(vkr ${files} ${tracy_files})
+add_library(vkr STATIC ${files} ${tracy_files})
 
 target_compile_definitions(vkr PRIVATE -DVKR_LIB)
+set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 

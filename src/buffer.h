@@ -1,7 +1,6 @@
 #pragma once
 #include "vulkan_include.h"
 #include "vkallocator.h"
-#include "debug_helper.h"
 
 struct BufferRef
 {
@@ -41,46 +40,13 @@ struct Buffer
 	}
 
 	Buffer(const Buffer &other) = delete;
+	Buffer(Buffer &&other);
+	~Buffer();
 
-	Buffer(Buffer &&other) :
-	    info(other.info),
-	    ref(other.ref),
-	    cuda_visible_allocator(other.cuda_visible_allocator),
-	    vma_allocator(other.vma_allocator)
-	{
-		other.ref.vkbuffer = nullptr;
-	}
-
-	~Buffer()
-	{
-		destroy();
-	}
-
-	void destroy()
-	{
-		if (ref.vkbuffer)
-			{
-				if (cuda_visible_allocator.allocator)
-					cuda_visible_allocator.destroy(ref.vkbuffer);
-				else
-					vma_allocator.destroy(ref.vkbuffer);
-			}
-		ref.vkbuffer = nullptr;
-	}
+	void destroy();
 
 	Buffer &operator=(const Buffer &other) = delete;
-	Buffer &operator                       =(Buffer &&other)
-	{
-		if (ref.vkbuffer) destroy();
-
-		ref                    = other.ref;
-		other.ref.vkbuffer     = nullptr;
-		info                   = other.info;
-		cuda_visible_allocator = other.cuda_visible_allocator;
-		vma_allocator          = other.vma_allocator;
-
-		return *this;
-	}
+	Buffer &operator=(Buffer &&other);
 
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
@@ -109,23 +75,8 @@ struct BufferMapper
 	vk::Device device;
 	void *     data;
 
-	BufferMapper(vk::Device device, Buffer &buffer) :
-	    buffer(buffer),
-	    device(device)
-	{
-		if (buffer.vma_allocator.allocator)
-			buffer.vma_allocator.map(&data);
-		else
-			buffer.cuda_visible_allocator.map(&data);
-	}
-
-	~BufferMapper()
-	{
-		if (buffer.vma_allocator.allocator)
-			buffer.vma_allocator.unmap();
-		else
-			buffer.cuda_visible_allocator.unmap();
-    }
+	BufferMapper(vk::Device device, Buffer &buffer);
+	~BufferMapper();
 };
 
 struct VertexBuffer : Buffer
@@ -186,90 +137,23 @@ struct CommandBuffer
 	vk::Queue         queue;
 	vk::Fence         fence;
 
-	CommandBuffer() {}
+	CommandBuffer();
 
-	CommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue) :
-		device(device),
-		pool(pool),
-		queue(queue)
-	{
-		vk::CommandBufferAllocateInfo allocInfo;
-		allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
-		.setCommandPool(pool)
-		.setCommandBufferCount(1);
-
-		{
-			std::vector<vk::CommandBuffer> commandBuffer =
-			    device.allocateCommandBuffers(allocInfo);
-			cmd = commandBuffer[0];
-		}
-	}
-
-	~CommandBuffer()
-	{
-		destroy();
-	}
-
-	void destroy()
-	{
-		wait();
-		device.freeCommandBuffers(pool, 1, &cmd);
-		if (fence)
-			device.destroyFence(fence);
-	}
-
+	CommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue);
+	~CommandBuffer();
+	void destroy();
 	void begin(vk::CommandBufferUsageFlags usageFlags =
-	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit)
-	{
-		cmd.begin(vk::CommandBufferBeginInfo{usageFlags});
-	}
+	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
 
-	void end()
-	{
-		cmd.end();
-	}
-
-	void submit()
-	{
-		vk::SubmitInfo submitInfo;
-		submitInfo.setCommandBufferCount(1)
-			.setPCommandBuffers(&cmd);
-		queue.submit(submitInfo, nullptr);
-	}
-
-	void wait()
-	{
-		if (!fence)
-			device.waitIdle();
-		else
-			device.waitForFences({fence}, VK_TRUE, 0);
-	}
+	void end();
+	void submit();
+	void wait();
 };
 
 struct OneShotCommandBuffer : CommandBuffer
 {
 	OneShotCommandBuffer(vk::Device      device,
 	                     vk::CommandPool pool,
-	                     vk::Queue       queue) :
-	    CommandBuffer(device, pool, queue)
-	{
-		vk::CommandBufferAllocateInfo allocInfo;
-		allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
-		.setCommandPool(pool)
-		.setCommandBufferCount(1);
-
-		{
-			std::vector<vk::CommandBuffer> commandBuffer =
-			    device.allocateCommandBuffers(allocInfo);
-			cmd = commandBuffer[0];
-		}
-
-		cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
-	}
-
-	~OneShotCommandBuffer()
-	{
-		end();
-		submit();
-	}
+	                     vk::Queue       queue);
+	~OneShotCommandBuffer();
 };
