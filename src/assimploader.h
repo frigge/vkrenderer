@@ -2,7 +2,7 @@
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wall"
-#include <glm/glm.hpp>
+#include "glm_include.h"
 #pragma GCC diagnostic pop
 
 #include <vector>
