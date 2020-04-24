@@ -177,9 +177,7 @@ bool Device::isDeviceSuitable(vk::PhysicalDevice device, vk::PhysicalDevicePrope
 	*properties = device.getProperties();
 	vk::PhysicalDeviceFeatures   deviceFeatures = device.getFeatures();
 
-	return properties->deviceType ==
-	           vk::PhysicalDeviceType::eDiscreteGpu &&
-	       deviceFeatures.geometryShader;
+	return deviceFeatures.geometryShader;
 }
 
 uint32_t Device::findSuitableQueueFamily()
