@@ -47,6 +47,11 @@ set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
 
+if (UNIX)
+set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
+endif()
+
+
 message("Vulkan_LIBRARIES = ${Vulkan_LIBRARIES}")
 
 target_include_directories(vkr PUBLIC
