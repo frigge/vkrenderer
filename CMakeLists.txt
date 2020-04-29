@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if (WIN32)
-	add_definitions(-DNOMINMAX /MP)
+	add_definitions(-DNOMINMAX -DWIN32_LEAN_AND_MEAN /MP)
 endif()
 
 find_package(Vulkan REQUIRED)
@@ -40,8 +40,12 @@ endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
 
-target_compile_definitions(vkr PRIVATE -DVKR_LIB)
-set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
+if (EXCLUSIVE_EXPERIMENT)
+  target_compile_definitions(vkr PRIVATE -DEXCLUSIVE_EXPERIMENT)
+else()
+  target_compile_definitions(vkr PRIVATE -DVKR_LIB)
+  set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
+endif()
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 

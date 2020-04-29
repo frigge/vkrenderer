@@ -3,17 +3,21 @@
 #ifdef linux
 #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)
-#define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
+#ifndef NDEBUG
+#define DEBUG
+#endif
+
+#ifdef EXCLUSIVE_EXPERIMENT
+#define VKR_DLL_EXPORT /**/
+#else
 #ifdef VKR_LIB
 #define VKR_DLL_EXPORT __declspec(dllexport)
 #else
 #define VKR_DLL_EXPORT __declspec(dllimport)
 #endif
-#ifndef NDEBUG
-#define DEBUG
-#endif
+#endif // EXCLUSIVE_EXPERIMENT
 #endif
 
 #include "vulkan/vulkan.hpp"
