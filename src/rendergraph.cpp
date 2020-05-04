@@ -5,7 +5,7 @@ using namespace RenderGraph;
 
 void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 {
-	auto device    = *renderer->ctx.dev;
+	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 
 	StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, tx.size());
@@ -15,8 +15,8 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
 	}
 
-	OneShotCommandBuffer cmd{*renderer->ctx.dev,
-	                         *renderer->ctx.commandPool,
+	OneShotCommandBuffer cmd{renderer->ctx.dev,
+	                         renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
 	auto transition = defaultTransition();
 	transition.newLayout = vk::ImageLayout::eTransferDstOptimal;
@@ -202,10 +202,10 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	StagingBuffer stagingBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
 	                            instanceDataBuffer.buffers[0].ref.size);
 	{
-		BufferMapper mapper(*renderer->ctx.dev, stagingBuffer);
+		BufferMapper mapper(renderer->ctx.dev, stagingBuffer);
 		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
 
-		BufferMapper mapper2(*renderer->ctx.dev, transformBuffer);
+		BufferMapper mapper2(renderer->ctx.dev, transformBuffer);
 		auto *       transformData = (glm::mat4 *)mapper2.data;
 
 		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
@@ -213,7 +213,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			    totalScratchBufferSize, bottomLevels[i].getScratchMemorySize());
 
 			uint64_t accelHandle{0};
-			renderer->ctx.dev->getAccelerationStructureHandleNV(
+			renderer->ctx.dev.getAccelerationStructureHandleNV(
 			    bottomLevels[i].structure,
 			    sizeof(accelHandle),
 			    &accelHandle,
@@ -243,11 +243,11 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
 	{
-		OneShotCommandBuffer cmd{*renderer->ctx.dev,
-		                         *renderer->ctx.commandPool,
+		OneShotCommandBuffer cmd{renderer->ctx.dev,
+		                         renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 
-		renderer->ctx.copyBuffer(
+		copyBuffer(
 		    cmd.cmd, stagingBuffer.ref, instanceDataBuffer.buffers[0].ref);
 
 		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
@@ -364,7 +364,7 @@ void DescriptorSetNode::create(Renderer *renderer)
 			    vk::ObjectType::eDescriptorSet,
 			    (uint64_t)VkDescriptorSet(descriptorSet.descriptorSets[i]),
 			    name.begin());
-			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 		}
 	}
@@ -419,7 +419,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 	}
 	for (int i = 0; i < array_size; ++i) {
 		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
-		                            *renderer->ctx.dev,
+		                            renderer->ctx.dev,
 		                            width,
 		                            height,
 		                            depth,
@@ -433,13 +433,13 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		    vk::ObjectType::eImage,
 		    (uint64_t)VkImage(graph->imageStore.last().image),
 		    name.begin());
-		renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                              renderer->ctx.dldi);
 #endif
 
 		if (setLayout) {
-			OneShotCommandBuffer cmd{*renderer->ctx.dev,
-			                         *renderer->ctx.commandPool,
+			OneShotCommandBuffer cmd{renderer->ctx.dev,
+			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
 
 			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
@@ -471,8 +471,8 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 
 void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 {
-	OneShotCommandBuffer cmd{*renderer->ctx.dev,
-	                         *renderer->ctx.commandPool,
+	OneShotCommandBuffer cmd{renderer->ctx.dev,
+	                         renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
@@ -488,7 +488,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		} else {
 			idx.push_back(graph->imageStore.size());
 			graph->imageStore.add(Image(renderer->ctx.vma_allocator,
-			                            *renderer->ctx.dev,
+			                            renderer->ctx.dev,
 			                            width,
 			                            height,
 			                            depth,
@@ -502,7 +502,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			    vk::ObjectType::eImage,
 			    (uint64_t)VkImage(graph->imageStore.last().image),
 			    name.begin());
-			renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 #endif
 			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
@@ -567,18 +567,7 @@ void AssetNode::bindAttributes(Graph *           graph,
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
 	if (objects.meshData.perObject.firstIndex.size() <= 1) return;
-
-	std::vector<VkDrawIndexedIndirectCommand> hostIndirectBuffer(
-	    objects.meshData.perObject.firstIndex.size());
-
 	objectCount = objects.meshData.perObject.firstIndex.size();
-	for (int i = 0; i < objectCount; ++i) {
-        hostIndirectBuffer[i].indexCount    = objects.meshData.perObject.triangleCnt[i] * 3;
-        hostIndirectBuffer[i].instanceCount = 1;
-        hostIndirectBuffer[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
-        hostIndirectBuffer[i].vertexOffset  = 0;
-        hostIndirectBuffer[i].firstInstance = 0;
-	}
 
 	size_t indirectBufferSize =
 	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
@@ -588,10 +577,15 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 	                        HostVisible::flags);
 
 	{
-		auto device = *renderer->ctx.dev;
-
-		BufferMapper mapper(device, indirectBuffer);
-		std::memcpy(mapper.data, hostIndirectBuffer.data(), indirectBufferSize);
+		BufferMapper mapper(renderer->ctx.dev, indirectBuffer);
+		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
+		for (int i = 0; i < objectCount; ++i) {
+			data[i].indexCount = objects.meshData.perObject.triangleCnt[i] * 3;
+			data[i].instanceCount = 1;
+			data[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
+			data[i].vertexOffset  = 0;
+			data[i].firstInstance = 0;
+		}
 	}
 }
 
@@ -617,7 +611,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 	    vk::ObjectType::eBuffer,
 	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
 	    name.begin());
-	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
 
@@ -648,7 +642,7 @@ void BufferNode::create(Renderer *renderer)
 	    vk::ObjectType::eBuffer,
 	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
 	    name.begin());
-	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
 
@@ -666,7 +660,7 @@ void ShaderNode::init(Renderer *renderer)
 	auto &module = renderer->shaderModules.back();
 
 	module.byteCode = byteCode;
-	module.create(*renderer->ctx.dev);
+	module.create(renderer->ctx.dev);
 }
 
 void ShaderNode::readShader(std::string filepath)
@@ -686,7 +680,7 @@ void ShaderNode::readShader(std::string filepath)
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->graphicsPipelines.size();
-	renderer->graphicsPipelines.emplace_back(*renderer->ctx.dev);
+	renderer->graphicsPipelines.emplace_back(renderer->ctx.dev);
 
 	auto &pipeline = renderer->graphicsPipelines.back();
 
@@ -733,7 +727,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->computePipelines.size();
-	renderer->computePipelines.emplace_back(*renderer->ctx.dev);
+	renderer->computePipelines.emplace_back(renderer->ctx.dev);
 
 	auto &pipeline = renderer->computePipelines.back();
 	for (auto &shaderInfo : shaders) {
@@ -752,7 +746,7 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 		return false;
 
 	idx = renderer->raytracingPipelines.size();
-	renderer->raytracingPipelines.emplace_back(*renderer->ctx.dev);
+	renderer->raytracingPipelines.emplace_back(renderer->ctx.dev);
 	auto &pipeline = renderer->raytracingPipelines.back();
 
 	for (auto &shaderInfo : shaders) {
@@ -848,8 +842,8 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 			                            vk::BufferUsageFlagBits::eRayTracingNV,
 			                            HostVisible::flags);
 
-			BufferMapper mapper(*renderer->ctx.dev, shaderBindingTable);
-			renderer->ctx.dev->getRayTracingShaderGroupHandlesNV(
+			BufferMapper mapper(renderer->ctx.dev, shaderBindingTable);
+			renderer->ctx.dev.getRayTracingShaderGroupHandlesNV(
 			    pipeline->pipeline,
 			    0,
 			    shaders.size(),
@@ -890,7 +884,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		vk::ObjectType::ePipeline,
 		(uint64_t)VkPipeline(pipeline->pipeline),
 		name.begin());
-	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 												renderer->ctx.dldi);
 #endif
 }
@@ -1104,13 +1098,13 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 
 	Array<vk::ImageView> depthImages;
 	if (depth && depthImageIdx == ~0u) {
-		OneShotCommandBuffer cmd{*renderer->ctx.dev,
-		                         *renderer->ctx.commandPool,
+		OneShotCommandBuffer cmd{renderer->ctx.dev,
+		                         renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 		for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
 			graph->imageStore.add(
 			    Image(renderer->ctx.vma_allocator,
-			          *renderer->ctx.dev,
+			          renderer->ctx.dev,
 			          width,
 			          height,
 			          1,
@@ -1136,7 +1130,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	    vk::ObjectType::eRenderPass,
 	    (uint64_t)VkRenderPass(*renderer->passes[renderPassIdx].renderPass),
 	    name.begin());
-	renderer->ctx.dev->setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
 }
@@ -1204,9 +1198,9 @@ void RenderPassNode::postTransitions(Graph *   graph,
                                      Renderer *renderer,
                                      uint32_t  i)
 {
-	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	auto &pass = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd = *pass.commandBuffers[i];
+	uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
+	auto &             pass          = renderer->passes[renderPassIdx];
+	vk::CommandBuffer &cmd           = *pass.commandBuffers[i];
 
 	for (const auto &transitionInfo : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];

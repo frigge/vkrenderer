@@ -78,9 +78,9 @@ void Swapchain::setup(Device &device)
 	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface))
 		throw std::runtime_error("getSurfaceSupportKHR failed");
 
-	swapchain = device.dev->createSwapchainKHRUnique(createInfo);
+	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
 
-	images = device.dev->getSwapchainImagesKHR(*swapchain);
+	images = device.dev.getSwapchainImagesKHR(*swapchain);
 
 	for (auto img : images) {
 		vk::ImageViewCreateInfo createInfo;
@@ -89,6 +89,6 @@ void Swapchain::setup(Device &device)
 		    .setFormat(format.format)
 		    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
 
-		views.push_back(device.dev->createImageViewUnique(createInfo));
+		views.push_back(device.dev.createImageViewUnique(createInfo));
 	}
 }

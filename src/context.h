@@ -15,7 +15,7 @@ struct Device
 	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
 	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
 	                                         void *                                      pUserData);
-	Device(const char **extensions, const size_t extenstionsCount, uint32_t idx = 0);
+	Device(const char **extensions, const size_t extentionCount);
 	~Device();
 
 	void     checkAvailableExtensions();
@@ -32,9 +32,6 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void copyBuffer(vk::CommandBuffer cmd,
-	                BufferRef         srcBuffer,
-	                BufferRef         dstBuffer);
 
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
 	                                    uint32_t          width,
@@ -50,16 +47,17 @@ struct Device
 	                     const char *               extname);
 
 	//member data
+	Array<const char *> layers;
 
-	vk::UniqueInstance instance;
+	vk::Instance instance;
 
 	vk::DispatchLoaderDynamic dldi;
 	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	vk::SurfaceKHR surface;
 
-	vk::UniqueDevice         dev;
-	vk::PhysicalDevice       physicalDevice;
+	vk::Device         dev;
+	vk::PhysicalDevice physicalDevice;
 
 	uint32_t uboDescriptorCnt{0};
 	uint32_t combinedImageSamplerDescriptorCnt{0};
@@ -69,9 +67,9 @@ struct Device
 
 	uint32_t descriptorSetCnt{0};
 
-	vk::UniqueDescriptorPool descriptorPool;
+	vk::DescriptorPool descriptorPool;
 
-	vk::UniqueCommandPool commandPool;
+	vk::CommandPool commandPool;
 
 	Swapchain swapchain;
 
@@ -84,8 +82,6 @@ struct Device
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
 
-	std::vector<const char *> layers;
 	hashset<String>  deviceExtensions;
-	hashset<String>  instanceExtensions;
 	vk::ApplicationInfo appInfo;
 };

@@ -1,5 +1,14 @@
 #include "buffer.h"
 
+void copyBuffer(vk::CommandBuffer cmd, BufferRef srcBuffer, BufferRef dstBuffer)
+{
+	assert(srcBuffer.vkbuffer);
+	assert(dstBuffer.vkbuffer);
+	cmd.copyBuffer(srcBuffer.vkbuffer,
+	               dstBuffer.vkbuffer,
+	               {{0, 0, std::min(srcBuffer.size, dstBuffer.size)}});
+}
+
 Buffer::Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),

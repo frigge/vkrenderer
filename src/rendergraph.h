@@ -146,15 +146,15 @@ struct AssetNode
 		    data.size() * sizeof(T));
 
 		{
-			BufferMapper mapper(*renderer->ctx.dev, stagingBuffer);
+			BufferMapper mapper(renderer->ctx.dev, stagingBuffer);
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
 		{
-			OneShotCommandBuffer cmd{*renderer->ctx.dev,
-			                         *renderer->ctx.commandPool,
+			OneShotCommandBuffer cmd{renderer->ctx.dev,
+			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
-			renderer->ctx.copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
+			copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
 		}
 	}
 

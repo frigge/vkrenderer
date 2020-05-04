@@ -46,7 +46,7 @@ void RenderPass::init(Device &                   device,
 	    .setDependencyCount(1)
 	    .setPDependencies(&dependency);
 
-	renderPass = device.dev->createRenderPassUnique(renderPassInfo);
+	renderPass = device.dev.createRenderPassUnique(renderPassInfo);
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);
@@ -57,9 +57,9 @@ void Pass::setupCommandBuffers(Device &device)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
 	allocInfo.setCommandBufferCount(uint32_t(device.swapchain.images.size()))
-	    .setCommandPool(*device.commandPool)
+	    .setCommandPool(device.commandPool)
 	    .setLevel(vk::CommandBufferLevel::eSecondary);
-	commandBuffers = device.dev->allocateCommandBuffersUnique(allocInfo);
+	commandBuffers = device.dev.allocateCommandBuffersUnique(allocInfo);
 }
 
 void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
@@ -163,6 +163,6 @@ void RenderPass::setupFramebuffers(Device &device)
 		    .setLayers(1);
 
 		framebuffer.fbs.add(
-		    device.dev->createFramebufferUnique(framebufferInfo));
+		    device.dev.createFramebufferUnique(framebufferInfo));
 	}
 }

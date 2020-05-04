@@ -46,7 +46,7 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 		descriptorSetLayoutInfo.setBindingCount(bindings.size())
 		    .setPBindings(bindings.data());
 
-		descriptorSetLayout = device.dev->createDescriptorSetLayoutUnique(
+		descriptorSetLayout = device.dev.createDescriptorSetLayoutUnique(
 		    descriptorSetLayoutInfo);
 	}
 }
@@ -70,7 +70,7 @@ void DescriptorSet::setupDescriptorWrites(
 		.setMaxLod(12.0f)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
-	inputSamplers.push_back(device.dev->createSamplerUnique(samplerInfo));
+	inputSamplers.push_back(device.dev.createSamplerUnique(samplerInfo));
 	auto sampler = *inputSamplers.back();
 
 	for (const auto &descriptor : descriptors) {
@@ -145,11 +145,11 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	                                             *descriptorSetLayout);
 
 	vk::DescriptorSetAllocateInfo allocInfo;
-	allocInfo.setDescriptorPool(*device.descriptorPool)
+	allocInfo.setDescriptorPool(device.descriptorPool)
 	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
 	    .setPSetLayouts(layouts.data());
 
-	descriptorSets = device.dev->allocateDescriptorSets(allocInfo);
+	descriptorSets = device.dev.allocateDescriptorSets(allocInfo);
 
 	unsigned descriptorWriteOffset = 0;
 	std::vector<vk::WriteDescriptorSet> descriptorWrites;
@@ -163,7 +163,7 @@ void DescriptorSet::setupDescriptorSets(Device &device)
 	setupDescriptorWrites(
 	    device, descriptorWrites, bufferInfos, imageInfos, accelInfos);
 
-	device.dev->updateDescriptorSets(
+	device.dev.updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.data(), 0, nullptr);
 }
 
@@ -319,7 +319,7 @@ void Pipeline::init(Device &                             device,
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
 		    .setPPushConstantRanges(pushConstants.data());
 
-	createPipelineLayout(*device.dev, pipelineLayoutInfo);
+	createPipelineLayout(device.dev, pipelineLayoutInfo);
 
 	for (auto &shader : shaders) {
 		shaderStages.emplace_back();
@@ -366,7 +366,7 @@ void ComputePipeline::init(
 
 	vk::ComputePipelineCreateInfo createInfo;
 	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
-	pipeline = device.dev->createComputePipeline(vk::PipelineCache(), createInfo);
+	pipeline = device.dev.createComputePipeline(vk::PipelineCache(), createInfo);
 }
 
 void RaytracingPipeline::init(
@@ -431,7 +431,7 @@ void RaytracingPipeline::init(
 		.setPGroups(shaderGroups.data())
 		.setLayout(*pipelineLayout);
 
-	pipeline = device.dev->createRayTracingPipelineNV(
+	pipeline = device.dev.createRayTracingPipelineNV(
 	    vk::PipelineCache(), createInfo, nullptr, device.dldi);
 }
 
@@ -453,7 +453,7 @@ void GraphicsPipeline::init(
 	initDynamicState();
 	initViewport(width, height);
 
-	createGraphicsPipeline(*device.dev, renderPass);
+	createGraphicsPipeline(device.dev, renderPass);
 }
 
 void GraphicsPipeline::addVertexBinding(size_t stride)

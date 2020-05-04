@@ -64,7 +64,7 @@ struct RenderPass : Pass
 	//need to be recreated when size changes
 	Framebuffer framebuffer;
 
-	vk::AttachmentReference                depthAttachmentRef;
+	vk::AttachmentReference depthAttachmentRef;
 
 	std::string name;
 

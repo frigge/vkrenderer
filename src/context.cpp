@@ -43,6 +43,55 @@ void findSupportedInstanceExtensions(hashset<String> &extensions)
 		#endif
 	}
 }
+
+void enableExtension(const hashset<String> supportedInstanceExtensions,
+                     Array<const char *> & extensions,
+                     const char *          extname)
+{
+	String extnamestr(extname);
+	if (supportedInstanceExtensions.contains(extnamestr)) { extensions.add(extname); }
+}
+
+vk::Instance create_instance(vk::ApplicationInfo & appInfo,
+                             Array<const char *>   &layers,
+                             const char **         defaultExtensions,
+                             const size_t          extensionCount)
+{
+	Array<const char *> enabledInstanceExtensions;
+
+	enabledInstanceExtensions.resize(extensionCount);
+	for (uint32_t i = 0; i < extensionCount; ++i) {
+		enabledInstanceExtensions[i] = defaultExtensions[i];
+	}
+
+	hashset<String>  supportedInstanceExtensions;
+	findSupportedInstanceExtensions(supportedInstanceExtensions);
+
+#ifdef DEBUG
+	layers.add("VK_LAYER_KHRONOS_validation");
+
+	enableExtension(supportedInstanceExtensions,
+	                enabledInstanceExtensions,
+	                "VK_EXT_debug_utils");
+#endif
+
+	//Example
+	enableExtension(supportedInstanceExtensions,
+	                enabledInstanceExtensions,
+	                "VK_KHR_get_physical_device_properties2");
+
+	vk::InstanceCreateInfo instanceCreateInfo = {
+	    vk::InstanceCreateFlags(),
+	    &appInfo,
+	    uint32_t(layers.size()),  // uint32_t enabledLayerNameCount;
+	    layers.begin(),           // const char* const* ppEnabledLayerNames;
+	    uint32_t(enabledInstanceExtensions
+	                 .size()),  // uint32_t enabledExtensionNameCount;
+	    enabledInstanceExtensions
+	        .begin(),  // const char* const* ppEnabledExtensionNames;
+	};
+	return vk::createInstance(instanceCreateInfo);
+}
 }  // namespace
 
 VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
@@ -94,39 +143,16 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 	return VK_FALSE;
 }
 
-Device::Device(const char **extensions, const size_t extenstionsCount, uint32_t idx) : defaultDeviceIdx(0)
+Device::Device(const char **extensions, const size_t extensionCount) :
+    defaultDeviceIdx(0)
 {
-	findSupportedInstanceExtensions(instanceExtensions);
-	std::vector<const char *> enabledInstanceExtensions(extensions,
-	                                                    extensions + extenstionsCount);
-
-#ifdef DEBUG
-	// layers.push_back("VK_LAYER_LUNARG_standard_validation");
-	layers.push_back("VK_LAYER_KHRONOS_validation");
-	enabledInstanceExtensions.push_back("VK_EXT_debug_utils");
-#endif
-
-	enableExtension(enabledInstanceExtensions,
-	                "VK_KHR_get_physical_device_properties2");
-
 	appInfo.setPApplicationName("mtstudio")
 	    .setPEngineName("mtstudio")
 	    .setApiVersion(VK_API_VERSION_1_1);
-	vk::InstanceCreateInfo instanceCreateInfo = {
-	    vk::InstanceCreateFlags(),
-	    &appInfo,
-	    uint32_t(layers.size()),  // uint32_t enabledLayerNameCount;
-	    layers.data(),            // const char* const* ppEnabledLayerNames;
-	    uint32_t(enabledInstanceExtensions
-	                 .size()),  // uint32_t enabledExtensionNameCount;
-	    enabledInstanceExtensions
-	        .data(),  // const char* const* ppEnabledExtensionNames;
-	};
-
-	instance = vk::createInstanceUnique(instanceCreateInfo);
+	instance = create_instance(appInfo, layers, extensions, extensionCount);
 
 	setupDevice();
-	dldi.init(*instance, *dev);
+	dldi.init(instance, dev);
 
 #ifdef DEBUG
 	setupDebugCallback();
@@ -138,15 +164,18 @@ Device::Device(const char **extensions, const size_t extenstionsCount, uint32_t 
 
 Device::~Device()
 {
-	dev->waitIdle();
 	reset();
 
 #ifdef DEBUG
-	instance->destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
+	instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
 #endif
 
 	vmaDestroyAllocator(vma_allocator);
-	instance->destroySurfaceKHR(surface);
+
+	instance.destroySurfaceKHR(surface);
+	dev.destroyDescriptorPool(descriptorPool);
+	dev.destroy();
+	instance.destroy();
 }
 
 void Device::init()
@@ -158,10 +187,10 @@ void Device::initAllocator()
 {
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
-	allocatorInfo.device                 = *dev;
+	allocatorInfo.device                 = dev;
 	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 
-	simple_allocator.device         = *dev;
+	simple_allocator.device         = dev;
 	simple_allocator.physicalDevice = physicalDevice;
 	simple_allocator.dldi           = dldi;
 }
@@ -179,7 +208,7 @@ void Device::setupDebugCallback()
 	                    vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
 	    .setPfnUserCallback(debugCallback);
 
-	debugMessenger = instance->createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
+	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
 }
 
 bool Device::isDeviceSuitable(vk::PhysicalDevice device, vk::PhysicalDeviceProperties *properties)
@@ -226,8 +255,7 @@ void Device::enableExtension(std::vector<const char *> &extensions,
                              const char *               extname)
 {
 	String extnamestr(extname);
-	if (deviceExtensions.contains(extnamestr) ||
-	    instanceExtensions.contains(extnamestr)) {
+	if (deviceExtensions.contains(extnamestr)) {
 		extensions.push_back(extname);
 	}
 }
@@ -235,7 +263,7 @@ void Device::enableExtension(std::vector<const char *> &extensions,
 void Device::setupDevice()
 {
 	std::vector<vk::PhysicalDevice> devices =
-	    instance->enumeratePhysicalDevices();
+	    instance.enumeratePhysicalDevices();
 
 	if (devices.empty()) {
 		throw std::runtime_error("No GPU with Vulkan support available\n");
@@ -295,24 +323,24 @@ void Device::setupDevice()
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.data();
 
 	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
-	createInfo.ppEnabledLayerNames = layers.data();
+	createInfo.ppEnabledLayerNames = layers.begin();
 
-	dev = physicalDevice.createDeviceUnique(createInfo);
-	graphicsQueue = dev->getQueue(defaultDeviceIdx, 0);
+	dev = physicalDevice.createDevice(createInfo);
+	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
 	presentQueue  = graphicsQueue;
 }
 
 void Device::reset()
 {
-	dev->waitIdle();
+	dev.waitIdle();
 	swapchain.reset();
 
-	commandPool.reset();
+	dev.destroyCommandPool(commandPool);
 }
 
 void Device::resize()
 {
-	dev->waitIdle();
+	dev.waitIdle();
 
 	swapchain.reset();
 	swapchain.setup(*this);
@@ -320,64 +348,49 @@ void Device::resize()
 
 void Device::setupDescriptorPool()
 {
-	std::vector<vk::DescriptorPoolSize> poolSize;
+	Array<vk::DescriptorPoolSize> poolSize;
+	poolSize.reserve(5);
+
+	uint32_t scImgCnt = swapchain.images.size();
 	if (uboDescriptorCnt > 0) {
-		poolSize.emplace_back();
-	    poolSize.back()
-	        .setType(vk::DescriptorType::eUniformBuffer)
-	        .setDescriptorCount(
-	            uint32_t(uboDescriptorCnt * swapchain.images.size()));
-    }
+		poolSize.add(vk::DescriptorPoolSize()
+		                 .setType(vk::DescriptorType::eUniformBuffer)
+		                 .setDescriptorCount(uboDescriptorCnt * scImgCnt));
+	}
 
 	if (storageBufferDescriptorCnt > 0) {
-		poolSize.emplace_back();
-		poolSize.back()
-		    .setType(vk::DescriptorType::eStorageBuffer)
-		    .setDescriptorCount(
-		        uint32_t(storageBufferDescriptorCnt * swapchain.images.size()));
+		poolSize.add(
+		    vk::DescriptorPoolSize()
+		        .setType(vk::DescriptorType::eStorageBuffer)
+		        .setDescriptorCount(storageBufferDescriptorCnt * scImgCnt));
 	}
 
 	if (accelerationStructureDescriptorCnt > 0) {
-		poolSize.emplace_back();
-	    poolSize.back()
-	        .setType(vk::DescriptorType::eAccelerationStructureNV)
-	        .setDescriptorCount(
-	            uint32_t(accelerationStructureDescriptorCnt * swapchain.images.size()));
-    }
+		poolSize.add(vk::DescriptorPoolSize()
+		                 .setType(vk::DescriptorType::eAccelerationStructureNV)
+		                 .setDescriptorCount(
+		                     accelerationStructureDescriptorCnt * scImgCnt));
+	}
 
 	if (combinedImageSamplerDescriptorCnt > 0) {
-		poolSize.emplace_back();
-		poolSize.back()
-		    .setType(vk::DescriptorType::eCombinedImageSampler)
-		    .setDescriptorCount(uint32_t(combinedImageSamplerDescriptorCnt *
-		                                 swapchain.images.size()));
+		poolSize.add(vk::DescriptorPoolSize()
+		                 .setType(vk::DescriptorType::eCombinedImageSampler)
+		                 .setDescriptorCount(combinedImageSamplerDescriptorCnt *
+		                                     scImgCnt));
 	}
 	if (storageImageDescriptorCnt > 0) {
-		poolSize.emplace_back();
-		poolSize.back()
-		    .setType(vk::DescriptorType::eStorageImage)
-		    .setDescriptorCount(
-		        uint32_t(storageImageDescriptorCnt * swapchain.images.size()));
+		poolSize.add(
+		    vk::DescriptorPoolSize()
+		        .setType(vk::DescriptorType::eStorageImage)
+		        .setDescriptorCount(storageImageDescriptorCnt * scImgCnt));
 	}
 
 	vk::DescriptorPoolCreateInfo poolInfo;
 	if (!poolSize.empty()) {
-		poolInfo.setPoolSizeCount(poolSize.size()).setPPoolSizes(poolSize.data());
-		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
-		descriptorPool = dev->createDescriptorPoolUnique(poolInfo);
+		poolInfo.setPoolSizeCount(poolSize.size()).setPPoolSizes(poolSize.begin());
+		poolInfo.setMaxSets(scImgCnt * descriptorSetCnt);
+		descriptorPool = dev.createDescriptorPool(poolInfo);
 	}
-}
-
-void Device::copyBuffer(vk::CommandBuffer cmd,
-                        BufferRef         srcBuffer,
-                        BufferRef         dstBuffer)
-{
-	vk::BufferCopy copyRegion;
-	vk::DeviceSize size = std::min(srcBuffer.size, dstBuffer.size);
-	copyRegion.setSize(size);
-	assert(srcBuffer.vkbuffer);
-	assert(dstBuffer.vkbuffer);
-	cmd.copyBuffer(srcBuffer.vkbuffer, dstBuffer.vkbuffer, 1, &copyRegion);
 }
 
 void Device::setupCommandPool()
@@ -385,5 +398,5 @@ void Device::setupCommandPool()
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
 	.setQueueFamilyIndex(queueFamily);
-	commandPool = dev->createCommandPoolUnique(poolInfo);
+	commandPool = dev.createCommandPool(poolInfo);
 }

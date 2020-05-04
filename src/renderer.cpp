@@ -10,6 +10,12 @@ Renderer::Renderer(const char **extensions, const size_t extCount) :
 {
 }
 
+Renderer::~Renderer()
+{
+	ctx.dev.freeCommandBuffers(
+	    ctx.commandPool, commandBuffers.size(), commandBuffers.begin());
+}
+
 void Renderer::init()
 {
 	ctx.init();
@@ -36,15 +42,16 @@ void Renderer::reset()
 void Renderer::setupCommandBuffers()
 {
 	vk::CommandBufferAllocateInfo allocInfo;
-	allocInfo.setCommandBufferCount(uint32_t(ctx.swapchain.images.size()))
-	    .setCommandPool(*ctx.commandPool)
+	commandBuffers.resize(ctx.swapchain.images.size());
+	allocInfo.setCommandBufferCount(commandBuffers.size())
+	    .setCommandPool(ctx.commandPool)
 	    .setLevel(vk::CommandBufferLevel::ePrimary);
-	commandBuffers = ctx.dev->allocateCommandBuffersUnique(allocInfo);
+	ctx.dev.allocateCommandBuffers(&allocInfo, commandBuffers.begin());
 }
 
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
-	auto cmd = *commandBuffers[i];
+	auto cmd = commandBuffers[i];
 	// cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
 	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
@@ -60,10 +67,10 @@ void Renderer::createSyncObjects()
 {
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		imageAvailableSemaphore.push_back(
-		    ctx.dev->createSemaphoreUnique({}));
+		    ctx.dev.createSemaphoreUnique({}));
 		renderFinishedSemaphore.push_back(
-		    ctx.dev->createSemaphoreUnique({}));
-		inFlightFences.push_back(ctx.dev->createFenceUnique(
+		    ctx.dev.createSemaphoreUnique({}));
+		inFlightFences.push_back(ctx.dev.createFenceUnique(
 		    {vk::FenceCreateFlagBits::eSignaled}));
 	}
 }
@@ -115,7 +122,7 @@ void Renderer::draw(uint32_t imageIndex)
 		    vk::PipelineStageFlagBits::eColorAttachmentOutput;
 
 		submitInfo.setCommandBufferCount(1)
-		    .setPCommandBuffers(&(*commandBuffers[imageIndex]))
+		    .setPCommandBuffers(&(commandBuffers[imageIndex]))
 		    .setWaitSemaphoreCount(1)
 		    .setPWaitSemaphores(&(*imageAvailableSemaphore[currentFrame]))
 		    .setPWaitDstStageMask(&waitStages)
@@ -131,13 +138,13 @@ void Renderer::draw(uint32_t imageIndex)
 
 void Renderer::waitForLastFrame()
 {
-	ctx.dev->waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, 1000);
-	ctx.dev->resetFences({*inFlightFences[currentFrame]});
+	ctx.dev.waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, 1000);
+	ctx.dev.resetFences({*inFlightFences[currentFrame]});
 }
 
 uint32_t Renderer::prepareDraw()
 {
-	auto imageIndex = ctx.dev->acquireNextImageKHR(
+	auto imageIndex = ctx.dev.acquireNextImageKHR(
 	    *ctx.swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
 
 	nextImage = imageIndex.value;

@@ -24,6 +24,7 @@ struct RenderQueueElement
 struct Renderer
 {
 	Renderer(const char **extensions, const size_t extCount);
+	~Renderer();
 	
 	void init();
 	void resize();
@@ -52,7 +53,7 @@ struct Renderer
 	std::vector<RaytracingPipeline>      raytracingPipelines;
 	std::vector<DescriptorSet>           descriptorSets;
 	std::vector<ShaderModule>            shaderModules;
-	std::vector<vk::UniqueCommandBuffer> commandBuffers;
+	Array<vk::CommandBuffer>             commandBuffers;
 	RenderQueueElement                   queue;
 
 	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;

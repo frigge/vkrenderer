@@ -8,6 +8,10 @@ struct BufferRef
 	size_t     size;
 };
 
+void copyBuffer(vk::CommandBuffer cmd,
+                BufferRef         srcBuffer,
+                BufferRef         dstBuffer);
+
 struct Buffer
 {
 	Buffer() = default;
