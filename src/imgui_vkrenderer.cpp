@@ -92,8 +92,9 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
 	auto cmd = renderPassNode.beginSubCommandBuffer(&graph, &renderer, i);
-	renderPassNode.preTransitions(&graph, &renderer, i);
 	Deferred destroy_cmd([&cmd](){ cmd.end(); });
+
+	renderPassNode.preTransitions(&graph, &renderer, i);
 
 	ImGui::Render();
 	auto *draw_data = ImGui::GetDrawData();
