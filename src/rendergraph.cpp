@@ -50,7 +50,7 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
                                    std::string_view                 key,
                                    std::string error_message)
 {
-	String k = StringView(&key[0], key.size());
+	String k(StringView(&key[0], key.size()));
 	if (!map.contains(k)) {
 		printf("%s No %s Node named \"%s\" found",
 		       error_message.c_str(),

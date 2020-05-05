@@ -46,7 +46,7 @@ String report_parser_error(const ParserState &state, const std::string msg)
 		String msg;
 		msg.format(
 		    "module included at: %s:%i:%i\n", ps.filename, ps.line, ps.col);
-		module_msg_builder.list.add(msg);
+		module_msg_builder.add(msg);
 		prev = ps.prev_state_idx;
 	}
 
