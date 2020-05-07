@@ -122,13 +122,29 @@ private:
 			impscene.meshData.perObject.transformations.push_back(trans);
 		}
 
+		glm::vec3 origin(0);
+		if (!applyTransformations_) {
+			for (int i = 0; i < aim->mNumVertices; ++i) {
+				auto v = glm::vec3(aim->mVertices[i].x,
+				                   aim->mVertices[i].y,
+				                   aim->mVertices[i].z);
+				origin += v.xyz();
+			}
+		}
+		origin /= float(aim->mNumVertices);
+
 		for (int i = 0; i < aim->mNumVertices; ++i) {
 			auto v = glm::vec4(aim->mVertices[i].x,
 			                   aim->mVertices[i].y,
 			                   aim->mVertices[i].z,
 			                   1);
-			if (applyTransformations_) v = trans * v;
-			verts[i + offset] = glm::vec3(v.x, v.y, v.z);
+			if (applyTransformations_) {
+				v = trans * v;
+			} 
+			else {
+				v -= glm::vec4(origin, 0);
+			}
+			verts[i + offset] = v.xyz();
 
 			normals[i + offset] = glm::vec3(
 			    aim->mNormals[i].x, aim->mNormals[i].y, aim->mNormals[i].z);
@@ -142,6 +158,10 @@ private:
 				              aim->mTextureCoords[coordsChannel][i].y);
 			}
 		}
+
+		auto translation = impscene.meshData.perObject.transformations.back()[3].xyz();
+		translation += (trans * glm::vec4(origin, 1)).xyz();
+		impscene.meshData.perObject.transformations.back()[3] = glm::vec4(translation, 1);
 
 		for (int i = 0; i < aim->mNumFaces; ++i) {
 			auto& face = aim->mFaces[i];
