@@ -397,7 +397,7 @@ vk::PresentModeKHR Device::getPresentMode()
 	//not the best mode but works pretty much everywhere ...
 	vk::PresentModeKHR bestMode = swapchain.details.presentModes[0];
 	 for (const auto &mode : swapchain.details.presentModes) {
-	 	if (mode == vk::PresentModeKHR::eMailbox) {
+	 	if (mode == vk::PresentModeKHR::eImmediate) {
 	 		bestMode = mode;
 	 	}
 	 }

@@ -130,7 +130,6 @@ void Renderer::draw(uint32_t imageIndex)
 		    .setPSignalSemaphores(&(*renderFinishedSemaphore[currentFrame]));
 
 		ctx.graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
-		present(imageIndex);
 	} catch (vk::OutOfDateKHRError &) {
 		resize();
 	}
