@@ -8,6 +8,17 @@
 
 struct Device;
 
+bool VKR_DLL_EXPORT
+isDeviceSuitable(vk::PhysicalDevice               device,
+                 const vk::PhysicalDeviceFeatures wantedDeviceFeatures,
+                 vk::PhysicalDeviceProperties *   properties);
+
+void findSupportedDeviceExtensions(hashset<String> &   extensions,
+                                   vk::PhysicalDevice physicalDevice);
+
+void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
+                           Array<const char *> & extensions,
+                           const char *          extname);
 struct Device
 {
 	static VKAPI_ATTR VkBool32 VKAPI_CALL
@@ -22,8 +33,6 @@ struct Device
 	void     init();
 	void     initAllocator();
 	void     setupDebugCallback();
-
-	uint32_t findSuitableQueueFamily();
 
 	vk::PresentModeKHR   getPresentMode();
 
@@ -40,9 +49,6 @@ struct Device
 
 	//private methods
 	void setupDescriptorPool();
-
-	void enableExtension(std::vector<const char *> &extensions,
-	                     const char *               extname);
 
 	//member data
 	Array<const char *> layers;
@@ -80,6 +86,6 @@ struct Device
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
 
-	hashset<String>  deviceExtensions;
+	hashset<String>     supportedDeviceExtensions;
 	vk::ApplicationInfo appInfo;
 };

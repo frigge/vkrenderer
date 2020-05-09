@@ -131,7 +131,8 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 void AccelerationStructureNode::buildAccelerationStructure(
     vk::CommandBuffer cmd, Graph *graph, Renderer *renderer, bool update, bool tl_only)
 {
-	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
+		return;
 	vk::MemoryBarrier memoryBarrier;
 	memoryBarrier.srcAccessMask =
 	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
@@ -185,7 +186,8 @@ void AccelerationStructureNode::buildAccelerationStructure(
 void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 {
 	if (asset == ~0u) return;
-	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
+		return;
 	createBottomLevel(graph, renderer);
 	createTopLevel(graph, renderer);
 	
@@ -742,7 +744,7 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 
 bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
-	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing"))
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
 		return false;
 
 	idx = renderer->raytracingPipelines.size();
@@ -824,7 +826,9 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	}
 	case PipelineType::Raytracing:
 	{
-		if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
+		if (!renderer->ctx.supportedDeviceExtensions.contains(
+		        "VK_NV_ray_tracing"))
+			return;
 		auto *p = &renderer->raytracingPipelines[idx];
 		p->init(renderer->ctx, descriptorSetLayouts);
 		pipeline = p;
@@ -966,7 +970,8 @@ void PipelineNode::executeRaytracing(Graph *           graph,
                                      uint32_t          i,
                                      vk::CommandBuffer cmd)
 {
-	if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing")) return;
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
+		return;
 	bindDescriptorSets(graph, renderer, i, cmd);
 
 	auto width  = renderer->ctx.swapchain.width;
@@ -1025,7 +1030,8 @@ void PipelineNode::execute(Graph *           graph,
 	}
 	case PipelineType::Raytracing:
 	{
-		if (!renderer->ctx.deviceExtensions.contains("VK_NV_ray_tracing"))
+		if (!renderer->ctx.supportedDeviceExtensions.contains(
+		        "VK_NV_ray_tracing"))
 			return;
 		auto &pipeline = renderer->raytracingPipelines[idx];
 		pipeline.bind(cmd);

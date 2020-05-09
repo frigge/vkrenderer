@@ -3,6 +3,7 @@
 
 #include <glm/glm.hpp>
 #include <string>
+#include <vector>
 
 void writeImage(const std::string &       filename,
                 const std::vector<float> &img,

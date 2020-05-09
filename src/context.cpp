@@ -19,19 +19,6 @@
 
 namespace
 {
-void findSupportedDeviceExtensions(hashset<String> &   extensions,
-                                   vk::PhysicalDevice physicalDevice)
-{
-	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
-	for (auto &prop : properties) {
-		#if VK_HEADER_VERSION <= 135
-		extensions.insert(prop.extensionName);
-		#else
-		extensions.insert(prop.extensionName.data());
-		#endif
-	}
-}
-
 void findSupportedInstanceExtensions(hashset<String> &extensions)
 {
 	auto properties = vk::enumerateInstanceExtensionProperties();
@@ -44,9 +31,9 @@ void findSupportedInstanceExtensions(hashset<String> &extensions)
 	}
 }
 
-void enableExtension(const hashset<String> supportedInstanceExtensions,
-                     Array<const char *> & extensions,
-                     const char *          extname)
+void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
+                             Array<const char *> & extensions,
+                             const char *          extname)
 {
 	String extnamestr(extname);
 	if (supportedInstanceExtensions.contains(extnamestr)) { extensions.add(extname); }
@@ -70,15 +57,15 @@ vk::Instance create_instance(vk::ApplicationInfo & appInfo,
 #ifdef DEBUG
 	layers.add("VK_LAYER_KHRONOS_validation");
 
-	enableExtension(supportedInstanceExtensions,
-	                enabledInstanceExtensions,
-	                "VK_EXT_debug_utils");
+	enableInstanceExtension(supportedInstanceExtensions,
+	                        enabledInstanceExtensions,
+	                        "VK_EXT_debug_utils");
 #endif
 
 	//Example
-	enableExtension(supportedInstanceExtensions,
-	                enabledInstanceExtensions,
-	                "VK_KHR_get_physical_device_properties2");
+	enableInstanceExtension(supportedInstanceExtensions,
+	                        enabledInstanceExtensions,
+	                        "VK_KHR_get_physical_device_properties2");
 
 	vk::InstanceCreateInfo instanceCreateInfo = {
 	    vk::InstanceCreateFlags(),
@@ -91,6 +78,30 @@ vk::Instance create_instance(vk::ApplicationInfo & appInfo,
 	        .begin(),  // const char* const* ppEnabledExtensionNames;
 	};
 	return vk::createInstance(instanceCreateInfo);
+}
+}  // namespace
+
+void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
+                           Array<const char *> & extensions,
+                           const char *          extname)
+{
+	String extnamestr(extname);
+	if (supportedDeviceExtensions.contains(extnamestr)) {
+		extensions.add(extname);
+	}
+}
+
+void findSupportedDeviceExtensions(hashset<String> &   extensions,
+                                   vk::PhysicalDevice physicalDevice)
+{
+	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
+	for (auto &prop : properties) {
+		#if VK_HEADER_VERSION <= 135
+		extensions.insert(prop.extensionName);
+		#else
+		extensions.insert(prop.extensionName.data());
+		#endif
+	}
 }
 
 bool isDeviceSuitable(
@@ -254,7 +265,7 @@ bool isDeviceSuitable(
 	return true;
 }
 
-}  // namespace
+uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
 VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
@@ -373,23 +384,6 @@ void Device::setupDebugCallback()
 	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
 }
 
-uint32_t Device::findSuitableQueueFamily()
-{
-	std::vector<vk::QueueFamilyProperties> queueFamilies =
-	    physicalDevice.getQueueFamilyProperties();
-
-	printf("found %lu QueueFamilies\n", queueFamilies.size());
-	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
-		auto fam = queueFamilies[i];
-		if (fam.queueFlags &
-		    (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute |
-		     vk::QueueFlagBits::eTransfer)) {
-			return i;
-		}
-	}
-	throw std::runtime_error("could not find suitable queue family");
-}
-
 vk::PresentModeKHR Device::getPresentMode()
 {
 	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
@@ -405,86 +399,8 @@ vk::PresentModeKHR Device::getPresentMode()
 	return bestMode;
 }
 
-void Device::enableExtension(std::vector<const char *> &extensions,
-                             const char *               extname)
-{
-	String extnamestr(extname);
-	if (deviceExtensions.contains(extnamestr)) {
-		extensions.push_back(extname);
-	}
-}
-
-void Device::setupDevice()
-{
-	std::vector<vk::PhysicalDevice> devices =
-	    instance.enumeratePhysicalDevices();
-
-	if (devices.empty()) {
-		throw std::runtime_error("No GPU with Vulkan support available\n");
-	}
-
-	printf("found %lu device(s)\n", devices.size());
-
-	vk::PhysicalDeviceFeatures wantedDeviceFeatures     = {};
-	wantedDeviceFeatures.multiDrawIndirect                    = VK_TRUE;
-	wantedDeviceFeatures.fragmentStoresAndAtomics             = VK_TRUE;
-	wantedDeviceFeatures.fillModeNonSolid                     = VK_TRUE;
-	wantedDeviceFeatures.shaderFloat64                        = VK_TRUE;
-	wantedDeviceFeatures.vertexPipelineStoresAndAtomics       = VK_TRUE;
-
-	physicalDevice = devices[defaultDeviceIdx];
-	vk::PhysicalDeviceProperties deviceProperties;
-	// only try to find another device if default one is not suitable
-	if (!isDeviceSuitable(
-	        physicalDevice, wantedDeviceFeatures, &deviceProperties)) {
-		physicalDevice = nullptr;
-		for (auto &device : devices) {
-			if (isDeviceSuitable(
-			        device, wantedDeviceFeatures, &deviceProperties)) {
-				physicalDevice = device;
-				break;
-			}
-		}
-	}
-
-	if (!physicalDevice) {
-		printf("ERROR: could not find a suitable physical device\n");
-		exit(EXIT_FAILURE);
-	}
-
-	printf("Found device: %s\n", deviceProperties.deviceName);
-
-	queueFamily = findSuitableQueueFamily();
-
-	vk::DeviceQueueCreateInfo queueCreateInfo = {};
-	float                     queuePriority   = 1.0f;
-	queueCreateInfo.setQueueFamilyIndex(queueFamily)
-	    .setQueueCount(1)
-	    .setPQueuePriorities(&queuePriority);
-
-	findSupportedDeviceExtensions(deviceExtensions, physicalDevice);
-	std::vector<const char *> enabledDeviceExtensions;
-	enableExtension(enabledDeviceExtensions, "VK_KHR_swapchain");
-	enableExtension(enabledDeviceExtensions, "VK_NV_ray_tracing");
-	enableExtension(enabledDeviceExtensions, "VK_KHR_shader_draw_parameters");
-	enableExtension(enabledDeviceExtensions, "VK_KHR_get_memory_requirements2");
-	vk::DeviceCreateInfo createInfo = {};
-
-	createInfo.setPQueueCreateInfos(&queueCreateInfo);
-	createInfo.setQueueCreateInfoCount(1);
-
-	createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
-
-	createInfo.enabledExtensionCount   = uint32_t(enabledDeviceExtensions.size());
-	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.data();
-
-	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
-	createInfo.ppEnabledLayerNames = layers.begin();
-
-	dev = physicalDevice.createDevice(createInfo);
-	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
-	presentQueue  = graphicsQueue;
-}
+vk::PhysicalDevice findPhysicalDevice(
+    vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures);
 
 void Device::reset()
 {
