@@ -459,10 +459,13 @@ void Device::setupDevice()
 	//@EXERCISE delete this ==>
 	enableDeviceExtension(
 	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
-	enableDeviceExtension(enabledDeviceExtensions, "VK_NV_ray_tracing");
-	enableDeviceExtension(enabledDeviceExtensions,
+	enableDeviceExtension(
+	    supportedDeviceExtension, enabledDeviceExtensions, "VK_NV_ray_tracing");
+	enableDeviceExtension(supportedDeviceExtension,
+	                      enabledDeviceExtensions,
 	                      "VK_KHR_shader_draw_parameters");
-	enableDeviceExtension(enabledDeviceExtensions,
+	enableDeviceExtension(supportedDeviceExtension,
+	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_memory_requirements2");
 	// until here <==
 
