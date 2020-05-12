@@ -419,7 +419,7 @@ Device::~Device()
 	instance.destroy();
 }
 
-//@EXERCISE_FN
+//@EXERCISE_METHOD
 void Device::setupDevice()
 {
 	vk::PhysicalDeviceFeatures wantedDeviceFeatures = {};
