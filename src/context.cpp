@@ -17,7 +17,7 @@
 
 #include "context.h"
 
-//@EXERCISE_FN
+//@EXERCISE_FN 03
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 {
 	//TODO get all QueueFamilyProperties from the physicalDevice and
@@ -41,7 +41,7 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 	throw std::runtime_error("could not find suitable queue family");
 }
 
-//@EXERCISE_FN
+//@EXERCISE_FN 03
 vk::PhysicalDevice findPhysicalDevice(
     vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures)
 {
