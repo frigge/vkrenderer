@@ -806,4 +806,15 @@ void parse_render_graph(Graph &            graph,
 
 	parse_renderpass_nodes(graph, nodes, width, height);
 }
+
+Graph load_render_graph(std::string filename, uint32_t width, uint32_t height)
+{
+	std::vector<Node> nodes;
+	Parser parser;
+	parser.parse_file(filename, nodes);
+
+	RenderGraph::Graph graph;
+	cfg::parse_render_graph(graph, nodes, width, height);
+	return graph;
+}
 }

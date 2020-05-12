@@ -10,9 +10,5 @@ namespace RenderGraph
 
 namespace cfg
 {
-struct Node;
-void parse_render_graph(RenderGraph::Graph &graph,
-                        std::vector<Node> & nodes,
-                        uint32_t            width,
-                        uint32_t            height);
+RenderGraph::Graph load_render_graph(std::string filename, uint32_t width, uint32_t height);
 }
