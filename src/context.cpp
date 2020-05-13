@@ -460,11 +460,11 @@ void Device::setupDevice()
 	enableDeviceExtension(
 	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
 	enableDeviceExtension(
-	    supportedDeviceExtension, enabledDeviceExtensions, "VK_NV_ray_tracing");
-	enableDeviceExtension(supportedDeviceExtension,
+	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_ray_tracing");
+	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_shader_draw_parameters");
-	enableDeviceExtension(supportedDeviceExtension,
+	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_memory_requirements2");
 	// until here <==
