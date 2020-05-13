@@ -1,3 +1,4 @@
+#define PARSER_BASE_IMPL
 #include "parser_base.h"
 #include "rendergraph.h"
 #include "rendergraph_parser.h"
