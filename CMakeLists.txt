@@ -18,7 +18,6 @@ set(files
   src/context.cpp
   src/img_io.cpp
   src/image.cpp
-  src/parser_base.cpp
   src/rendergraph_parser.cpp
   src/pipeline.cpp
   src/renderer.cpp
