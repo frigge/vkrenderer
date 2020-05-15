@@ -583,8 +583,9 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
 		for (int i = 0; i < objectCount; ++i) {
 			data[i].indexCount = objects.meshData.perObject.triangleCnt[i] * 3;
-			data[i].instanceCount = 1;
 			data[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
+
+			data[i].instanceCount = 1;
 			data[i].vertexOffset  = 0;
 			data[i].firstInstance = 0;
 		}

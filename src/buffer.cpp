@@ -48,22 +48,39 @@ Buffer &Buffer::operator=(Buffer &&other)
 	return *this;
 }
 
+//@EXERCISE_METHOD 04
 BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 	    buffer(buffer),
 	    device(device)
 {
+	//This is, what C++ calls a "RAII" class. The constructor does
+	//something and the destructor restores the previous state.
+	//Commonly this is used for memory management (see std::unique_ptr
+	//or std::vector for example), or mutex lock mechanisms.  Here we
+	//will use it to map gpu memory to host memory, so that we can
+	//copy data to the gpu.
+
+	//TODO map gpu memory into the data pointer (defined in
+	//lib/vkrenderer/buffer.h) using the vma_allocator (see
+	//lib/vkrenderer/vkallocator.h)
+	//@EXERCISE
 	if (buffer.vma_allocator.allocator)
 		buffer.vma_allocator.map(&data);
 	else
 		buffer.cuda_visible_allocator.map(&data);
+	// <==
 }
 
+//@EXERCISE_METHOD 04
 BufferMapper::~BufferMapper()
 {
+	//TODO unmap gpu memory similar to above
+	//@EXERCISE
 	if (buffer.vma_allocator.allocator)
 		buffer.vma_allocator.unmap();
 	else
 		buffer.cuda_visible_allocator.unmap();
+	// <==
 }
 
 CommandBuffer::CommandBuffer() {}
