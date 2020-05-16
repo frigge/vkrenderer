@@ -1,7 +1,7 @@
 #include "debug_helper.h"
 #include "context.h"
 
-//@EXERCISE_FN 04
+//@EXERCISE_METHOD 04
 void Swapchain::reset()
 {
 	// TODO reset the swapchain and clear the images and views
@@ -10,7 +10,7 @@ void Swapchain::reset()
 	views.clear();
 }
 
-//@EXERCISE_FN 04
+//@EXERCISE_METHOD 04
 bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
                              vk::SurfaceKHR     surface)
 {
@@ -40,7 +40,7 @@ bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
 	// <==
 }
 
-//@EXERCISE_FN 04
+//@EXERCISE_METHOD 04
 vk::SurfaceFormatKHR Swapchain::getFormat()
 {
 	//TODO we want to work in just regular nonlinear srgb and have
@@ -59,7 +59,7 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 }
 
 
-//@EXERCISE_FN 04
+//@EXERCISE_METHOD 04
 void Swapchain::setup(Device &device)
 {
 	if (!checkSupport(device.physicalDevice, device.surface))
