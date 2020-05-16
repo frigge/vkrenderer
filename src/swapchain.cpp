@@ -95,15 +95,17 @@ void Swapchain::setup(Device &device)
 	    .setClipped(VK_TRUE);
 	// <==
 
-	//TODO crash (with an appropriate error) if there is no surface support
-	//@EXERCISE 
 	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface))
 		throw std::runtime_error("getSurfaceSupportKHR failed");
 
 	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
-
 	images = device.dev.getSwapchainImagesKHR(*swapchain);
 
+	//TODO create one imageview for each image in the swapchain and
+	//store it in the "views" vector. Note that there are
+	//"vk::UniqueImageView"s instrad if "vk::ImageView"s in the
+	//vector.
+	//@EXERCISE
 	for (auto img : images) {
 		vk::ImageViewCreateInfo createInfo;
 		createInfo.setImage(img)
@@ -113,4 +115,5 @@ void Swapchain::setup(Device &device)
 
 		views.push_back(device.dev.createImageViewUnique(createInfo));
 	}
+	// <==
 }
