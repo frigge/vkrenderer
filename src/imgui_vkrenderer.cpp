@@ -2,7 +2,16 @@
 #include "rendergraph.h"
 #include "texture.h"
 #include "defer.h"
+
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+
 #include "imgui_vkrenderer.h"
+
+void newFrame()
+{
+	ImGui_ImplGlfw_NewFrame();
+}
 
 void initImGui(GLFWwindow *        window,
                RenderGraph::Graph &graph,

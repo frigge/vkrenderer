@@ -1,8 +1,5 @@
 #pragma once
 
-#include "imgui.h"
-#include "imgui_impl_glfw.h"
-
 namespace RenderGraph
 {
 struct Graph;
@@ -19,3 +16,5 @@ void VKR_DLL_EXPORT initImGui(GLFWwindow *        window,
 void VKR_DLL_EXPORT renderImGui(RenderGraph::Graph &graph,
                                 Renderer &          renderer,
                                 uint32_t            i);
+
+void VKR_DLL_EXPORT newFrame();
