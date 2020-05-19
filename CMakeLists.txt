@@ -16,12 +16,13 @@ set(files
   src/accelerationstructure.cpp
   src/buffer.cpp
   src/context.cpp
-  src/img_io.cpp
+  src/descriptorset.cpp
   src/image.cpp
-  src/rendergraph_parser.cpp
+  src/img_io.cpp
   src/pipeline.cpp
   src/renderer.cpp
   src/rendergraph.cpp
+  src/rendergraph_parser.cpp
   src/renderpass.cpp
   src/swapchain.cpp
   src/texture.cpp

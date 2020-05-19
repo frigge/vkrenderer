@@ -3,6 +3,7 @@
 #include "context.h"
 
 #include "renderpass.h"
+#include "descriptorset.h"
 #include "pipeline.h"
 #include "assimploader.h"
 #include "list.h"
