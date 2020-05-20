@@ -11,6 +11,7 @@
 
 #include "pipeline.h"
 
+//@EXERCISE_METHOD XX
 void ShaderModule::create(vk::Device device)
 {
 	vk::ShaderModuleCreateInfo shaderInfo;
@@ -54,17 +55,20 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
 	return *this;
 }
 
+//@EXERCISE_METHOD XX
 void Pipeline::createPipelineLayout(vk::Device                   device,
                                     vk::PipelineLayoutCreateInfo createInfo)
 {
 	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
 }
 
+//@EXERCISE_METHOD XX
 void Pipeline::addShader(ShaderInfo info)
 {
 	shaders.push_back(info);
 }
 
+//@EXERCISE_METHOD XX
 void Pipeline::init(Device &                             device,
                     std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
@@ -88,11 +92,13 @@ void Pipeline::init(Device &                             device,
 	}
 }
 
+//@EXERCISE_METHOD XX
 void Pipeline::bind(vk::CommandBuffer cmd)
 {
 	cmd.bindPipeline(bindPoint, pipeline);
 }
 
+//@EXERCISE_METHOD XX
 void Pipeline::addConstant(uint32_t size)
 {
 	uint32_t offset{0};
@@ -117,6 +123,7 @@ void Pipeline::addConstant(uint32_t size)
 	pushConstants.push_back({shaderStage, offset, size});
 }
 
+//@EXERCISE_METHOD XX
 void ComputePipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
@@ -214,6 +221,7 @@ void GraphicsPipeline::init(
 	createGraphicsPipeline(device.dev, renderPass);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::addVertexBinding(size_t stride)
 {
 	uint32_t binding = vertexAttributes.bindingDescriptions.size();
@@ -222,6 +230,7 @@ void GraphicsPipeline::addVertexBinding(size_t stride)
 	bindingDesc.setStride(stride);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, size_t offset)
 {
 	uint32_t location = vertexAttributes.attributeDescriptions.size();
@@ -233,6 +242,7 @@ void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, s
 	    .setOffset(offset);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initInputAssembly()
 {
 	inputAssembly.setTopology(vk::PrimitiveTopology::eTriangleList);
@@ -247,6 +257,7 @@ void GraphicsPipeline::initInputAssembly()
 	        vertexAttributes.attributeDescriptions.data());
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
 	scissor.setExtent({width, height});
@@ -257,6 +268,7 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	    .setPScissors(&scissor);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
@@ -270,17 +282,20 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	cmd.setScissor(0, {scissor});
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initRasterizer()
 {
 	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initMultisampling()
 {
 	multisampling.setMinSampleShading(1);
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initDepthTest(bool depth)
 {
 	if (depth)
@@ -294,6 +309,7 @@ void GraphicsPipeline::initDepthTest(bool depth)
 
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
 {
 	for (int i = 0; i < colorAttachmentCnt; ++i) {
@@ -314,6 +330,7 @@ void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
 	    .setPAttachments(colorBlendAttachments.data());
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::initDynamicState()
 {
 	dynamicState.add(vk::DynamicState::eViewport);
@@ -324,6 +341,7 @@ void GraphicsPipeline::initDynamicState()
 	    .setPDynamicStates(dynamicState.begin());
 }
 
+//@EXERCISE_METHOD XX
 void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
                                               vk::RenderPass renderPass)
 {
