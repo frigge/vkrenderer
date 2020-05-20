@@ -2,7 +2,6 @@
 #include <string>
 #include <vector>
 
-
 #include "vulkan_include.h"
 
 #include "glm_include.h"

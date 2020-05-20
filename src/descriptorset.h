@@ -16,13 +16,6 @@ struct DescriptorSet
 {
 	DescriptorSet(Device &device);
 
-	void setupDescriptorWrites(
-	    Device &                               device,
-	    std::vector<vk::WriteDescriptorSet> &  descriptorWrites,
-	    std::vector<vk::DescriptorBufferInfo> &bufferInfos,
-	    std::vector<vk::DescriptorImageInfo> & imageInfos,
-	    std::vector<vk::WriteDescriptorSetAccelerationStructureNV> &accelInfos);
-
 	void addUniformBufferBinding(Device &                      device,
 	                             const std::vector<BufferRef> &buffers,
 	                             vk::ShaderStageFlags          shaderStages);
@@ -42,17 +35,17 @@ struct DescriptorSet
 	    vk::ShaderStageFlags                            shaderStages);
 
 	void setupDescriptorSetLayout(Device &device);
-	void setupDescriptorSets(Device &device);
+	void updateDescriptorSets(Device &device);
 	void allocateDescriptorSets(Device &device);
 	void init(Device &device);
 
-	Array<vk::UniqueSampler>                 samplers;
-	std::vector<vk::ImageView>               inputImages;
-	std::vector<BufferRef>                   bufferRefs;
-	std::vector<vk::AccelerationStructureNV> accelerationStructures;
+	Array<vk::UniqueSampler>                samplers;
+	Array<vk::ImageView>               inputImages;
+	Array<BufferRef>                   bufferRefs;
+	Array<vk::AccelerationStructureNV> accelerationStructures;
 
 	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
 	std::vector<vk::DescriptorSet> descriptorSets;
 
-	std::vector<Descriptor> descriptors;
+	Array<Descriptor> descriptors;
 };

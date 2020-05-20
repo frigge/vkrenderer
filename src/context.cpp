@@ -558,55 +558,66 @@ void Device::resize()
 	swapchain.setup(*this);
 }
 
+//@EXERCISE_METHOD 05
 void Device::setupDescriptorPool()
 {
 	Array<vk::DescriptorPoolSize> poolSize;
-	poolSize.reserve(5);
 
-	uint32_t scImgCnt = swapchain.images.size();
+	//TODO add if there is at least one uniform buffer descriptor, add
+	//the corresponding DescriptorPoolSize to the list of poolSize
+	//@EXERCISE
 	if (uboDescriptorCnt > 0) {
 		poolSize.add(vk::DescriptorPoolSize()
 		                 .setType(vk::DescriptorType::eUniformBuffer)
-		                 .setDescriptorCount(uboDescriptorCnt * scImgCnt));
+		                 .setDescriptorCount(uboDescriptorCnt));
 	}
+	// <==
 
+	//TODO repeat this for the other descriptor types that we are using
+	//@EXERCISE
 	if (storageBufferDescriptorCnt > 0) {
-		poolSize.add(
-		    vk::DescriptorPoolSize()
-		        .setType(vk::DescriptorType::eStorageBuffer)
-		        .setDescriptorCount(storageBufferDescriptorCnt * scImgCnt));
+		poolSize.add(vk::DescriptorPoolSize()
+		                 .setType(vk::DescriptorType::eStorageBuffer)
+		                 .setDescriptorCount(storageBufferDescriptorCnt));
 	}
 
 	if (accelerationStructureDescriptorCnt > 0) {
-		poolSize.add(vk::DescriptorPoolSize()
-		                 .setType(vk::DescriptorType::eAccelerationStructureNV)
-		                 .setDescriptorCount(
-		                     accelerationStructureDescriptorCnt * scImgCnt));
+		poolSize.add(
+		    vk::DescriptorPoolSize()
+		        .setType(vk::DescriptorType::eAccelerationStructureNV)
+		        .setDescriptorCount(accelerationStructureDescriptorCnt));
 	}
 
 	if (combinedImageSamplerDescriptorCnt > 0) {
-		poolSize.add(vk::DescriptorPoolSize()
-		                 .setType(vk::DescriptorType::eCombinedImageSampler)
-		                 .setDescriptorCount(combinedImageSamplerDescriptorCnt *
-		                                     scImgCnt));
-	}
-	if (storageImageDescriptorCnt > 0) {
 		poolSize.add(
 		    vk::DescriptorPoolSize()
-		        .setType(vk::DescriptorType::eStorageImage)
-		        .setDescriptorCount(storageImageDescriptorCnt * scImgCnt));
+		        .setType(vk::DescriptorType::eCombinedImageSampler)
+		        .setDescriptorCount(combinedImageSamplerDescriptorCnt));
 	}
+	if (storageImageDescriptorCnt > 0) {
+		poolSize.add(vk::DescriptorPoolSize()
+		                 .setType(vk::DescriptorType::eStorageImage)
+		                 .setDescriptorCount(storageImageDescriptorCnt));
+	}
+	// <==
 
-	vk::DescriptorPoolCreateInfo poolInfo;
+	//TODO create a DescriptorPool and store the result in the
+	//descriptorPool member (lib/vkrenderer/context.h)
+	//@EXERCISE
 	if (!poolSize.empty()) {
-		poolInfo.setPoolSizeCount(poolSize.size()).setPPoolSizes(poolSize.begin());
-		poolInfo.setMaxSets(scImgCnt * descriptorSetCnt);
+		vk::DescriptorPoolCreateInfo poolInfo;
+		poolInfo.setPoolSizeCount(poolSize.size())
+		    .setPPoolSizes(poolSize.begin());
+		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
 		descriptorPool = dev.createDescriptorPool(poolInfo);
 	}
+	// <==
 }
 
+//@EXERCISE_METHOD XX
 void Device::setupCommandPool()
 {
+	//TODO create the command Pool
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
 	.setQueueFamilyIndex(queueFamily);
