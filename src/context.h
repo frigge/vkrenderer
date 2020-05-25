@@ -19,6 +19,12 @@ void findSupportedDeviceExtensions(hashset<String> &   extensions,
 void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
                            Array<const char *> & extensions,
                            const char *          extname);
+
+struct VulkanFunctions
+{
+	PFN_vkCreateRayTracingPipelinesNV vkCreateRayTracingPipelinesNV;
+};
+
 struct Device
 {
 	static VKAPI_ATTR VkBool32 VKAPI_CALL
@@ -49,6 +55,10 @@ struct Device
 
 	//private methods
 	void setupDescriptorPool();
+
+	VulkanFunctions functions;
+
+	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
 	//member data
 	Array<const char *> layers;

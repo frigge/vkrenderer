@@ -6,6 +6,7 @@ RenderPass::RenderPass(std::string name)
 {
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::init(Device &                   device,
                       uint32_t                   w,
                       uint32_t                   h,
@@ -53,6 +54,7 @@ void RenderPass::init(Device &                   device,
 	setupCommandBuffers(device);
 }
 
+//@EXERCISE_METHOD XX
 void Pass::setupCommandBuffers(Device &device)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
@@ -62,6 +64,7 @@ void Pass::setupCommandBuffers(Device &device)
 	commandBuffers = device.dev.allocateCommandBuffersUnique(allocInfo);
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 {
 	if (isGraphicsPass) {
@@ -86,11 +89,13 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 	}
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 {
 	if (isGraphicsPass) { cmd.endRenderPass(); }
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
 	//TODO move this info to the render queue ?
@@ -100,6 +105,7 @@ void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 	endRenderPass(cmd);
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 {
 	vk::AttachmentDescription attachment;
@@ -119,6 +125,7 @@ void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 	attachmentRefs.push_back(attachmentRef);
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::setDepthAttachment()
 {
 	vk::AttachmentDescription attachment;
@@ -141,6 +148,7 @@ void RenderPass::setDepthAttachment()
 	depthAttachmentRef = attachmentRef;
 }
 
+//@EXERCISE_METHOD XX
 void RenderPass::setupFramebuffers(Device &device)
 {
 	int swapchainImageCnt = device.swapchain.images.size();

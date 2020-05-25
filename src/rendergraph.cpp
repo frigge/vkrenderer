@@ -680,19 +680,13 @@ void ShaderNode::readShader(std::string filepath)
 	file.read((char*)byteCode.data(), size);
 }
 
+//@EXERCISE_METHOD XX
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->graphicsPipelines.size();
 	renderer->graphicsPipelines.emplace_back(renderer->ctx.dev);
 
 	auto &pipeline = renderer->graphicsPipelines.back();
-
-	for (auto &shaderInfo : shaders) {
-		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
-		auto &module = renderer->shaderModules[shaderNode.idx];
-
-		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
-	}
 
 	hashmap<String, bool> addedAttributes;
 	for (auto assetNodeIdx : assets) {
@@ -703,7 +697,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 				addedAttributes.insert(attrib.name, true);
 				size_t stride{0};
 				uint32_t binding =
-				    pipeline.vertexAttributes.bindingDescriptions.size();
+				    pipeline.vertexBindingDescriptions.size();
 				for (auto format : attrib.formats) {
 					size_t size{0};
 					if (format == vk::Format::eR8G8B8A8Unorm) {
@@ -721,6 +715,27 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		}
 	}
 
+	auto &renderPass = renderer->passes[renderPassIdx];
+	for (auto &attachmentRef : renderPass.attachmentRefs) {
+		pipeline.colorBlendAttachments.emplace_back();
+		auto format =
+		    (VkFormat)renderPass.attachments[attachmentRef.attachment].format;
+		bool blending =
+		    bool(!renderer->ctx.formatProperties.contains(format) ||
+		         (renderer->ctx.formatProperties[format].optimalTilingFeatures &
+		          vk::FormatFeatureFlagBits::eColorAttachmentBlend));
+		pipeline.colorBlendAttachments.back()
+		    .setBlendEnable(blending)
+		    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
+		                       vk::ColorComponentFlagBits::eG |
+		                       vk::ColorComponentFlagBits::eB |
+		                       vk::ColorComponentFlagBits::eA)
+		    .setSrcColorBlendFactor(colorBlendFactors.src)
+		    .setDstColorBlendFactor(colorBlendFactors.dst)
+		    .setSrcAlphaBlendFactor(alphaBlendFactors.src)
+		    .setDstAlphaBlendFactor(alphaBlendFactors.dst);
+	}
+
 	pipeline.colorBlendFactors = colorBlendFactors;
 	pipeline.alphaBlendFactors = alphaBlendFactors;
 	pipeline.rasterizer.setPolygonMode(polygonMode);
@@ -731,16 +746,6 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->computePipelines.size();
 	renderer->computePipelines.emplace_back(renderer->ctx.dev);
-
-	auto &pipeline = renderer->computePipelines.back();
-	for (auto &shaderInfo : shaders) {
-		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
-		auto &module = renderer->shaderModules[shaderNode.idx];
-
-		pipeline.addShader(
-		    {*module.module, shaderInfo.stage, shaderInfo.entry});
-	}
-
 }
 
 bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
@@ -751,13 +756,6 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	idx = renderer->raytracingPipelines.size();
 	renderer->raytracingPipelines.emplace_back(renderer->ctx.dev);
 	auto &pipeline = renderer->raytracingPipelines.back();
-
-	for (auto &shaderInfo : shaders) {
-		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
-		auto &module = renderer->shaderModules[shaderNode.idx];
-
-		pipeline.addShader({*module.module, shaderInfo.stage, shaderInfo.entry});
-	}
 
 	pipeline.maxRecursionDepth = maxRecursionDepth;
 	return true;
@@ -787,6 +785,13 @@ void PipelineNode::init(Graph *   graph,
 		break;
 	}
 	}
+	for (auto &shaderInfo : shaders) {
+		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
+		auto &module = renderer->shaderModules[shaderNode.idx];
+
+		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry});
+	}
+
 	for (uint32_t pc : pushConstants)
 		p->addConstant(pc);
 }
@@ -811,7 +816,6 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		p->init(renderer->ctx,
 		        *pass.renderPass,
 		        descriptorSetLayouts,
-		        pass.attachmentRefs.size(),
 		        pass.width,
 		        pass.height,
 		        pass.depthImages.size());

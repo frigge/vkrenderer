@@ -9,12 +9,6 @@
 #include <unordered_map>
 #include "context.h"
 
-struct VertexAttributes
-{
-	std::vector<vk::VertexInputBindingDescription>   bindingDescriptions;
-	std::vector<vk::VertexInputAttributeDescription> attributeDescriptions;
-};
-
 struct BlendFactors
 {
 	vk::BlendFactor src{vk::BlendFactor::eSrcAlpha};
@@ -51,18 +45,13 @@ struct Pipeline
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 
-	void createPipelineLayout(vk::Device                   device,
-	                          vk::PipelineLayoutCreateInfo createInfo);
-
-	void addShader(ShaderInfo info);
-
 	void addConstant(uint32_t size);
 
 	vk::Device                                     device;
 	vk::UniquePipelineLayout                       pipelineLayout;
 	vk::Pipeline                                   pipeline;
 	vk::PipelineBindPoint                          bindPoint;
-	std::vector<ShaderInfo>                        shaders;
+	Array<ShaderInfo>                              shaders;
 	std::vector<vk::PushConstantRange>             pushConstants;
 	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
 };
@@ -117,7 +106,6 @@ struct GraphicsPipeline : Pipeline
 	void init(Device &                             device,
 	          vk::RenderPass                       renderPass,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
-	          int                                  colorAttachmentCnt,
 	          uint32_t                             width,
 	          uint32_t                             height,
 	          bool                                 depth);
@@ -127,7 +115,7 @@ struct GraphicsPipeline : Pipeline
 	void initRasterizer();
 	void initMultisampling();
 	void initDepthTest(bool depth);
-	void initColorBlendAttachment(int ColorAttachmentCnt);
+	void initColorBlendAttachment();
 	void initDynamicState();
 
 	std::vector<char> readShader(std::string filepath) const;
@@ -141,8 +129,10 @@ struct GraphicsPipeline : Pipeline
 	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
 
 	//data member
-	vk::PipelineVertexInputStateCreateInfo             vertexInputInfo;
-	VertexAttributes                                   vertexAttributes;
+	vk::PipelineVertexInputStateCreateInfo     vertexInputInfo;
+	Array<vk::VertexInputBindingDescription>   vertexBindingDescriptions;
+	Array<vk::VertexInputAttributeDescription> vertexAttributeDescriptions;
+
 	vk::PipelineInputAssemblyStateCreateInfo           inputAssembly;
 	vk::PipelineViewportStateCreateInfo                viewportState;
 	vk::PipelineRasterizationStateCreateInfo           rasterizer;

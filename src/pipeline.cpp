@@ -55,20 +55,7 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
 	return *this;
 }
 
-//@EXERCISE_METHOD XX
-void Pipeline::createPipelineLayout(vk::Device                   device,
-                                    vk::PipelineLayoutCreateInfo createInfo)
-{
-	pipelineLayout = device.createPipelineLayoutUnique(createInfo);
-}
-
-//@EXERCISE_METHOD XX
-void Pipeline::addShader(ShaderInfo info)
-{
-	shaders.push_back(info);
-}
-
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void Pipeline::init(Device &                             device,
                     std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
@@ -81,7 +68,7 @@ void Pipeline::init(Device &                             device,
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
 		    .setPPushConstantRanges(pushConstants.data());
 
-	createPipelineLayout(device.dev, pipelineLayoutInfo);
+	pipelineLayout = device.dev.createPipelineLayoutUnique(pipelineLayoutInfo);
 
 	for (auto &shader : shaders) {
 		shaderStages.emplace_back();
@@ -131,7 +118,12 @@ void ComputePipeline::init(
 
 	vk::ComputePipelineCreateInfo createInfo;
 	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
-	pipeline = device.dev.createComputePipeline(vk::PipelineCache(), createInfo);
+	vkCreateComputePipelines(device.dev,
+	                         vk::PipelineCache(),
+	                         1,
+	                         (VkComputePipelineCreateInfo *)&createInfo,
+	                         nullptr,
+	                         (VkPipeline*)&pipeline);
 }
 
 void RaytracingPipeline::init(
@@ -196,15 +188,20 @@ void RaytracingPipeline::init(
 		.setPGroups(shaderGroups.data())
 		.setLayout(*pipelineLayout);
 
-	pipeline = device.dev.createRayTracingPipelineNV(
-	    vk::PipelineCache(), createInfo, nullptr, device.dldi);
+	device.dldi.vkCreateRayTracingPipelinesNV(
+	    device.dev,
+	    vk::PipelineCache(),
+	    1,
+	    (VkRayTracingPipelineCreateInfoNV *)&createInfo,
+	    nullptr,
+	    (VkPipeline *)&pipeline);
 }
 
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::init(
     Device &                             device,
     vk::RenderPass                       renderPass,
     std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
-    int                                  colorAttachmentCnt,
     uint32_t                             width,
     uint32_t                             height,
     bool                                 depth)
@@ -214,50 +211,59 @@ void GraphicsPipeline::init(
 	initRasterizer();
 	initMultisampling();
 	initDepthTest(depth);
-	initColorBlendAttachment(colorAttachmentCnt);
+	initColorBlendAttachment();
 	initDynamicState();
 	initViewport(width, height);
 
 	createGraphicsPipeline(device.dev, renderPass);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::addVertexBinding(size_t stride)
 {
-	uint32_t binding = vertexAttributes.bindingDescriptions.size();
-	vertexAttributes.bindingDescriptions.emplace_back(binding);
-	auto &bindingDesc   = vertexAttributes.bindingDescriptions.back();
+	uint32_t binding = vertexBindingDescriptions.size();
+	vertexBindingDescriptions.add(binding);
+	auto &bindingDesc   = vertexBindingDescriptions.last();
 	bindingDesc.setStride(stride);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, size_t offset)
 {
-	uint32_t location = vertexAttributes.attributeDescriptions.size();
-	vertexAttributes.attributeDescriptions.emplace_back();
-	auto &attributeDesc = vertexAttributes.attributeDescriptions.back();
+	uint32_t location = vertexAttributeDescriptions.size();
+	vertexAttributeDescriptions.add({});
+	auto &attributeDesc = vertexAttributeDescriptions.last();
 	attributeDesc.setBinding(binding)
 	    .setLocation(location)
 	    .setFormat(format)
 	    .setOffset(offset);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initInputAssembly()
 {
+	//TODO set the topology on the inputAssembly variable
+	//(see GraphicsPipeline in lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	inputAssembly.setTopology(vk::PrimitiveTopology::eTriangleList);
+	// <==
+
+	//TODO set the vertex binding and attribute descriptions on the
+	//vertexInputInfo stored in the GraphicsPipeline
+	//@EXERCISE
 	vertexInputInfo
 	    .setVertexBindingDescriptionCount(
-	        vertexAttributes.bindingDescriptions.size())
+	        vertexBindingDescriptions.size())
 	    .setVertexAttributeDescriptionCount(
-	        vertexAttributes.attributeDescriptions.size())
+	        vertexAttributeDescriptions.size())
 	    .setPVertexBindingDescriptions(
-	        vertexAttributes.bindingDescriptions.data())
+	        vertexBindingDescriptions.begin())
 	    .setPVertexAttributeDescriptions(
-	        vertexAttributes.attributeDescriptions.data());
+	        vertexAttributeDescriptions.begin());
+	// <==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
 	scissor.setExtent({width, height});
@@ -282,20 +288,20 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	cmd.setScissor(0, {scissor});
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initRasterizer()
 {
 	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initMultisampling()
 {
 	multisampling.setMinSampleShading(1);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initDepthTest(bool depth)
 {
 	if (depth)
@@ -310,23 +316,9 @@ void GraphicsPipeline::initDepthTest(bool depth)
 }
 
 //@EXERCISE_METHOD XX
-void GraphicsPipeline::initColorBlendAttachment(int colorAttachmentCnt)
+void GraphicsPipeline::initColorBlendAttachment()
 {
-	for (int i = 0; i < colorAttachmentCnt; ++i) {
-		colorBlendAttachments.emplace_back();
-		colorBlendAttachments.back()
-		    .setBlendEnable(1)
-		    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
-		                       vk::ColorComponentFlagBits::eG |
-		                       vk::ColorComponentFlagBits::eB |
-		                       vk::ColorComponentFlagBits::eA)
-		    .setSrcColorBlendFactor(colorBlendFactors.src)
-		    .setDstColorBlendFactor(colorBlendFactors.dst)
-		    .setSrcAlphaBlendFactor(alphaBlendFactors.src)
-		    .setDstAlphaBlendFactor(alphaBlendFactors.dst);
-	}
-
-	colorBlending.setAttachmentCount(colorAttachmentCnt)
+	colorBlending.setAttachmentCount(colorBlendAttachments.size())
 	    .setPAttachments(colorBlendAttachments.data());
 }
 
@@ -341,13 +333,16 @@ void GraphicsPipeline::initDynamicState()
 	    .setPDynamicStates(dynamicState.begin());
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
                                               vk::RenderPass renderPass)
 {
 	initInputAssembly();
 
 	vk::GraphicsPipelineCreateInfo createInfo;
+
+	//TODO fill the createInfo structure and create the graphics pipeline
+	//@EXERCISE
 	createInfo.setStageCount(shaderStages.size())
 	    .setPStages(shaderStages.data())
 	    .setPVertexInputState(&vertexInputInfo)
@@ -363,5 +358,11 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	    .setRenderPass(renderPass)
 	    .setSubpass(0);
 
-	pipeline = device.createGraphicsPipeline(vk::PipelineCache(), createInfo);
+	vkCreateGraphicsPipelines(device,
+	                          vk::PipelineCache(),
+	                          1,
+	                          (VkGraphicsPipelineCreateInfo *)&createInfo,
+	                          nullptr,
+	                          (VkPipeline *)&pipeline);
+	// <==
 }

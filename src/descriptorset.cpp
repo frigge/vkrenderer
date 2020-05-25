@@ -153,6 +153,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
                                       std::vector<vk::ImageView> images,
                                       vk::ShaderStageFlags       shaderStages)
 {
+	auto cnt = images.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += images.size();
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
@@ -168,6 +169,7 @@ void DescriptorSet::addStorageImageBinding(Device &                   device,
                                            std::vector<vk::ImageView> images,
                                            vk::ShaderStageFlags shaderStages)
 {
+	auto cnt = images.size() / device.swapchain.images.size();
 	device.storageImageDescriptorCnt += images.size();
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
@@ -184,6 +186,7 @@ void DescriptorSet::addUniformBufferBinding(
     const std::vector<BufferRef> &buffers,
     vk::ShaderStageFlags          shaderStages)
 {
+	auto cnt = buffers.size() / device.swapchain.images.size();
 	device.uboDescriptorCnt += buffers.size();
 	descriptors.add({vk::DescriptorType::eUniformBuffer,
 	                       shaderStages,
@@ -198,6 +201,7 @@ void DescriptorSet::addStorageBufferBinding(
     const std::vector<BufferRef> &buffers,
     vk::ShaderStageFlags          shaderStages)
 {
+	auto cnt = buffers.size() / device.swapchain.images.size();
 	device.storageBufferDescriptorCnt += buffers.size();
 	descriptors.add({vk::DescriptorType::eStorageBuffer,
 	                 shaderStages,
@@ -212,6 +216,7 @@ void DescriptorSet::addAccelerationStructureBinding(
     const std::vector<vk::AccelerationStructureNV> &accelStructs,
     vk::ShaderStageFlags                            shaderStages)
 {
+	auto cnt = accelStructs.size() / device.swapchain.images.size();
 	device.accelerationStructureDescriptorCnt += accelStructs.size();
 	descriptors.add({vk::DescriptorType::eAccelerationStructureNV,
 	                 shaderStages,

@@ -83,8 +83,10 @@ BufferMapper::~BufferMapper()
 	// <==
 }
 
+//@EXERCISE_METHOD XX
 CommandBuffer::CommandBuffer() {}
 
+//@EXERCISE_METHOD XX
 CommandBuffer::CommandBuffer(vk::Device      device,
                              vk::CommandPool pool,
                              vk::Queue       queue) :
@@ -102,8 +104,10 @@ CommandBuffer::CommandBuffer(vk::Device      device,
 	}
 }
 
+//@EXERCISE_METHOD XX
 CommandBuffer::~CommandBuffer() { destroy(); }
 
+//@EXERCISE_METHOD XX
 void CommandBuffer::destroy()
 {
 	wait();
@@ -111,13 +115,16 @@ void CommandBuffer::destroy()
 	if (fence) device.destroyFence(fence);
 }
 
+//@EXERCISE_METHOD XX
 void CommandBuffer::begin(vk::CommandBufferUsageFlags usageFlags)
 {
 	cmd.begin(vk::CommandBufferBeginInfo{usageFlags});
 }
 
+//@EXERCISE_METHOD XX
 void CommandBuffer::end() { cmd.end(); }
 
+//@EXERCISE_METHOD XX
 void CommandBuffer::submit()
 {
 	vk::SubmitInfo submitInfo;
@@ -125,6 +132,7 @@ void CommandBuffer::submit()
 	queue.submit(submitInfo, nullptr);
 }
 
+//@EXERCISE_METHOD XX
 void CommandBuffer::wait()
 {
 	if (!fence)
@@ -133,6 +141,7 @@ void CommandBuffer::wait()
 		device.waitForFences({fence}, VK_TRUE, 0);
 }
 
+//@EXERCISE_METHOD XX
 OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
                                            vk::CommandPool pool,
                                            vk::Queue       queue) :
@@ -152,6 +161,7 @@ OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
 	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 }
 
+//@EXERCISE_METHOD XX
 OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();

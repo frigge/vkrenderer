@@ -375,12 +375,18 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 		break;
 	}
 
-	if (messageSeverity >= DEBUG_LEVEL)
-		printf("[%s %s (%s)]: %s\n",
-		       typeString,
-		       severityString,
-		       pCallbackData->pMessageIdName,
-		       pCallbackData->pMessage);
+	if (messageSeverity >= DEBUG_LEVEL) {
+			String message;
+			message.resize(1024);
+			message.format("[%s %s (%s)]: %s\n",
+				   typeString,
+				   severityString,
+				   pCallbackData->pMessageIdName,
+				   pCallbackData->pMessage);
+			printf("%s\n", message.begin());
+		    std::ofstream log("log", std::ios::out | std::ios::app);
+			log.write(message.begin(), message.size());
+	}
 	return VK_FALSE;
 }
 
@@ -436,10 +442,51 @@ void Device::setupDevice()
 	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
+	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
 	queueFamily    = findSuitableQueueFamily(physicalDevice);
+
+	formatProperties.insert(
+	    VK_FORMAT_R8G8B8A8_UNORM,
+	    physicalDevice.getFormatProperties(vk::Format::eR8G8B8A8Unorm));
+	formatProperties.insert(
+	    VK_FORMAT_R16G16B16A16_UNORM,
+	    physicalDevice.getFormatProperties(vk::Format::eR16G16B16A16Unorm));
+	formatProperties.insert(
+	    VK_FORMAT_R16_UNORM,
+	    physicalDevice.getFormatProperties(vk::Format::eR16Unorm));
+	formatProperties.insert(
+	    VK_FORMAT_R8_UNORM,
+	    physicalDevice.getFormatProperties(vk::Format::eR8Unorm));
+	formatProperties.insert(
+	    VK_FORMAT_R8G8B8A8_UNORM,
+	    physicalDevice.getFormatProperties(vk::Format::eR8G8B8A8Unorm));
+	formatProperties.insert(
+	    VK_FORMAT_R16_UINT,
+	    physicalDevice.getFormatProperties(vk::Format::eR16Uint));
+	formatProperties.insert(
+	    VK_FORMAT_R16_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR16Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_R16G16B16A16_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR16G16B16A16Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_R32_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR32Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_D32_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eD32Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_R32G32_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR32G32Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_R32G32B32_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR32G32B32Sfloat));
+	formatProperties.insert(
+	    VK_FORMAT_R32G32B32A32_SFLOAT,
+	    physicalDevice.getFormatProperties(vk::Format::eR32G32B32A32Sfloat));
 
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
 	float                     queuePriority   = 1.0f;
@@ -558,7 +605,7 @@ void Device::resize()
 	swapchain.setup(*this);
 }
 
-//@EXERCISE_METHOD 05
+//@EXERCISE_METHOD XX 
 void Device::setupDescriptorPool()
 {
 	Array<vk::DescriptorPoolSize> poolSize;

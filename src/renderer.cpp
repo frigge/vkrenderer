@@ -100,8 +100,8 @@ void Renderer::present(uint32_t imageIndex)
 
 	try {
 		ctx.presentQueue.presentKHR(presentInfo);
-		// vkQueueWaitIdle((VkQueue)ctx.presentQueue);
-		ctx.presentQueue.waitIdle();
+		vkQueueWaitIdle((VkQueue)ctx.presentQueue);
+		// ctx.presentQueue.waitIdle();
 	} catch (vk::OutOfDateKHRError &e) {
 		ctx.resize();
 		throw e;
