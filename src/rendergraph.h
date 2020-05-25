@@ -176,15 +176,13 @@ struct AssetNode
 
 struct ShaderNode
 {
-	void readShader(std::string filepath);
+	Array<uint32_t> readShader(std::string filepath);
 	void init(Renderer *renderer);
 
 	uint32_t idx{~0u};
 
 	String      name;
 	std::string byteCodeFileName;
-
-	std::vector<uint32_t> byteCode;
 };
 
 enum class BufferType
@@ -354,7 +352,7 @@ struct Graph
 	Graph();
 	void configureRenderer(Renderer *renderer);
 	void fillCommandBuffers(Renderer *renderer);
-	void createRenderQueue(RenderQueueElement &queue, const String &entry);
+	void createRenderQueue(RenderQueueElement &queue, const String &lastRenderPass);
 
 	void buildDependencyList();
 

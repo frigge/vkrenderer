@@ -656,17 +656,14 @@ void BufferNode::create(Renderer *renderer)
 
 void ShaderNode::init(Renderer *renderer)
 {
-	readShader(byteCodeFileName);
-
 	idx = renderer->shaderModules.size();
 	renderer->shaderModules.emplace_back();
 	auto &module = renderer->shaderModules.back();
 
-	module.byteCode = byteCode;
-	module.create(renderer->ctx.dev);
+	module.create(renderer->ctx.dev, readShader(byteCodeFileName));
 }
 
-void ShaderNode::readShader(std::string filepath)
+Array<uint32_t> ShaderNode::readShader(std::string filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
@@ -674,13 +671,15 @@ void ShaderNode::readShader(std::string filepath)
 		exit(EXIT_FAILURE);
 	}
 
+	Array<uint32_t> byteCode;
 	uint32_t size = file.tellg();
 	file.seekg(0);
 	byteCode.resize(size / sizeof(uint32_t));
-	file.read((char*)byteCode.data(), size);
+	file.read((char*)byteCode.begin(), size);
+	return byteCode;
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->graphicsPipelines.size();
@@ -688,17 +687,18 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 
 	auto &pipeline = renderer->graphicsPipelines.back();
 
-	hashmap<String, bool> addedAttributes;
+	hashset<String> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes[attribIdx];
 			if (!addedAttributes.contains(attrib.name)) {
-				addedAttributes.insert(attrib.name, true);
+				addedAttributes.insert(attrib.name);
 				size_t stride{0};
 				uint32_t binding =
 				    pipeline.vertexBindingDescriptions.size();
 				for (auto format : attrib.formats) {
+					//@EXERCISE
 					size_t size{0};
 					if (format == vk::Format::eR8G8B8A8Unorm) {
 						size = sizeof(uint32_t);
@@ -709,8 +709,12 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 					}
 					pipeline.addVertexAttribute(binding, format, stride);
 					stride += size;
+					//<==
 				}
+				//TODO add vertex binding to pipeline
+				//@EXERCISE
 				pipeline.addVertexBinding(stride);
+				//<==
 			}
 		}
 	}
@@ -736,8 +740,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		    .setDstAlphaBlendFactor(alphaBlendFactors.dst);
 	}
 
-	pipeline.colorBlendFactors = colorBlendFactors;
-	pipeline.alphaBlendFactors = alphaBlendFactors;
 	pipeline.rasterizer.setPolygonMode(polygonMode);
 	pipeline.rasterizer.setLineWidth(lineWidth);
 }
@@ -761,6 +763,7 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	return true;
 }
 
+//@EXERCISE_METHOD XX
 void PipelineNode::init(Graph *   graph,
                         Renderer *renderer)
 {

@@ -17,9 +17,7 @@ struct BlendFactors
 
 struct ShaderModule
 {
-	void create(vk::Device device);
-
-	std::vector<uint32_t>  byteCode;
+	void create(vk::Device device, Array<uint32_t> byteCode);
 	vk::UniqueShaderModule module;
 };
 
@@ -144,7 +142,4 @@ struct GraphicsPipeline : Pipeline
 	vk::Viewport                                       viewport;
 	vk::Rect2D                                         scissor;
 	Array<vk::DynamicState>                            dynamicState;
-
-	BlendFactors colorBlendFactors;
-	BlendFactors alphaBlendFactors;
 };

@@ -11,13 +11,17 @@
 
 #include "pipeline.h"
 
-//@EXERCISE_METHOD XX
-void ShaderModule::create(vk::Device device)
+//@EXERCISE_METHOD 05
+void ShaderModule::create(vk::Device device, Array<uint32_t> byteCode)
 {
+	//TODO create a shadermodule and store it in "module" (see
+	//GraphicsPipeline in lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	vk::ShaderModuleCreateInfo shaderInfo;
 	shaderInfo.setCodeSize(byteCode.size() * sizeof(uint32_t))
-	    .setPCode(reinterpret_cast<uint32_t *>(byteCode.data()));
+	    .setPCode(reinterpret_cast<uint32_t *>(byteCode.begin()));
 	module = device.createShaderModuleUnique(shaderInfo);
+	// <==
 }
 
 Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
@@ -117,6 +121,9 @@ void ComputePipeline::init(
 	Pipeline::init(device, descriptorSetLayouts);
 
 	vk::ComputePipelineCreateInfo createInfo;
+	//TODO fill the createInfo and create the compute pipeline (note,
+	//compute pipelines assume only one shaderStage)
+	//@EXERCISE
 	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
 	vkCreateComputePipelines(device.dev,
 	                         vk::PipelineCache(),
@@ -124,6 +131,7 @@ void ComputePipeline::init(
 	                         (VkComputePipelineCreateInfo *)&createInfo,
 	                         nullptr,
 	                         (VkPipeline*)&pipeline);
+	// <==
 }
 
 void RaytracingPipeline::init(
@@ -249,7 +257,7 @@ void GraphicsPipeline::initInputAssembly()
 	// <==
 
 	//TODO set the vertex binding and attribute descriptions on the
-	//vertexInputInfo stored in the GraphicsPipeline
+	//vertexInputInfo stored in the GraphicsPipeline (vertexInputInfo)
 	//@EXERCISE
 	vertexInputInfo
 	    .setVertexBindingDescriptionCount(
@@ -266,12 +274,16 @@ void GraphicsPipeline::initInputAssembly()
 //@EXERCISE_METHOD 05
 void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
+	//TODO configure the scissor and viewport state (scissor,
+	//viewport, viewportState in /lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	scissor.setExtent({width, height});
 	viewport.setWidth(width).setHeight(height).setMaxDepth(1.f);
 	viewportState.setViewportCount(1)
 	    .setPViewports(&viewport)
 	    .setScissorCount(1)
 	    .setPScissors(&scissor);
+	// <==
 }
 
 //@EXERCISE_METHOD XX
@@ -279,6 +291,8 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
 {
+	//TODO bind the pipeline
+	//@EXERCISE
 	cmd.bindPipeline(bindPoint, pipeline);
 
 	vk::Rect2D scissor;
@@ -286,51 +300,72 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};
 	cmd.setViewport(0, {viewport});
 	cmd.setScissor(0, {scissor});
+	// <==
 }
 
 //@EXERCISE_METHOD 05
 void GraphicsPipeline::initRasterizer()
 {
+	//TODO configure the 'rasterizer' variable (see /lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
+	// <==
 }
 
 //@EXERCISE_METHOD 05
 void GraphicsPipeline::initMultisampling()
 {
+	//TODO set the min sample shading
+	//@EXERCISE
 	multisampling.setMinSampleShading(1);
+	// <==
 }
 
 //@EXERCISE_METHOD 05
 void GraphicsPipeline::initDepthTest(bool depth)
 {
+	//TODO (maybe) enable the depth test
+	//@EXERCISE
 	if (depth)
 		depthTest.setDepthTestEnable(VK_TRUE)
 			.setDepthWriteEnable(VK_TRUE)
 			.setDepthCompareOp(vk::CompareOp::eLess);
 	else
 		depthTest.setDepthTestEnable(VK_FALSE)
-			.setDepthWriteEnable(VK_FALSE)
-			.setDepthCompareOp(vk::CompareOp::eAlways);
-
+			.setDepthWriteEnable(VK_FALSE);
+			// .setDepthCompareOp(vk::CompareOp::eAlways);
+	// <==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initColorBlendAttachment()
 {
+	//TODO configure blending (see colorBlending in /lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	colorBlending.setAttachmentCount(colorBlendAttachments.size())
 	    .setPAttachments(colorBlendAttachments.data());
+	// <==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void GraphicsPipeline::initDynamicState()
 {
+	//Most pipeline parameters are static, meaning that if you want to
+	//change them you have to create a new pipeline. You can however
+	//specify that some of them are dynamic, i.e. that they can be set
+	//when the command buffer is recorded.
+
+	//TODO specify that viewport, scissor and linewidth can be set
+	//dynamically. (dynamicState, dynamicStateInfo in /lib/vkrenderer/pipeline.h)
+	//@EXERCISE
 	dynamicState.add(vk::DynamicState::eViewport);
 	dynamicState.add(vk::DynamicState::eScissor);
 	dynamicState.add(vk::DynamicState::eLineWidth);
 
 	dynamicStateInfo.setDynamicStateCount(dynamicState.size())
 	    .setPDynamicStates(dynamicState.begin());
+	// <==
 }
 
 //@EXERCISE_METHOD 05
