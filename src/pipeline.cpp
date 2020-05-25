@@ -64,6 +64,8 @@ void Pipeline::init(Device &                             device,
                     std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
+	//TODO fill the pipelineLayoutInfo with descriptorSetLayouts and pushConstants
+	//@EXERCISE
 	if (!descriptorSetLayouts.empty())
 		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
 		    .setPSetLayouts(descriptorSetLayouts.data());
@@ -73,7 +75,11 @@ void Pipeline::init(Device &                             device,
 		    .setPPushConstantRanges(pushConstants.data());
 
 	pipelineLayout = device.dev.createPipelineLayoutUnique(pipelineLayoutInfo);
+	// <==
 
+	//TODO fill the 'shaderStages' vector. You can assume that all
+	//necessary info is present in the 'shaders' vector.
+	//@EXERCISE
 	for (auto &shader : shaders) {
 		shaderStages.emplace_back();
 		shaderStages.back()
@@ -81,6 +87,7 @@ void Pipeline::init(Device &                             device,
 		    .setModule(shader.module)
 		    .setPName(shader.entry.data());
 	}
+	//<==
 }
 
 //@EXERCISE_METHOD XX
@@ -114,7 +121,7 @@ void Pipeline::addConstant(uint32_t size)
 	pushConstants.push_back({shaderStage, offset, size});
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 05
 void ComputePipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
