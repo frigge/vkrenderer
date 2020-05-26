@@ -755,11 +755,12 @@ void PipelineNode::init(Graph *   graph,
 	case PipelineType::Graphics:
 	{
 		initAsGraphicsPipeline(graph, renderer);
-		p = &renderer->graphicsPipelines[idx];
+		auto &pipeline = renderer->graphicsPipelines[idx];
+		p = &pipeline;
 
 		auto &renderPass = renderer->passes[renderPassIdx];
 		for (auto &attachmentRef : renderPass.attachmentRefs) {
-			p.colorBlendAttachments.emplace_back();
+			pipeline.colorBlendAttachments.emplace_back();
 			auto format =
 			    (VkFormat)renderPass.attachments[attachmentRef.attachment]
 			        .format;
@@ -767,7 +768,7 @@ void PipelineNode::init(Graph *   graph,
 			    !renderer->ctx.formatProperties.contains(format) ||
 			    (renderer->ctx.formatProperties[format].optimalTilingFeatures &
 			     vk::FormatFeatureFlagBits::eColorAttachmentBlend));
-			p.colorBlendAttachments.back()
+			pipeline.colorBlendAttachments.back()
 			    .setBlendEnable(blending)
 			    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
 			                       vk::ColorComponentFlagBits::eG |
