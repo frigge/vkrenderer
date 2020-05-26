@@ -234,17 +234,23 @@ void GraphicsPipeline::init(
 }
 
 //@EXERCISE_METHOD 05
-void GraphicsPipeline::addVertexBinding(size_t stride)
+void GraphicsPipeline::addVertexBinding(uint32_t stride)
 {
+	//TODO add a new vertex binding to 'vertexBindingDescriptions'
+	//set the binding to a homogeneously increasing value (and the stride to ... well ... ;))
+	//@EXERCISE
 	uint32_t binding = vertexBindingDescriptions.size();
-	vertexBindingDescriptions.add(binding);
-	auto &bindingDesc   = vertexBindingDescriptions.last();
-	bindingDesc.setStride(stride);
+	vertexBindingDescriptions.add({binding, stride});
+	// <==
 }
 
 //@EXERCISE_METHOD 05
 void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, size_t offset)
 {
+	//TODO add a vertex attribute to
+	//'vertexAttributeDescriptions'. Set the location similar to the
+	//binding above (and the rest ...)
+	//@EXERCISE
 	uint32_t location = vertexAttributeDescriptions.size();
 	vertexAttributeDescriptions.add({});
 	auto &attributeDesc = vertexAttributeDescriptions.last();
@@ -252,6 +258,7 @@ void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, s
 	    .setLocation(location)
 	    .setFormat(format)
 	    .setOffset(offset);
+	// <==
 }
 
 //@EXERCISE_METHOD 05
@@ -298,10 +305,13 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
 {
-	//TODO bind the pipeline
+	//TODO bind the pipeline to the correct bindPoint
 	//@EXERCISE
 	cmd.bindPipeline(bindPoint, pipeline);
+	// <==
 
+	//TODO set the viewport and the scissor
+	//@EXERCISE
 	vk::Rect2D scissor;
 	scissor.setExtent({width, height});
 	vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};

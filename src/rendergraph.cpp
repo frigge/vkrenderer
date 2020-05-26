@@ -698,6 +698,10 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 				uint32_t binding =
 				    pipeline.vertexBindingDescriptions.size();
 				for (auto format : attrib.formats) {
+					//TODO add a vertexattribute to the pipeline
+					//(using the 'addVertexAttribute' method) compute
+					//the size in bytes depending on the given format
+					//and add it to the stride
 					//@EXERCISE
 					size_t size{0};
 					if (format == vk::Format::eR8G8B8A8Unorm) {
@@ -711,33 +715,13 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 					stride += size;
 					//<==
 				}
-				//TODO add vertex binding to pipeline
+				//TODO add vertex binding to the pipeline (using the
+				//'addVertexBinding' method) and pass in the stride
 				//@EXERCISE
 				pipeline.addVertexBinding(stride);
 				//<==
 			}
 		}
-	}
-
-	auto &renderPass = renderer->passes[renderPassIdx];
-	for (auto &attachmentRef : renderPass.attachmentRefs) {
-		pipeline.colorBlendAttachments.emplace_back();
-		auto format =
-		    (VkFormat)renderPass.attachments[attachmentRef.attachment].format;
-		bool blending =
-		    bool(!renderer->ctx.formatProperties.contains(format) ||
-		         (renderer->ctx.formatProperties[format].optimalTilingFeatures &
-		          vk::FormatFeatureFlagBits::eColorAttachmentBlend));
-		pipeline.colorBlendAttachments.back()
-		    .setBlendEnable(blending)
-		    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
-		                       vk::ColorComponentFlagBits::eG |
-		                       vk::ColorComponentFlagBits::eB |
-		                       vk::ColorComponentFlagBits::eA)
-		    .setSrcColorBlendFactor(colorBlendFactors.src)
-		    .setDstColorBlendFactor(colorBlendFactors.dst)
-		    .setSrcAlphaBlendFactor(alphaBlendFactors.src)
-		    .setDstAlphaBlendFactor(alphaBlendFactors.dst);
 	}
 
 	pipeline.rasterizer.setPolygonMode(polygonMode);
@@ -763,7 +747,6 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	return true;
 }
 
-//@EXERCISE_METHOD XX
 void PipelineNode::init(Graph *   graph,
                         Renderer *renderer)
 {
@@ -773,6 +756,29 @@ void PipelineNode::init(Graph *   graph,
 	{
 		initAsGraphicsPipeline(graph, renderer);
 		p = &renderer->graphicsPipelines[idx];
+
+		auto &renderPass = renderer->passes[renderPassIdx];
+		for (auto &attachmentRef : renderPass.attachmentRefs) {
+			p.colorBlendAttachments.emplace_back();
+			auto format =
+			    (VkFormat)renderPass.attachments[attachmentRef.attachment]
+			        .format;
+			bool blending = bool(
+			    !renderer->ctx.formatProperties.contains(format) ||
+			    (renderer->ctx.formatProperties[format].optimalTilingFeatures &
+			     vk::FormatFeatureFlagBits::eColorAttachmentBlend));
+			p.colorBlendAttachments.back()
+			    .setBlendEnable(blending)
+			    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
+			                       vk::ColorComponentFlagBits::eG |
+			                       vk::ColorComponentFlagBits::eB |
+			                       vk::ColorComponentFlagBits::eA)
+			    .setSrcColorBlendFactor(colorBlendFactors.src)
+			    .setDstColorBlendFactor(colorBlendFactors.dst)
+			    .setSrcAlphaBlendFactor(alphaBlendFactors.src)
+			    .setDstAlphaBlendFactor(alphaBlendFactors.dst);
+		}
+
 		break;
 	}
 	case PipelineType::Compute:

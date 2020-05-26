@@ -121,7 +121,7 @@ struct GraphicsPipeline : Pipeline
 	void createGraphicsPipeline(vk::Device         device,
 	                            vk::RenderPass     renderPass);
 
-	void addVertexBinding(size_t stride);
+	void addVertexBinding(uint32_t stride);
 	void addVertexAttribute(uint32_t binding, vk::Format format, size_t offset);
 
 	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
