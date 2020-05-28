@@ -22,7 +22,7 @@ struct TextureCompressed : public Texture
 {
 	gli::texture2d tx;
 
-	TextureCompressed(String filename) :
+	TextureCompressed(const String &filename) :
 		tx(gli::load(filename.begin()))
 	{
 		format = tx.format();
@@ -58,7 +58,32 @@ struct TextureUncompressed : public Texture
 	Array<uint32_t> mipmapWidth;
 	Array<uint32_t> mipmapHeight;
 
-	TextureUncompressed(String filename) {}
+	TextureUncompressed(const String &filename)
+	{
+		int w;
+		int h;
+		int c;
+
+		uint8_t *data;
+		size_t size = 0;
+		switch(loadImage(filename.begin(), &w, &h, &c, data)) {
+		case ImageType::FLOAT:
+		{
+			size = w * h * c * sizeof(float);
+			break;
+		}
+		case ImageType::BYTE:
+		{
+			size = w * h * c;
+			break;
+		}
+		}
+		tx.take(data, size);
+		mipmapSizes.add(size);
+		mipmapWidth.add(w);
+		mipmapHeight.add(h);
+	}
+
 	TextureUncompressed(uint32_t width, uint32_t height, VkFormat f)
 	{
 		format = f;
@@ -114,7 +139,7 @@ Texture::Texture(uint32_t width, uint32_t height, VkFormat format) :
 {
 }
 
-Texture::Texture(String filename)
+Texture::Texture(const String &filename)
 {
 	if (filename.contains(".dds")) {
 		m_pimpl = std::make_unique<Impl::TextureCompressed>(filename);

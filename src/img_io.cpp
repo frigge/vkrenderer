@@ -4,52 +4,58 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb/stb_image_write.h"
 
-#include <string>
-
 #include "debug_helper.h"
 #include "img_io.h"
 
-namespace
-{
-bool isFloat(std::string filename) { return stbi_is_hdr(filename.c_str()); }
+bool isFloat(const char *filename) { return stbi_is_hdr(filename); }
 
-std::vector<uint8_t> loadFloat(
-    std::string filename, int *w, int *h, int *channels, int nchannels)
+namespace {
+void loadFloat(const char *filename,
+               int *       w,
+               int *       h,
+               int *       channels,
+               void *      data)
 {
 	stbi_ldr_to_hdr_scale(1.0f);
 	stbi_ldr_to_hdr_gamma(1.0f);
-	auto *data = stbi_loadf(filename.c_str(), w, h, channels, nchannels);
+	data = stbi_loadf(filename, w, h, channels, 0);
 
-	if (*channels != nchannels || !data || !*w || !*h) {
-		printf("Failed to load image %s\n", filename.c_str());
+	if (!*channels || !data || !*w || !*h) {
+		printf("Failed to load image %s\n", filename);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
-
-	std::vector<uint8_t> ret(*w * *h * sizeof(float) * *channels);
-	std::copy(reinterpret_cast<uint8_t *>(data),
-	          reinterpret_cast<uint8_t *>(data + *w * *h * nchannels),
-	          ret.begin());
-
-	stbi_image_free(data);
-	return ret;
 }
 
-std::vector<uint8_t> loadByte(
-    std::string filename, int *w, int *h, int *channels, int nchannels)
+void loadByte(const char *filename,
+              int *       w,
+              int *       h,
+              int *       channels,
+              void *      data)
 {
-	auto *data = stbi_load(filename.c_str(), w, h, channels, nchannels);
-	if (*channels != nchannels || !data || !*w || !*h) {
-		printf("Failed to load image %s\n", filename.c_str());
+	data = stbi_load(filename, w, h, channels, 0);
+	if (!*channels || !data || !*w || !*h) {
+		printf("Failed to load image %s\n", filename);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
-	std::vector<uint8_t> ret(*w * *h * *channels);
-	std::copy(data, data + *w * *h * nchannels, ret.begin());
-
-	stbi_image_free(data);
-	return ret;
+}
 }
 
-}  // namespace
+ImageType loadImage(const char *filename,
+              int *       w,
+              int *       h,
+              int *       channels,
+              void *      data)
+{
+	if (isFloat(filename)) {
+		loadFloat(filename, w, h, channels, data);
+		return ImageType::FLOAT;
+	} else {
+		loadByte(filename, w, h, channels, data);
+		return ImageType::BYTE;
+	}
+}
 
 void writeImage(const char *filename, const float *img, uint32_t w, uint32_t h)
 {

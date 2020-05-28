@@ -1,9 +1,10 @@
-#ifndef IMG_IO_H
-#define IMG_IO_H
+#pragma once
 
-#include <glm/glm.hpp>
-#include <string>
-#include <vector>
+enum class ImageType
+{
+	BYTE,
+	FLOAT
+};
 
 void writeImage(const char *filename, const float *img, uint32_t w, uint32_t h);
 void writeImage(const char *    filename,
@@ -11,4 +12,8 @@ void writeImage(const char *    filename,
                 uint32_t        w,
                 uint32_t        h);
 
-#endif  // IMG_IO_H
+ImageType loadImage(const char *filename,
+                    int *       w,
+                    int *       h,
+                    int *       channels,
+                    void *      data);

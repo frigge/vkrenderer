@@ -19,7 +19,7 @@ public:
 	Texture(uint32_t width, uint32_t height, VkFormat format);
 	Texture(Texture &&other);
 
-	Texture(String filename);
+	Texture(const String &filename);
 	~Texture();
 
 	Texture & operator=(Texture &&other);
