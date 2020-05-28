@@ -24,7 +24,12 @@ public:
 
 	Texture & operator=(Texture &&other);
 
+	void load(const String &filename, int channels=0);
+
 	uint32_t levels() const;
+	uint32_t channels() const;
+	uint32_t setChannels(int channels) const;
+
 	uint32_t size(int level=-1) const;
 	uint32_t width(int level=0) const;
 	uint32_t height(int level=0) const;

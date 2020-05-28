@@ -9,26 +9,25 @@ struct Texture
 {
 	Texture() { }
 	virtual ~Texture() {}
-	virtual uint32_t size(int level) const   = 0;
-	virtual uint32_t width(int level) const  = 0;
-	virtual uint32_t height(int level) const = 0;
-	virtual void *   data()                  = 0;
+	virtual uint32_t size(int level) const        = 0;
+	virtual uint32_t width(int level) const       = 0;
+	virtual uint32_t height(int level) const      = 0;
+	virtual void *   data()                       = 0;
 
-	int      format;
-	uint32_t levels;
+	int      format{0};
+	uint32_t levels{1};
 };
 
 struct TextureCompressed : public Texture
 {
 	gli::texture2d tx;
 
-	TextureCompressed(const String &filename) :
-		tx(gli::load(filename.begin()))
+	TextureCompressed(const String &filename)
 	{
-		format = tx.format();
-
-		levels =  tx.levels();
-	};
+		tx = gli::texture2d(gli::load(filename.begin()));
+		format   = tx.format();
+		levels   =  tx.levels();
+	}
 
 	uint32_t size(int level) const override
 	{
@@ -58,7 +57,7 @@ struct TextureUncompressed : public Texture
 	Array<uint32_t> mipmapWidth;
 	Array<uint32_t> mipmapHeight;
 
-	TextureUncompressed(const String &filename)
+	TextureUncompressed(const String &filename, int channels)
 	{
 		int w;
 		int h;
@@ -66,22 +65,24 @@ struct TextureUncompressed : public Texture
 
 		uint8_t *data;
 		size_t size = 0;
-		switch(loadImage(filename.begin(), &w, &h, &c, data)) {
-		case ImageType::FLOAT:
-		{
-			size = w * h * c * sizeof(float);
+		switch (
+		    loadImage(filename.begin(), &w, &h, &c, channels, (void **)&data)) {
+		case ImageType::FLOAT: {
+			size = w * h * channels * sizeof(float);
 			break;
 		}
 		case ImageType::BYTE:
 		{
-			size = w * h * c;
+			size = w * h * channels;
 			break;
 		}
 		}
+
 		tx.take(data, size);
 		mipmapSizes.add(size);
 		mipmapWidth.add(w);
 		mipmapHeight.add(h);
+		levels = 1;
 	}
 
 	TextureUncompressed(uint32_t width, uint32_t height, VkFormat f)
@@ -141,11 +142,6 @@ Texture::Texture(uint32_t width, uint32_t height, VkFormat format) :
 
 Texture::Texture(const String &filename)
 {
-	if (filename.contains(".dds")) {
-		m_pimpl = std::make_unique<Impl::TextureCompressed>(filename);
-	} else {
-		m_pimpl = std::make_unique<Impl::TextureUncompressed>(filename);
-	}
 }
 
 Texture::Texture(Texture &&other) : m_pimpl(std::move(other.m_pimpl)) {};
@@ -156,6 +152,15 @@ Texture &Texture::operator=(Texture &&other)
 {
 	m_pimpl = std::move(other.m_pimpl);
 	return *this;
+}
+
+void Texture::load(const String &filename, int channels)
+{
+	if (filename.contains(".dds")) {
+		m_pimpl = std::make_unique<Impl::TextureCompressed>(filename);
+	} else {
+		m_pimpl = std::make_unique<Impl::TextureUncompressed>(filename, channels);
+	}
 }
 
 uint32_t Texture::width(int level) const

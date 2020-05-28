@@ -16,4 +16,5 @@ ImageType loadImage(const char *filename,
                     int *       w,
                     int *       h,
                     int *       channels,
-                    void *      data);
+                    int         nchannels,
+                    void **     data);

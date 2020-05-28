@@ -14,11 +14,13 @@ void loadFloat(const char *filename,
                int *       w,
                int *       h,
                int *       channels,
-               void *      data)
+               int         nchannels,
+               void **     data)
 {
 	stbi_ldr_to_hdr_scale(1.0f);
 	stbi_ldr_to_hdr_gamma(1.0f);
-	data = stbi_loadf(filename, w, h, channels, 0);
+	if (*channels > 0) nchannels = *channels;
+	*data = stbi_loadf(filename, w, h, channels, nchannels);
 
 	if (!*channels || !data || !*w || !*h) {
 		printf("Failed to load image %s\n", filename);
@@ -31,28 +33,30 @@ void loadByte(const char *filename,
               int *       w,
               int *       h,
               int *       channels,
-              void *      data)
+              int         nchannels,
+              void **     data)
 {
-	data = stbi_load(filename, w, h, channels, 0);
+	*data = stbi_load(filename, w, h, channels, nchannels);
 	if (!*channels || !data || !*w || !*h) {
 		printf("Failed to load image %s\n", filename);
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 }
-}
+}  // namespace
 
 ImageType loadImage(const char *filename,
-              int *       w,
-              int *       h,
-              int *       channels,
-              void *      data)
+                    int *       w,
+                    int *       h,
+                    int *       channels,
+                    int         nchannels,
+                    void **     data)
 {
 	if (isFloat(filename)) {
-		loadFloat(filename, w, h, channels, data);
+		loadFloat(filename, w, h, channels, nchannels, data);
 		return ImageType::FLOAT;
 	} else {
-		loadByte(filename, w, h, channels, data);
+		loadByte(filename, w, h, channels, nchannels, data);
 		return ImageType::BYTE;
 	}
 }
