@@ -124,12 +124,7 @@ struct AssetNode
 	void init(Graph *graph, Renderer *renderer);
 
 	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
-	void        uploadGeometry(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
-
-	vk::ImageView loadTexture(Renderer *          renderer,
-	                          const std::string & filepath,
-	                          std::vector<Image> &texture_storage);
 
 	void bindAttributes(Graph *           graph,
 	                    Renderer *        renderer,
@@ -158,12 +153,10 @@ struct AssetNode
 		}
 	}
 
-	std::vector<uint32_t> images;
+	String                name;
 
 	std::vector<uint32_t> vertexAttributes;
 
-	String                name;
-	std::string           filepath;
 	geometryloader::Scene objects;
 	uint32_t              indexBufferIdx;
 	uint32_t              transformationBufferIdx;
