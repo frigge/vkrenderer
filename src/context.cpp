@@ -599,10 +599,25 @@ void Device::reset()
 
 void Device::resize()
 {
-	dev.waitIdle();
-
 	swapchain.reset();
 	swapchain.setup(*this);
+}
+
+void Device::submit(const SubmissionQueueElement &element)
+{
+	vk::SubmitInfo         submitInfo;
+	vk::PipelineStageFlags waitStages =
+		vk::PipelineStageFlagBits::eBottomOfPipe;
+
+	submitInfo.setCommandBufferCount(1)
+	    .setPCommandBuffers(&element.cmd)
+	    .setWaitSemaphoreCount(1)
+	    .setPWaitSemaphores(&element.waitSemaphore)
+	    .setPWaitDstStageMask(&waitStages)
+	    .setSignalSemaphoreCount(1)
+	    .setPSignalSemaphores(&element.signalSemaphore);
+
+	graphicsQueue.submit({submitInfo}, element.fence);
 }
 
 //@EXERCISE_METHOD XX 

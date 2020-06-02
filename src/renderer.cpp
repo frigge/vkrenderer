@@ -12,14 +12,34 @@ Renderer::Renderer(const char **extensions, const size_t extCount) :
 
 Renderer::~Renderer()
 {
-	ctx.dev.freeCommandBuffers(
-	    ctx.commandPool, commandBuffers.size(), commandBuffers.begin());
+	ctx.dev.waitIdle();
+	for (auto &element : submissionQueueElements) {
+		ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9);
+		ctx.dev.destroyFence(element.fence);
+		ctx.dev.freeCommandBuffers(ctx.commandPool, 1, &element.cmd);
+		ctx.dev.destroySemaphore(element.waitSemaphore);
+		ctx.dev.destroySemaphore(element.signalSemaphore);
+	}
 }
 
 void Renderer::init()
 {
 	ctx.init();
-	createSyncObjects();
+
+	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+		submissionQueueElements.add({});
+		auto &element           = submissionQueueElements.last();
+		element.waitSemaphore   = ctx.dev.createSemaphore({});
+		element.signalSemaphore = ctx.dev.createSemaphore({});
+		element.fence =
+		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled});
+
+		vk::CommandBufferAllocateInfo allocInfo;
+		allocInfo.setCommandBufferCount(1)
+			.setCommandPool(ctx.commandPool)
+			.setLevel(vk::CommandBufferLevel::ePrimary);
+		ctx.dev.allocateCommandBuffers(&allocInfo, &element.cmd);
+	}
 }
 
 void Renderer::resize()
@@ -27,52 +47,11 @@ void Renderer::resize()
 	ctx.swapchain.setup(ctx);
 }
 
-void Renderer::reset()
-{
-	imageAvailableSemaphore.clear();
-	renderFinishedSemaphore.clear();
-	inFlightFences.clear();
-
-	for (auto &pass : passes) {
-		pass.renderPass.reset();
-	}
-	ctx.reset();
-}
-
-void Renderer::setupCommandBuffers()
-{
-	vk::CommandBufferAllocateInfo allocInfo;
-	commandBuffers.resize(ctx.swapchain.images.size());
-	allocInfo.setCommandBufferCount(commandBuffers.size())
-	    .setCommandPool(ctx.commandPool)
-	    .setLevel(vk::CommandBufferLevel::ePrimary);
-	ctx.dev.allocateCommandBuffers(&allocInfo, commandBuffers.begin());
-}
-
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
-	auto cmd = commandBuffers[i];
-	// cmd.begin({vk::CommandBufferUsageFlagBits::eSimultaneousUse});
+	auto cmd = submissionQueueElements[i].cmd;
 	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
-
 	return cmd;
-}
-
-void Renderer::endRecordCommandBuffer(vk::CommandBuffer cmd)
-{
-	cmd.end();
-}
-
-void Renderer::createSyncObjects()
-{
-	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-		imageAvailableSemaphore.push_back(
-		    ctx.dev.createSemaphoreUnique({}));
-		renderFinishedSemaphore.push_back(
-		    ctx.dev.createSemaphoreUnique({}));
-		inFlightFences.push_back(ctx.dev.createFenceUnique(
-		    {vk::FenceCreateFlagBits::eSignaled}));
-	}
 }
 
 void Renderer::executeQueue(vk::CommandBuffer         cmd,
@@ -93,43 +72,32 @@ void Renderer::present(uint32_t imageIndex)
 {
 	vk::PresentInfoKHR presentInfo;
 	presentInfo.setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&(*renderFinishedSemaphore[currentFrame]))
+	    .setPWaitSemaphores(&submissionQueueElements[currentFrame].signalSemaphore)
 	    .setSwapchainCount(1)
 	    .setPSwapchains(&(*ctx.swapchain.swapchain))
 	    .setPImageIndices(&imageIndex);
-
 	try {
 		ctx.presentQueue.presentKHR(presentInfo);
-		vkQueueWaitIdle((VkQueue)ctx.presentQueue);
-		// ctx.presentQueue.waitIdle();
+		// vkQueueWaitIdle((VkQueue)ctx.presentQueue);
 	} catch (vk::OutOfDateKHRError &e) {
 		ctx.resize();
-		throw e;
 	}
 
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
-void Renderer::draw(uint32_t imageIndex)
+void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
 {
 	auto cmd = beginRecordCommandBuffer(imageIndex);
+	executeQueue(cmd, queue, imageIndex);
+	cmd.end();
+
 	try {
-		executeQueue(cmd, queue, imageIndex);
-		endRecordCommandBuffer(cmd);
-
-		vk::SubmitInfo         submitInfo;
-		vk::PipelineStageFlags waitStages =
-		    vk::PipelineStageFlagBits::eColorAttachmentOutput;
-
-		submitInfo.setCommandBufferCount(1)
-		    .setPCommandBuffers(&(commandBuffers[imageIndex]))
-		    .setWaitSemaphoreCount(1)
-		    .setPWaitSemaphores(&(*imageAvailableSemaphore[currentFrame]))
-		    .setPWaitDstStageMask(&waitStages)
-		    .setSignalSemaphoreCount(1)
-		    .setPSignalSemaphores(&(*renderFinishedSemaphore[currentFrame]));
-
-		ctx.graphicsQueue.submit({submitInfo}, *inFlightFences[currentFrame]);
+		auto &element = submissionQueueElements[currentFrame];
+		ctx.submit({cmd,
+		            element.waitSemaphore,
+		            element.signalSemaphore,
+		            element.fence});
 	} catch (vk::OutOfDateKHRError &) {
 		resize();
 	}
@@ -137,16 +105,17 @@ void Renderer::draw(uint32_t imageIndex)
 
 void Renderer::waitForLastFrame()
 {
-	ctx.dev.waitForFences({*inFlightFences[currentFrame]}, VK_TRUE, 1000);
-	ctx.dev.resetFences({*inFlightFences[currentFrame]});
+	ctx.dev.waitForFences({submissionQueueElements[currentFrame].fence}, VK_TRUE, 1e9);
+	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
 }
 
 uint32_t Renderer::prepareDraw()
 {
 	auto imageIndex = ctx.dev.acquireNextImageKHR(
-	    *ctx.swapchain.swapchain, ~0u, *imageAvailableSemaphore[currentFrame], nullptr);
-
-	nextImage = imageIndex.value;
+	    *ctx.swapchain.swapchain,
+	    ~0u,
+	    submissionQueueElements[currentFrame].waitSemaphore,
+	    nullptr);
 
 	waitForLastFrame();
 	return imageIndex.value;

@@ -8,13 +8,6 @@
 #include "assimploader.h"
 #include "list.h"
 
-//TODO finish, not used as of now
-struct SubmissionQueueElement
-{
-	vk::UniqueSemaphore semaphore;
-	vk::UniqueFence fence;
-};
-
 struct RenderQueueElement
 {
 	Array<uint32_t>     queue;
@@ -29,41 +22,30 @@ struct Renderer
 	
 	void init();
 	void resize();
-	void reset();
 
-	void draw(uint32_t idx);
+	void draw(RenderQueueElement &queue, uint32_t imageIndex);
 	void executeQueue(vk::CommandBuffer         cmd,
 	                  const RenderQueueElement &queue,
 	                  uint32_t                  imageIndex);
 
-	void setupCommandBuffers();
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
-	void endRecordCommandBuffer(vk::CommandBuffer cmd);
-
-	void createSyncObjects();
 
 	uint32_t prepareDraw();
 	void     present(uint32_t imageIndex);
 
 	void waitForLastFrame();
 
-	Device                               ctx;
-	std::vector<RenderPass>              passes;
-	std::vector<GraphicsPipeline>        graphicsPipelines;
-	std::vector<ComputePipeline>         computePipelines;
-	std::vector<RaytracingPipeline>      raytracingPipelines;
-	std::vector<DescriptorSet>           descriptorSets;
-	std::vector<ShaderModule>            shaderModules;
-	Array<vk::CommandBuffer>             commandBuffers;
-	RenderQueueElement                   queue;
+	Device ctx;
 
-	std::vector<vk::UniqueSemaphore> imageAvailableSemaphore;
-	std::vector<vk::UniqueSemaphore> renderFinishedSemaphore;
+	Array<RenderPass>         passes;
+	Array<GraphicsPipeline>   graphicsPipelines;
+	Array<ComputePipeline>    computePipelines;
+	Array<RaytracingPipeline> raytracingPipelines;
+	Array<DescriptorSet>      descriptorSets;
+	Array<ShaderModule>       shaderModules;
 
-	std::vector<vk::UniqueFence> inFlightFences;
+	Array<SubmissionQueueElement> submissionQueueElements;
 
 	const int MAX_FRAMES_IN_FLIGHT{2};
-
 	uint32_t currentFrame{0};
-	uint32_t nextImage{0};
 };

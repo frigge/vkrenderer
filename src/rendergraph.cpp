@@ -123,7 +123,7 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 
 	topLevel.create();
 
-	for (uint32_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (uint32_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		topLevelRefs.push_back(topLevel.structure);
 	}
 }
@@ -263,7 +263,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	//is yet initialized. So binds are added twice potentially
 	if (idx == ~0u) {
 		idx = renderer->descriptorSets.size();
-		renderer->descriptorSets.emplace_back(renderer->ctx);
+		renderer->descriptorSets.add(DescriptorSet(renderer->ctx));
 	}
 
 	auto &descriptorSet = renderer->descriptorSets[idx];
@@ -361,7 +361,7 @@ void DescriptorSetNode::create(Renderer *renderer)
 
 #ifdef DEBUG
 	if (!descriptors.empty() && !descriptorSet.descriptorSets.empty()) {
-		for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 			    vk::ObjectType::eDescriptorSet,
 			    (uint64_t)VkDescriptorSet(descriptorSet.descriptorSets[i]),
@@ -416,7 +416,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		return;
 	}
 
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		idx.push_back(graph->imageStore.size());
 	}
 	for (int i = 0; i < array_size; ++i) {
@@ -462,7 +462,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		}
 	}
 
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (int i = 0; i < array_size; ++i) {
 			views.push_back(
 			    graph->imageStore[graph->imageStore.size() - array_size + i]
@@ -483,7 +483,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		imageAspect = vk::ImageAspectFlagBits::eDepth;
 		depthImage = true;
 	}
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		if (name == "swapchain") {
 			format = renderer->ctx.swapchain.getFormat().format;
 			views.push_back(*renderer->ctx.swapchain.views[i]);
@@ -600,7 +600,7 @@ void AssetNode::init(Graph *graph, Renderer *renderer)
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 {
 	if (!usage || !buffers.empty()) return;
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT || host_visible)
 			memoryProperties = HostVisible::flags;
@@ -649,7 +649,7 @@ void BufferNode::create(Renderer *renderer)
 	                                              renderer->ctx.dldi);
 #endif
 
-	for (size_t i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		bufferRefs.push_back(buffers.back().ref);
 	}
 }
@@ -657,8 +657,8 @@ void BufferNode::create(Renderer *renderer)
 void ShaderNode::init(Renderer *renderer)
 {
 	idx = renderer->shaderModules.size();
-	renderer->shaderModules.emplace_back();
-	auto &module = renderer->shaderModules.back();
+	renderer->shaderModules.add(ShaderModule());
+	auto &module = renderer->shaderModules.last();
 
 	module.create(renderer->ctx.dev, readShader(byteCodeFileName));
 }
@@ -683,9 +683,9 @@ Array<uint32_t> ShaderNode::readShader(std::string filepath)
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->graphicsPipelines.size();
-	renderer->graphicsPipelines.emplace_back(renderer->ctx.dev);
+	renderer->graphicsPipelines.add(GraphicsPipeline(renderer->ctx.dev));
 
-	auto &pipeline = renderer->graphicsPipelines.back();
+	auto &pipeline = renderer->graphicsPipelines.last();
 
 	hashset<String> addedAttributes;
 	for (auto assetNodeIdx : assets) {
@@ -731,7 +731,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
 	idx = renderer->computePipelines.size();
-	renderer->computePipelines.emplace_back(renderer->ctx.dev);
+	renderer->computePipelines.add(ComputePipeline(renderer->ctx.dev));
 }
 
 bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
@@ -740,8 +740,8 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 		return false;
 
 	idx = renderer->raytracingPipelines.size();
-	renderer->raytracingPipelines.emplace_back(renderer->ctx.dev);
-	auto &pipeline = renderer->raytracingPipelines.back();
+	renderer->raytracingPipelines.add(RaytracingPipeline(renderer->ctx.dev));
+	auto &pipeline = renderer->raytracingPipelines.last();
 
 	pipeline.maxRecursionDepth = maxRecursionDepth;
 	return true;
@@ -1081,8 +1081,8 @@ void RenderPassNode::buildDependencyList(
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	renderer->passes.emplace_back(name.begin());
-	auto &pass = renderer->passes.back();
+	renderer->passes.add(RenderPass(name.begin()));
+	auto &pass = renderer->passes.last();
 	pass.enabled = enabled;
 
 	for (auto &pipelineIdx : pipelines) {
@@ -1110,7 +1110,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	}
 
 	std::vector<vk::ImageView> views;
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
 			auto &outputImageNode = graph->imageNodes[outputs[j]];
 			views.push_back(outputImageNode.views[i]);
@@ -1122,7 +1122,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		OneShotCommandBuffer cmd{renderer->ctx.dev,
 		                         renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
-		for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+		for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 			graph->imageStore.add(
 			    Image(renderer->ctx.vma_allocator,
 			          renderer->ctx.dev,
@@ -1549,7 +1549,7 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	}
 }
 
-void Graph::createRenderQueue(RenderQueueElement &e, const String &entry)
+uint32_t Graph::createRenderQueue(const String &entry)
 {
 	Stack<uint32_t, 16> renderPassStack;
 
@@ -1557,6 +1557,9 @@ void Graph::createRenderQueue(RenderQueueElement &e, const String &entry)
 	//renderpasses in which they're written to
 
 	auto entryIdx = renderPassNodeMap[entry];
+
+	queues.add(RenderQueueElement());
+	auto &e = queues.last();
 
 	renderPassStack.push(entryIdx);
 
@@ -1583,7 +1586,7 @@ void Graph::createRenderQueue(RenderQueueElement &e, const String &entry)
 
 void Graph::fillCommandBuffers(Renderer *renderer)
 {
-	for (int i = 0; i < renderer->ctx.swapchain.images.size(); ++i) {
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (auto &node : renderPassNodes) {
 			node.fillCommandBuffer(this, renderer, i);
 		}
@@ -1609,6 +1612,5 @@ void Graph::configureRenderer(Renderer *renderer)
 	// Also, pipelines need a discriptorsetlayout during creation
 	for (auto &node : pipelineNodes) { node.create(this, renderer); }
 
-	renderer->setupCommandBuffers();
 	fillCommandBuffers(renderer);
 }

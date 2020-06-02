@@ -345,7 +345,7 @@ struct Graph
 	Graph();
 	void configureRenderer(Renderer *renderer);
 	void fillCommandBuffers(Renderer *renderer);
-	void createRenderQueue(RenderQueueElement &queue, const String &lastRenderPass);
+	uint32_t createRenderQueue(const String &lastRenderPass);
 
 	void buildDependencyList();
 

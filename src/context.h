@@ -25,6 +25,17 @@ struct VulkanFunctions
 	PFN_vkCreateRayTracingPipelinesNV vkCreateRayTracingPipelinesNV;
 };
 
+struct SubmissionQueueElement
+{
+	vk::CommandBuffer cmd;
+	vk::Semaphore     waitSemaphore;
+	vk::Semaphore     signalSemaphore;
+	vk::Fence         fence;
+
+	SubmissionQueueElement *prev{nullptr};
+	SubmissionQueueElement *next{nullptr};
+};
+
 struct Device
 {
 	static VKAPI_ATTR VkBool32 VKAPI_CALL
@@ -39,6 +50,8 @@ struct Device
 	void     init();
 	void     initAllocator();
 	void     setupDebugCallback();
+
+	void submit(const SubmissionQueueElement &element);
 
 	vk::PresentModeKHR   getPresentMode();
 
