@@ -45,6 +45,24 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	img.setLayout(cmd.cmd, transition);
 }
 
+//@EXERCISE_FN XX
+Array<uint32_t> readShader(const char *filepath)
+{
+	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
+	if (!file.is_open()) {
+		printf("ERROR: could not open shader file %s", filepath);
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
+
+	Array<uint32_t> byteCode;
+	uint32_t size = file.tellg();
+	file.seekg(0);
+	byteCode.resize(size / sizeof(uint32_t));
+	file.read((char*)byteCode.begin(), size);
+	return byteCode;
+}
+
 uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
                                    const char *                     map_name,
                                    std::string_view                 key,
@@ -656,27 +674,13 @@ void BufferNode::create(Renderer *renderer)
 
 void ShaderNode::init(Renderer *renderer)
 {
+	if (byteCodeFileName.empty()) return;
+
 	idx = renderer->shaderModules.size();
 	renderer->shaderModules.add(ShaderModule());
 	auto &module = renderer->shaderModules.last();
 
-	module.create(renderer->ctx.dev, readShader(byteCodeFileName));
-}
-
-Array<uint32_t> ShaderNode::readShader(std::string filepath)
-{
-	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
-	if (!file.is_open()) {
-		printf("ERROR: could not open shader file %s", filepath.c_str());
-		exit(EXIT_FAILURE);
-	}
-
-	Array<uint32_t> byteCode;
-	uint32_t size = file.tellg();
-	file.seekg(0);
-	byteCode.resize(size / sizeof(uint32_t));
-	file.read((char*)byteCode.begin(), size);
-	return byteCode;
+	module.create(renderer->ctx.dev, readShader(byteCodeFileName.begin()));
 }
 
 //@EXERCISE_METHOD 05
@@ -1417,7 +1421,7 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 	return transition;
 }
 
-void create_layout_transitions(Graph &graph, RenderQueueElement &e)
+void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 {
 	graph.imageUsages.clear();
 	graph.imageUsages.resize(graph.imageNodes.size());
@@ -1454,6 +1458,7 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			}
 		}
 	}
+
 	graph.imageUsages[0].add({~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
 
 	// lets assume that all descriptorsetNodes that just float around
@@ -1558,6 +1563,7 @@ uint32_t Graph::createRenderQueue(const String &entry)
 
 	auto entryIdx = renderPassNodeMap[entry];
 
+	uint32_t ret = queues.size();
 	queues.add(RenderQueueElement());
 	auto &e = queues.last();
 
@@ -1582,6 +1588,8 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		e.queue.add(idx);
 	}
 	create_layout_transitions(*this, e);
+
+	return ret;
 }
 
 void Graph::fillCommandBuffers(Renderer *renderer)

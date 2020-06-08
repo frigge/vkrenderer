@@ -332,7 +332,7 @@ void parse_shader_nodes(Graph &graph, const std::vector<Node> &nodes)
 		if (node.type != NODETYPE_Shader) continue;
 		auto &shaderNode = graph.getShaderNode(node.name.c_str());
 		for (const auto &kv : node.settings) {
-			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value;
+			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value.c_str();
 		}
 	}
 }

@@ -24,8 +24,6 @@ Renderer::~Renderer()
 
 void Renderer::init()
 {
-	ctx.init();
-
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		submissionQueueElements.add({});
 		auto &element           = submissionQueueElements.last();
@@ -40,11 +38,6 @@ void Renderer::init()
 			.setLevel(vk::CommandBufferLevel::ePrimary);
 		ctx.dev.allocateCommandBuffers(&allocInfo, &element.cmd);
 	}
-}
-
-void Renderer::resize()
-{
-	ctx.swapchain.setup(ctx);
 }
 
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
@@ -78,7 +71,6 @@ void Renderer::present(uint32_t imageIndex)
 	    .setPImageIndices(&imageIndex);
 	try {
 		ctx.presentQueue.presentKHR(presentInfo);
-		// vkQueueWaitIdle((VkQueue)ctx.presentQueue);
 	} catch (vk::OutOfDateKHRError &e) {
 		ctx.resize();
 	}
@@ -99,7 +91,7 @@ void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
 		            element.signalSemaphore,
 		            element.fence});
 	} catch (vk::OutOfDateKHRError &) {
-		resize();
+		ctx.resize();
 	}
 }
 

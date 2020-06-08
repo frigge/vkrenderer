@@ -23,9 +23,10 @@ uint32_t VKR_DLL_EXPORT get_node_idx(const hashmap<String, uint32_t> &map,
                                      std::string_view                 key,
                                      std::string error_message = "");
 
-void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
-
 struct Graph;
+
+void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
 struct AccelerationStructureNode
 {
@@ -169,13 +170,12 @@ struct AssetNode
 
 struct ShaderNode
 {
-	Array<uint32_t> readShader(std::string filepath);
 	void init(Renderer *renderer);
 
 	uint32_t idx{~0u};
 
-	String      name;
-	std::string byteCodeFileName;
+	String name;
+	String byteCodeFileName;
 };
 
 enum class BufferType

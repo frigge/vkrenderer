@@ -47,7 +47,6 @@ struct Device
 	~Device();
 
 	void     checkAvailableExtensions();
-	void     init();
 	void     initAllocator();
 	void     setupDebugCallback();
 

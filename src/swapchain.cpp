@@ -1,10 +1,8 @@
 #include "debug_helper.h"
 #include "context.h"
 
-//@EXERCISE_METHOD 04
 void Swapchain::reset()
 {
-	// TODO reset the swapchain and clear the images and views
 	swapchain.reset();
 	images.clear();
 	views.clear();

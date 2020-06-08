@@ -411,6 +411,7 @@ Device::Device(const char **extensions, const size_t extensionCount) :
 
 Device::~Device()
 {
+	dev.destroyCommandPool(commandPool);
 	reset();
 
 #ifdef DEBUG
@@ -538,10 +539,6 @@ void Device::setupDevice()
 	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
 	presentQueue  = graphicsQueue;
 }
-void Device::init()
-{
-	swapchain.setup(*this);
-}
 
 void Device::initAllocator()
 {
@@ -593,12 +590,11 @@ void Device::reset()
 {
 	dev.waitIdle();
 	swapchain.reset();
-
-	dev.destroyCommandPool(commandPool);
 }
 
 void Device::resize()
 {
+	reset();
 	swapchain.reset();
 	swapchain.setup(*this);
 }
