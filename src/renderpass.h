@@ -26,9 +26,9 @@ struct Framebuffer
 
 struct Pass
 {
+	Pass() {};
 	void setupCommandBuffers(Device &device);
-
-	Array<vk::CommandBuffer> commandBuffers;
+	Array<CommandBuffer> commandBuffers;
 };
 
 struct RenderPass : Pass

@@ -3,11 +3,6 @@
 
 #include "renderpass.h"
 
-Pass::~Pass()
-{
-	vk::FreeCommandBuffers(commandBuffers.size(), commandBuffers.begin());
-}
-
 RenderPass::RenderPass(std::string name)
 	: name(name)
 {
@@ -64,25 +59,20 @@ void RenderPass::init(Device &                   device,
 //@EXERCISE_METHOD 06
 void Pass::setupCommandBuffers(Device &device)
 {
-	commandBuffers.resize(Renderer::MAX_FRAMES_IN_FLIGHT);
-
-	vk::CommandBufferAllocateInfo allocInfo;
-
-	//TODO fill in the allocInfo for these secondary(!) commandBuffers
-	//and allocate them. (note that we want one commandBuffer per
-	//Renderer::MAX_FRAMES_IN_FLIGHT; i can explain, what this is in
-	//the next exercise, please remind me)
+	//Todo add Renderer::MAX_FRAMES_IN_FLIGHT secondary (!) 'commandBuffers'. (i
+	//can explain why we need more than one in the next exercise, please remind me)
 	//@EXERCISE
-	allocInfo.setCommandPool(device.commandPool)
-		.setCommandBufferCount(commandBuffers.size())
-	    .setLevel(vk::CommandBufferLevel::eSecondary);
-	device.dev.allocateCommandBuffers(allocInfo, commandBuffers.begin());
+	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+		commandBuffers.add(CommandBuffer(device.dev,
+		                                 device.commandPool,
+		                                 device.graphicsQueue,
+		                                 vk::CommandBufferLevel::eSecondary));
+	}
 	//<==
 }
 
 vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
 {
-	vk::CommandBuffer &              cmd = *commandBuffers[i];
 	vk::CommandBufferBeginInfo       beginInfo;
 	vk::CommandBufferInheritanceInfo inheritanceInfo;
 	vk::CommandBufferUsageFlags      usageFlags =
@@ -93,8 +83,8 @@ vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
 		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
 	}
 	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
-	cmd.begin(beginInfo);
-	return cmd;
+	commandBuffers[i].begin(beginInfo);
+	return commandBuffers[i].cmd;
 }
 
 //@EXERCISE_METHOD XX
@@ -135,7 +125,7 @@ void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 	beginRenderPass(cmd, imageIndex);
 	//TODO execute the commands stored in commandBuffers for the current imageIndex
 	//@EXERCISE
-	cmd.executeCommands(*commandBuffers[imageIndex]);
+	cmd.executeCommands(commandBuffers[imageIndex].cmd);
 	//<==
 	endRenderPass(cmd);
 }

@@ -85,17 +85,24 @@ BufferMapper::~BufferMapper()
 
 CommandBuffer::CommandBuffer() {}
 
+CommandBuffer::CommandBuffer(CommandBuffer &&other) :
+    device(other.device), pool(other.pool), queue(other.queue), cmd(other.cmd)
+{
+	other.cmd = nullptr;
+}
+
 //@EXERCISE_METHOD 06
 CommandBuffer::CommandBuffer(vk::Device      device,
                              vk::CommandPool pool,
-                             vk::Queue       queue) :
+                             vk::Queue       queue,
+							 vk::CommandBufferLevel level) :
     device(device), pool(pool), queue(queue)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
 	//TODO fill in the allocInfo for one primary command buffer and
 	//allocate it and store it in 'cmd'.
 	//@EXERCISE
-	allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
+	allocInfo.setLevel(level)
 	    .setCommandPool(pool)
 	    .setCommandBufferCount(1);
 
@@ -110,9 +117,20 @@ CommandBuffer::CommandBuffer(vk::Device      device,
 //@EXERCISE_METHOD 06
 CommandBuffer::~CommandBuffer() { destroy(); }
 
+CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
+{
+	device    = other.device;
+	pool      = other.pool;
+	queue     = other.queue;
+	cmd       = other.cmd;
+	other.cmd = nullptr;
+}
+
 //@EXERCISE_METHOD 06
 void CommandBuffer::destroy()
 {
+	if (!cmd) return;
+
 	wait();
 	//TODO free the command buffer
 	//@EXERCISE
@@ -122,11 +140,11 @@ void CommandBuffer::destroy()
 }
 
 //@EXERCISE_METHOD 06
-void CommandBuffer::begin(vk::CommandBufferUsageFlags usageFlags)
+void CommandBuffer::begin(vk::CommandBufferBeginInfo beginInfo)
 {
 	//TODO begin recording the command buffer
 	//@EXERCISE
-	cmd.begin(vk::CommandBufferBeginInfo{usageFlags});
+	cmd.begin(beginInfo);
 	//<==
 }
 

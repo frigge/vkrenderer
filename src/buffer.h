@@ -142,12 +142,22 @@ struct CommandBuffer
 	vk::Fence         fence;
 
 	CommandBuffer();
+	CommandBuffer(const CommandBuffer &other) = delete;
+	CommandBuffer(CommandBuffer &&other);
 
-	CommandBuffer(vk::Device device, vk::CommandPool pool, vk::Queue queue);
+	CommandBuffer(
+	    vk::Device             device,
+	    vk::CommandPool        pool,
+	    vk::Queue              queue,
+	    vk::CommandBufferLevel level = vk::CommandBufferLevel::ePrimary);
 	~CommandBuffer();
+
+	CommandBuffer &operator=(const CommandBuffer &other) = delete;
+	CommandBuffer &operator=(CommandBuffer &&other);
 	void destroy();
-	void begin(vk::CommandBufferUsageFlags usageFlags =
-	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
+
+	void begin(vk::CommandBufferBeginInfo beginInfo = {
+	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
 	void end();
 	void submit();

@@ -17,10 +17,6 @@ Renderer::~Renderer()
 	for (auto &element : submissionQueueElements) {
 		ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9);
 		ctx.dev.destroyFence(element.fence);
-		//TODO free the primary command buffer stored in element
-		//@EXERCISE
-		ctx.dev.freeCommandBuffers(ctx.commandPool, 1, &element.cmd);
-		//<==
 		ctx.dev.destroySemaphore(element.waitSemaphore);
 		ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
@@ -37,13 +33,10 @@ void Renderer::init()
 		element.fence =
 		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled});
 
-		vk::CommandBufferAllocateInfo allocInfo;
-		//TODO allocate a primary command buffer (pool can be accessed from 'ctx')
+		//TODO create primary command buffer
 		//@EXERCISE
-		allocInfo.setCommandBufferCount(1)
-			.setCommandPool(ctx.commandPool)
-			.setLevel(vk::CommandBufferLevel::ePrimary);
-		ctx.dev.allocateCommandBuffers(&allocInfo, &element.cmd);
+		element.cmd =
+		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
 		//<==
 	}
 }
@@ -51,13 +44,14 @@ void Renderer::init()
 //@EXERCISE_METHOD 06
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
-	auto cmd = submissionQueueElements[i].cmd;
-	//TODO begin recording the primary command buffer (we only submit
-	//this once since we rerecord it each frame)
+	//TODO get a reference to the ith CommandBuffer in
+	//'submissionQueueElements', begin recording it and return the
+	//vk::CommandBuffer stored inside of it.
 	//@EXERCISE
-	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+	auto &cmd = submissionQueueElements[i].cmd;
+	cmd.begin();
 	//<==
-	return cmd;
+	return cmd.cmd;
 }
 
 //@EXERCISE_METHOD 06
@@ -89,7 +83,7 @@ void Renderer::present(uint32_t imageIndex)
 	//swapchain image (swapchain can be queried from ctx.swapchain)
 	//@EXERCISE
 	presentInfo.setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&.signalSemaphore)
+	    .setPWaitSemaphores(&queueElement.signalSemaphore)
 	    .setSwapchainCount(1)
 	    .setPSwapchains(&(*ctx.swapchain.swapchain))
 	    .setPImageIndices(&imageIndex);
@@ -112,10 +106,7 @@ void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
 
 	auto &element = submissionQueueElements[currentFrame];
 	try {
-		ctx.submit({cmd,
-		            element.waitSemaphore,
-		            element.signalSemaphore,
-		            element.fence});
+		ctx.submit(element);
 	} catch (vk::OutOfDateKHRError &) {
 		ctx.resize();
 	}

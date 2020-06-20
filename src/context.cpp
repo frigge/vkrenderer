@@ -609,7 +609,7 @@ void Device::submit(const SubmissionQueueElement &element)
 	//TODO fill in the submitInfo and submit it to the graphicsQueue
 	//@EXERCISE
 	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&element.cmd)
+	    .setPCommandBuffers(&element.cmd.cmd)
 	    .setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&element.waitSemaphore)
 	    .setPWaitDstStageMask(&waitStages)

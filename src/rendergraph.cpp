@@ -1196,7 +1196,7 @@ void RenderPassNode::preTransitions(Graph *   graph,
 {
 	uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
 	auto &             pass          = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd           = *pass.commandBuffers[i];
+	vk::CommandBuffer &cmd           = pass.commandBuffers[i].cmd;
 
 	for (const auto &transitionInfo : pre_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
@@ -1225,7 +1225,7 @@ void RenderPassNode::postTransitions(Graph *   graph,
 {
 	uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
 	auto &             pass          = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd           = *pass.commandBuffers[i];
+	vk::CommandBuffer &cmd           = pass.commandBuffers[i].cmd;
 
 	for (const auto &transitionInfo : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
