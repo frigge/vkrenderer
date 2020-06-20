@@ -1,11 +1,6 @@
 #include <string>
 #include <fstream>
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
-#endif
-
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
 #include "glm_include.h"
