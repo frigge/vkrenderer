@@ -124,6 +124,7 @@ CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
 	queue     = other.queue;
 	cmd       = other.cmd;
 	other.cmd = nullptr;
+	return *this;
 }
 
 //@EXERCISE_METHOD 06
