@@ -3,7 +3,10 @@
 
 using namespace RenderGraph;
 
-//@EXERCISE_METHOD 06 CommandBuffer / textures
+//@EXERCISE_METHOD 06 CommandBuffer / textures Texture memory is not
+//directly accessible from host memory. Thus we need to create a
+//separate staging buffer to upload the texture data to. From here we
+//can then copy the memory over to the image
 void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 {
 	auto device    = renderer->ctx.dev;
@@ -16,31 +19,49 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
 	}
 
+	//TODO create a OneShotCommandBuffer and call it cmd. The
+	//necessary parameters are found in 'renderer->ctx'. The
+	//OneShotCommandBuffer will automatically execute the recorded
+	//commands at the end of the scope
+	//@EXERCISE
 	OneShotCommandBuffer cmd{renderer->ctx.dev,
 	                         renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
+	//<==
+
+	//Layout transitions. One of the more ugly aspects of vulkan. I'll spare you this.
 	auto transition = defaultTransition();
 	transition.newLayout = vk::ImageLayout::eTransferDstOptimal;
 	img.setLayout(cmd.cmd, transition);
 
-	std::vector<vk::BufferImageCopy> copyRegions;
+	//We need to copy each mip map level individually
+	Array<vk::BufferImageCopy> copyRegions;
 	vk::DeviceSize                   offset{0};
 	for (int i = 0; i < tx.levels(); ++i) {
-		copyRegions.emplace_back();
-		copyRegions.back()
+		copyRegions.add({});
+	//TODO fill BufferImageCopy. The 'tx' stores width, height and
+	//size for each level individually and can be queried with their
+	//respective methods. Make sure to update the offset apropriately.
+	//@EXERCISE
+		copyRegions.last()
 		    .setBufferOffset(offset)
 		    .setImageExtent({tx.width(i), tx.height(i), 1})
 		    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
 		    .setMipLevel(i)
 		    .setLayerCount(1);
 		offset += tx.size(i);
+	//<==
 	}
 
+	//TODO record the command to copy the buffer to the image (correct
+	//imagelayout can be found above).
+	//@EXERCISE
 	cmd.cmd.copyBufferToImage(stagingBuffer.ref.vkbuffer,
 	                          img.image,
 	                          vk::ImageLayout::eTransferDstOptimal,
 	                          copyRegions.size(),
-	                          copyRegions.data());
+	                          copyRegions.begin());
+	//<==
 
 	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 	img.setLayout(cmd.cmd, transition);

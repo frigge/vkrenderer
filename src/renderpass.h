@@ -28,7 +28,7 @@ struct Pass
 {
 	void setupCommandBuffers(Device &device);
 
-	std::vector<vk::UniqueCommandBuffer> commandBuffers;
+	Array<vk::CommandBuffer> commandBuffers;
 };
 
 struct RenderPass : Pass

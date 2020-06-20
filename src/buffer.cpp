@@ -83,7 +83,6 @@ BufferMapper::~BufferMapper()
 	// <==
 }
 
-//@EXERCISE_METHOD 06
 CommandBuffer::CommandBuffer() {}
 
 //@EXERCISE_METHOD 06
@@ -93,6 +92,9 @@ CommandBuffer::CommandBuffer(vk::Device      device,
     device(device), pool(pool), queue(queue)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
+	//TODO fill in the allocInfo for one primary command buffer and
+	//allocate it and store it in 'cmd'.
+	//@EXERCISE
 	allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
 	    .setCommandPool(pool)
 	    .setCommandBufferCount(1);
@@ -102,6 +104,7 @@ CommandBuffer::CommandBuffer(vk::Device      device,
 		    device.allocateCommandBuffers(allocInfo);
 		cmd = commandBuffer[0];
 	}
+	//<==
 }
 
 //@EXERCISE_METHOD 06
@@ -111,25 +114,40 @@ CommandBuffer::~CommandBuffer() { destroy(); }
 void CommandBuffer::destroy()
 {
 	wait();
+	//TODO free the command buffer
+	//@EXERCISE
 	device.freeCommandBuffers(pool, 1, &cmd);
+	//<==
 	if (fence) device.destroyFence(fence);
 }
 
 //@EXERCISE_METHOD 06
 void CommandBuffer::begin(vk::CommandBufferUsageFlags usageFlags)
 {
+	//TODO begin recording the command buffer
+	//@EXERCISE
 	cmd.begin(vk::CommandBufferBeginInfo{usageFlags});
+	//<==
 }
 
 //@EXERCISE_METHOD 06
-void CommandBuffer::end() { cmd.end(); }
+void CommandBuffer::end()
+{
+	//TODO end recording the command buffer
+	//@EXERCISE
+	cmd.end();
+	//<==
+}
 
 //@EXERCISE_METHOD 06
 void CommandBuffer::submit()
 {
 	vk::SubmitInfo submitInfo;
+	//TODO submit cmd to the queue that was passed in the constructor
+	//@EXERCISE
 	submitInfo.setCommandBufferCount(1).setPCommandBuffers(&cmd);
 	queue.submit(submitInfo, nullptr);
+	//<==
 }
 
 //@EXERCISE_METHOD 06
@@ -147,18 +165,7 @@ OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
                                            vk::Queue       queue) :
     CommandBuffer(device, pool, queue)
 {
-	vk::CommandBufferAllocateInfo allocInfo;
-	allocInfo.setLevel(vk::CommandBufferLevel::ePrimary)
-	    .setCommandPool(pool)
-	    .setCommandBufferCount(1);
-
-	{
-		std::vector<vk::CommandBuffer> commandBuffer =
-		    device.allocateCommandBuffers(allocInfo);
-		cmd = commandBuffer[0];
-	}
-
-	cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+	begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 }
 
 //@EXERCISE_METHOD 06

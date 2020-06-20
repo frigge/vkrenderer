@@ -1,5 +1,12 @@
 #include "debug_helper.h"
+#include "renderer.h"
+
 #include "renderpass.h"
+
+Pass::~Pass()
+{
+	vk::FreeCommandBuffers(commandBuffers.size(), commandBuffers.begin());
+}
 
 RenderPass::RenderPass(std::string name)
 	: name(name)
@@ -57,16 +64,19 @@ void RenderPass::init(Device &                   device,
 //@EXERCISE_METHOD 06
 void Pass::setupCommandBuffers(Device &device)
 {
+	commandBuffers.resize(Renderer::MAX_FRAMES_IN_FLIGHT);
+
 	vk::CommandBufferAllocateInfo allocInfo;
 
-	//TODO fill in the allocInfo for these secondary commandBuffers
+	//TODO fill in the allocInfo for these secondary(!) commandBuffers
 	//and allocate them. (note that we want one commandBuffer per
-	//swapchain image)
+	//Renderer::MAX_FRAMES_IN_FLIGHT; i can explain, what this is in
+	//the next exercise, please remind me)
 	//@EXERCISE
-	allocInfo.setCommandBufferCount(uint32_t(device.swapchain.images.size()))
-	    .setCommandPool(device.commandPool)
+	allocInfo.setCommandPool(device.commandPool)
+		.setCommandBufferCount(commandBuffers.size())
 	    .setLevel(vk::CommandBufferLevel::eSecondary);
-	commandBuffers = device.dev.allocateCommandBuffersUnique(allocInfo);
+	device.dev.allocateCommandBuffers(allocInfo, commandBuffers.begin());
 	//<==
 }
 
@@ -112,7 +122,7 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 	}
 }
 
-//@EXERCISE_METHOD 06
+//@EXERCISE_METHOD XX
 void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 {
 	if (isGraphicsPass) { cmd.endRenderPass(); }
@@ -121,10 +131,12 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 //@EXERCISE_METHOD 06
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
-	//TODO move this info to the render queue ?
 	if (!enabled) return;
 	beginRenderPass(cmd, imageIndex);
+	//TODO execute the commands stored in commandBuffers for the current imageIndex
+	//@EXERCISE
 	cmd.executeCommands(*commandBuffers[imageIndex]);
+	//<==
 	endRenderPass(cmd);
 }
 
