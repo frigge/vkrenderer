@@ -49,6 +49,8 @@ struct RenderPass : Pass
 	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
 	void endRenderPass(vk::CommandBuffer cmd);
 
+	vk::CommandBuffer beginSubCommandBuffer(uint32_t  i);
+
 	void execute(vk::CommandBuffer cmd, uint32_t imageIndex);
 
 	//members

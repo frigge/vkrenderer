@@ -599,12 +599,15 @@ void Device::resize()
 	swapchain.setup(*this);
 }
 
+//@EXERCISE_METHOD 06
 void Device::submit(const SubmissionQueueElement &element)
 {
 	vk::SubmitInfo         submitInfo;
 	vk::PipelineStageFlags waitStages =
 		vk::PipelineStageFlagBits::eBottomOfPipe;
 
+	//TODO fill in the submitInfo and submit it to the graphicsQueue
+	//@EXERCISE
 	submitInfo.setCommandBufferCount(1)
 	    .setPCommandBuffers(&element.cmd)
 	    .setWaitSemaphoreCount(1)
@@ -614,6 +617,7 @@ void Device::submit(const SubmissionQueueElement &element)
 	    .setPSignalSemaphores(&element.signalSemaphore);
 
 	graphicsQueue.submit({submitInfo}, element.fence);
+	// <==
 }
 
 //@EXERCISE_METHOD XX 
@@ -672,12 +676,14 @@ void Device::setupDescriptorPool()
 	// <==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void Device::setupCommandPool()
 {
 	//TODO create the command Pool
+	//@EXERCISE
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
 	.setQueueFamilyIndex(queueFamily);
 	commandPool = dev.createCommandPool(poolInfo);
+	//<==
 }

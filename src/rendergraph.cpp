@@ -3,6 +3,7 @@
 
 using namespace RenderGraph;
 
+//@EXERCISE_METHOD 06 CommandBuffer / textures
 void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 {
 	auto device    = renderer->ctx.dev;
@@ -45,7 +46,7 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	img.setLayout(cmd.cmd, transition);
 }
 
-//@EXERCISE_FN XX
+//@EXERCISE_FN 05 Pipeline Generation
 Array<uint32_t> readShader(const char *filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
@@ -1160,28 +1161,6 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 #endif
 }
 
-vk::CommandBuffer RenderPassNode::beginSubCommandBuffer(Graph *   graph,
-                                                        Renderer *renderer,
-                                                        uint32_t  i)
-{
-	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	auto &pass = renderer->passes[renderPassIdx];
-
-	vk::CommandBuffer &              cmd = *pass.commandBuffers[i];
-	vk::CommandBufferBeginInfo       beginInfo;
-	vk::CommandBufferInheritanceInfo inheritanceInfo;
-	vk::CommandBufferUsageFlags      usageFlags =
-	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
-	if (pass.isGraphicsPass) {
-		inheritanceInfo.setRenderPass(*pass.renderPass)
-		    .setFramebuffer(*pass.framebuffer.fbs[i]);
-		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
-	}
-	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
-	cmd.begin(beginInfo);
-	return cmd;
-}
-
 void RenderPassNode::fillCommandBuffer(Graph *   graph,
                                        Renderer *renderer,
                                        uint32_t  i)
@@ -1250,9 +1229,9 @@ void RenderPassNode::postTransitions(Graph *   graph,
 void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 {
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	auto cmd = beginSubCommandBuffer(graph, renderer, i);
-	preTransitions(graph, renderer, i);
 	auto &pass = renderer->passes[renderPassIdx];
+	auto cmd = pass.beginSubCommandBuffer(i);
+	preTransitions(graph, renderer, i);
 	for (uint32_t pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		pipelineNode.execute(graph, renderer, i, cmd, width, height);

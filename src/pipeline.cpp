@@ -90,10 +90,13 @@ void Pipeline::init(Device &                             device,
 	//<==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void Pipeline::bind(vk::CommandBuffer cmd)
 {
+	//TODO bind the pipeline to the given bindPoint (see pipeline.h)
+	//@EXERCISE
 	cmd.bindPipeline(bindPoint, pipeline);
+	//<==
 }
 
 //@EXERCISE_METHOD XX
@@ -300,7 +303,7 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	// <==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)

@@ -54,14 +54,37 @@ void RenderPass::init(Device &                   device,
 	setupCommandBuffers(device);
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void Pass::setupCommandBuffers(Device &device)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
+
+	//TODO fill in the allocInfo for these secondary commandBuffers
+	//and allocate them. (note that we want one commandBuffer per
+	//swapchain image)
+	//@EXERCISE
 	allocInfo.setCommandBufferCount(uint32_t(device.swapchain.images.size()))
 	    .setCommandPool(device.commandPool)
 	    .setLevel(vk::CommandBufferLevel::eSecondary);
 	commandBuffers = device.dev.allocateCommandBuffersUnique(allocInfo);
+	//<==
+}
+
+vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
+{
+	vk::CommandBuffer &              cmd = *commandBuffers[i];
+	vk::CommandBufferBeginInfo       beginInfo;
+	vk::CommandBufferInheritanceInfo inheritanceInfo;
+	vk::CommandBufferUsageFlags      usageFlags =
+	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
+	if (isGraphicsPass) {
+		inheritanceInfo.setRenderPass(*renderPass)
+		    .setFramebuffer(*framebuffer.fbs[i]);
+		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
+	}
+	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
+	cmd.begin(beginInfo);
+	return cmd;
 }
 
 //@EXERCISE_METHOD XX
@@ -89,13 +112,13 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 	}
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 {
 	if (isGraphicsPass) { cmd.endRenderPass(); }
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 06
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
 	//TODO move this info to the render queue ?

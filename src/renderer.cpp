@@ -10,6 +10,7 @@ Renderer::Renderer(const char **extensions, const size_t extCount) :
 {
 }
 
+//@EXERCISE_METHOD 06
 Renderer::~Renderer()
 {
 	ctx.dev.waitIdle();
@@ -22,6 +23,7 @@ Renderer::~Renderer()
 	}
 }
 
+//@EXERCISE_METHOD 06
 void Renderer::init()
 {
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
@@ -40,6 +42,7 @@ void Renderer::init()
 	}
 }
 
+//@EXERCISE_METHOD 06
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
 	auto cmd = submissionQueueElements[i].cmd;
@@ -47,6 +50,7 @@ vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 	return cmd;
 }
 
+//@EXERCISE_METHOD 06
 void Renderer::executeQueue(vk::CommandBuffer         cmd,
                             const RenderQueueElement &renderQueueElement,
                             uint32_t                  imageIndex)
@@ -61,6 +65,7 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	} while (e = e->next);
 }
 
+//@EXERCISE_METHOD 06
 void Renderer::present(uint32_t imageIndex)
 {
 	vk::PresentInfoKHR presentInfo;
@@ -78,6 +83,7 @@ void Renderer::present(uint32_t imageIndex)
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
+//@EXERCISE_METHOD 06
 void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
 {
 	auto cmd = beginRecordCommandBuffer(imageIndex);
@@ -95,12 +101,14 @@ void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
 	}
 }
 
+//@EXERCISE_METHOD 06
 void Renderer::waitForLastFrame()
 {
 	ctx.dev.waitForFences({submissionQueueElements[currentFrame].fence}, VK_TRUE, 1e9);
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
 }
 
+//@EXERCISE_METHOD 06
 uint32_t Renderer::prepareDraw()
 {
 	auto imageIndex = ctx.dev.acquireNextImageKHR(
