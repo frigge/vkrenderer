@@ -609,7 +609,7 @@ void Device::submit(const SubmissionQueueElement &element)
 	//TODO fill in the submitInfo and submit it to the graphicsQueue
 	//@EXERCISE
 	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&element.cmd)
+	    .setPCommandBuffers(&element.cmd.cmd)
 	    .setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&element.waitSemaphore)
 	    .setPWaitDstStageMask(&waitStages)
@@ -664,7 +664,8 @@ void Device::setupDescriptorPool()
 	// <==
 
 	//TODO create a DescriptorPool and store the result in the
-	//descriptorPool member (lib/vkrenderer/context.h)
+	//descriptorPool member (lib/vkrenderer/context.h). We actually
+	//need twice as many sets
 	//@EXERCISE
 	if (!poolSize.empty()) {
 		vk::DescriptorPoolCreateInfo poolInfo;
@@ -679,7 +680,8 @@ void Device::setupDescriptorPool()
 //@EXERCISE_METHOD 06
 void Device::setupCommandPool()
 {
-	//TODO create the command Pool
+	//TODO create the command Pool, make sure that command buffers can
+	//be reset and the correct queueFamily is set.
 	//@EXERCISE
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)

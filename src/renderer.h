@@ -46,6 +46,6 @@ struct Renderer
 
 	Array<SubmissionQueueElement> submissionQueueElements;
 
-	const int MAX_FRAMES_IN_FLIGHT{2};
+	static const int MAX_FRAMES_IN_FLIGHT{2};
 	uint32_t currentFrame{0};
 };

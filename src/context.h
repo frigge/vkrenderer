@@ -27,10 +27,10 @@ struct VulkanFunctions
 
 struct SubmissionQueueElement
 {
-	vk::CommandBuffer cmd;
-	vk::Semaphore     waitSemaphore;
-	vk::Semaphore     signalSemaphore;
-	vk::Fence         fence;
+	CommandBuffer cmd;
+	vk::Semaphore waitSemaphore;
+	vk::Semaphore signalSemaphore;
+	vk::Fence     fence;
 
 	SubmissionQueueElement *prev{nullptr};
 	SubmissionQueueElement *next{nullptr};
