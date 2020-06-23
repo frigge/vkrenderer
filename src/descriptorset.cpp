@@ -111,7 +111,6 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 				}
 				case vk::DescriptorType::eStorageImage: {
 					imageInfos[offset + j]
-					    .setSampler(sampler)
 					    .setImageView(inputImages[offset + j])
 					    .setImageLayout(vk::ImageLayout::eGeneral);
 					break;
