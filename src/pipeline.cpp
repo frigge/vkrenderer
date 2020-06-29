@@ -99,7 +99,7 @@ void Pipeline::bind(vk::CommandBuffer cmd)
 	//<==
 }
 
-//@EXERCISE_METHOD XX
+//@EXERCISE_METHOD 07
 void Pipeline::addConstant(uint32_t size)
 {
 	uint32_t offset{0};

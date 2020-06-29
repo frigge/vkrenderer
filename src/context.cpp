@@ -615,12 +615,12 @@ void Device::submit(const SubmissionQueueElement &element)
 	// <==
 }
 
-//@EXERCISE_METHOD XX 
+//@EXERCISE_METHOD 07 
 void Device::setupDescriptorPool()
 {
 	Array<vk::DescriptorPoolSize> poolSize;
 
-	//TODO add if there is at least one uniform buffer descriptor, add
+	//TODO if there is at least one uniform buffer descriptor, add
 	//the corresponding DescriptorPoolSize to the list of poolSize
 	//@EXERCISE
 	if (uboDescriptorCnt > 0) {
@@ -638,13 +638,6 @@ void Device::setupDescriptorPool()
 		                 .setDescriptorCount(storageBufferDescriptorCnt));
 	}
 
-	if (accelerationStructureDescriptorCnt > 0) {
-		poolSize.add(
-		    vk::DescriptorPoolSize()
-		        .setType(vk::DescriptorType::eAccelerationStructureNV)
-		        .setDescriptorCount(accelerationStructureDescriptorCnt));
-	}
-
 	if (combinedImageSamplerDescriptorCnt > 0) {
 		poolSize.add(
 		    vk::DescriptorPoolSize()
@@ -657,6 +650,15 @@ void Device::setupDescriptorPool()
 		                 .setDescriptorCount(storageImageDescriptorCnt));
 	}
 	// <==
+
+	//example
+	if (accelerationStructureDescriptorCnt > 0) {
+		poolSize.add(
+		    vk::DescriptorPoolSize()
+		        .setType(vk::DescriptorType::eAccelerationStructureNV)
+		        .setDescriptorCount(accelerationStructureDescriptorCnt));
+	}
+
 
 	//TODO create a DescriptorPool and store the result in the
 	//descriptorPool member (lib/vkrenderer/context.h). We actually

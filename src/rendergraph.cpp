@@ -296,11 +296,9 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	}
 }
 
+//@EXERCISE_METHOD 07
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
-	//TODO fragile design, if we initialize manually, bindings may or
-	//may not succeed to be set since we don't know whether their data
-	//is yet initialized. So binds are added twice potentially
 	if (idx == ~0u) {
 		idx = renderer->descriptorSets.size();
 		renderer->descriptorSets.add(DescriptorSet(renderer->ctx));
@@ -394,6 +392,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	}
 }
 
+//@EXERCISE_METHOD 07
 void DescriptorSetNode::create(Renderer *renderer)
 {
 	auto &descriptorSet = renderer->descriptorSets[idx];
@@ -413,6 +412,7 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
+//@EXERCISE_METHOD 07
 void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              Graph *           graph,
                              Renderer *        renderer,

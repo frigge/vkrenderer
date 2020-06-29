@@ -8,6 +8,7 @@ size_t totalDescriptorSetBindings(const DescriptorSet *set,
 	       swapchainImageCnt;
 }
 
+//@EXCERCISE_METHOD 07
 DescriptorSet::DescriptorSet(Device &device)
 {
 	device.descriptorSetCnt++;
@@ -40,7 +41,7 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 	}
 }
 
-//@EXCERCISE_FN XX
+//@EXCERCISE_FN 07
 vk::SamplerCreateInfo defaultSampler()
 {
 	vk::SamplerCreateInfo samplerInfo;
@@ -64,7 +65,7 @@ vk::SamplerCreateInfo defaultSampler()
 	return samplerInfo;
 }
 
-//@EXCERCISE_METHOD 05
+//@EXCERCISE_METHOD 07
 void DescriptorSet::updateDescriptorSets(Device &device)
 {
 	Array<vk::WriteDescriptorSet> descriptorWrites;
@@ -147,7 +148,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	    descriptorWrites.size(), descriptorWrites.begin(), 0, nullptr);
 }
 
-//@EXCERCISE_METHOD 05
+//@EXCERCISE_METHOD 07
 void DescriptorSet::addTextureBinding(Device &                   device,
                                       std::vector<vk::ImageView> images,
                                       vk::ShaderStageFlags       shaderStages)
@@ -163,7 +164,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 	for (const auto &img : images) inputImages.add(img);
 }
 
-//@EXCERCISE_METHOD 05
+//@EXCERCISE_METHOD 07
 void DescriptorSet::addStorageImageBinding(Device &                   device,
                                            std::vector<vk::ImageView> images,
                                            vk::ShaderStageFlags shaderStages)
@@ -179,7 +180,7 @@ void DescriptorSet::addStorageImageBinding(Device &                   device,
 	for (const auto &img : images) inputImages.add(img);
 }
 
-//@EXCERCISE_METHOD 05
+//@EXCERCISE_METHOD 07
 void DescriptorSet::addUniformBufferBinding(
     Device &                      device,
     const std::vector<BufferRef> &buffers,
@@ -195,6 +196,7 @@ void DescriptorSet::addUniformBufferBinding(
 	for (const auto &b : buffers) { bufferRefs.add(b); }
 }
 
+//@EXCERCISE_METHOD 07
 void DescriptorSet::addStorageBufferBinding(
     Device &                      device,
     const std::vector<BufferRef> &buffers,
@@ -253,6 +255,7 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	descriptorSets = device.dev.allocateDescriptorSets(allocInfo);
 }
 
+//@EXCERCISE_METHOD 07
 void DescriptorSet::init(Device &device)
 {
 	setupDescriptorSetLayout(device);
