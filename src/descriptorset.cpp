@@ -224,7 +224,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
-	                 uint32_t(images_.size()),
+	                 uint32_t(images.size()),
 	                 uint32_t(cnt)});
 
 	for (const auto &img : images_) images.add(img);
@@ -240,7 +240,7 @@ void DescriptorSet::addStorageImageBinding(Device &                   device,
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
-	                 uint32_t(images_.size()),
+	                 uint32_t(images.size()),
 	                 uint32_t(cnt)});
 
 	for (const auto &img : images_) images.add(img);
@@ -257,7 +257,7 @@ void DescriptorSet::addUniformBufferBinding(
 	descriptors.add({vk::DescriptorType::eUniformBuffer,
 	                       shaderStages,
 	                       uint32_t(descriptors.size()),
-	                       uint32_t(buffers_.size()),
+	                       uint32_t(buffers.size()),
 	                       uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
 }
@@ -273,7 +273,7 @@ void DescriptorSet::addStorageBufferBinding(
 	descriptors.add({vk::DescriptorType::eStorageBuffer,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
-	                 uint32_t(buffers_.size()),
+	                 uint32_t(buffers.size()),
 	                 uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
 }
