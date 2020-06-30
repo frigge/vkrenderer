@@ -120,7 +120,9 @@ void Pipeline::addConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 	//<==
 
 	//TODO add a vk::PushConstantRange to the pushConstants Array.
+	//@EXERCISE
 	pushConstants.add({shaderStages, offset, size});
+	//<==
 }
 
 //@EXERCISE_METHOD 05
