@@ -554,9 +554,19 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 				pipelineNode.pushConstants.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
+
 					uint32_t size = std::atoi(
 					    std::string(parse_next_token(kv.value_parser)).data());
-					pipelineNode.pushConstants.push_back(size);
+
+					auto stage_parser = kv.value_parser;
+					if (kv.value_parser.str[kv.value_parser.i] != ':')
+						report_error_and_exit(report_parser_error(
+						    kv.value_parser, "missing shader stage"));
+					stage_parser.str =
+					    parse_next_token(advance(kv.value_parser));
+					pipelineNode.pushConstants.push_back(
+					    {size,
+					     parse_shader_stage(stage_parser, stage_parser.str)});
 				}
 			}
 			else if (kv.key == "descriptorsets") {

@@ -615,13 +615,21 @@ void Device::submit(const SubmissionQueueElement &element)
 	// <==
 }
 
-//@EXERCISE_METHOD 07 
+//@EXERCISE_METHOD 07
+//here we setup the VkdescriptorPool. The descriptorSets are allocated
+//from this pool, thus we need to make sure that the pool is large
+//enough to hold all descriptors since we use just one DescriptorPool
+//for all our DescriptorSets. We do this by incrementing a global
+//counter for each descriptor type ("uboDescriptorCnt",
+//"storageBufferDescriptorCnt", ...) each time a descriptor is added
+//to any DescriptorSet.
 void Device::setupDescriptorPool()
 {
+	//One DescriptorPoolSize per descriptor type
 	Array<vk::DescriptorPoolSize> poolSize;
 
-	//TODO if there is at least one uniform buffer descriptor, add
-	//the corresponding DescriptorPoolSize to the list of poolSize
+	//TODO if there is at least one uniform buffer descriptor, add the
+	//corresponding DescriptorPoolSize to the list of poolSize. 
 	//@EXERCISE
 	if (uboDescriptorCnt > 0) {
 		poolSize.add(vk::DescriptorPoolSize()

@@ -258,9 +258,14 @@ struct PipelineNode
 	uint32_t maxRecursionDepth;
 	uint32_t compute_threads{0};
 
-	std::vector<uint32_t> assets;
-	std::vector<uint32_t> pushConstants;
-	std::vector<uint32_t> descriptorSets;
+	struct PushConstantDesc {
+		uint32_t             size;
+		vk::ShaderStageFlags shaderStages;
+	};
+
+	std::vector<uint32_t>         assets;
+	std::vector<PushConstantDesc> pushConstants;
+	std::vector<uint32_t>         descriptorSets;
 
 	struct ShaderInfo
 	{

@@ -72,7 +72,7 @@ void Pipeline::init(Device &                             device,
 
 	if (!pushConstants.empty())
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
-		    .setPPushConstantRanges(pushConstants.data());
+		    .setPPushConstantRanges(pushConstants.begin());
 
 	pipelineLayout = device.dev.createPipelineLayoutUnique(pipelineLayoutInfo);
 	// <==
@@ -100,28 +100,27 @@ void Pipeline::bind(vk::CommandBuffer cmd)
 }
 
 //@EXERCISE_METHOD 07
-void Pipeline::addConstant(uint32_t size)
+//These are pushConstants; PushConstants are designed to change small
+//values often. You set them with "vkCmdPushConstants". Any particular
+//types are not part of the interface. It is all just bytes. As with
+//most other things in vulkan, it is up to you to provide meaningful
+//data and interpret it correctly in the shader. Note that only very
+//little memory is provided for these operations, usually in the range
+//of ~256 bytes !!. To use it, you have to specify the offset and size
+//into this range for each shader stage you want to use a push
+//constant in.
+void Pipeline::addConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 {
 	uint32_t offset{0};
+	//TODO if there are elements in the pushConstants Array, compute
+	//the correct offset by looking at the offset and the size of the last element.
+	//@EXERCISE
 	if (!pushConstants.empty())
-		offset = pushConstants.back().offset + pushConstants.back().size;
+		offset = pushConstants.last().offset + pushConstants.last().size;
+	//<==
 
-	vk::ShaderStageFlags shaderStage;
-	using FlagBits = vk::ShaderStageFlagBits;
-	switch (bindPoint) {
-	case vk::PipelineBindPoint::eGraphics:
-		shaderStage = vk::ShaderStageFlagBits::eAllGraphics;
-		break;
-	case vk::PipelineBindPoint::eCompute:
-		shaderStage = vk::ShaderStageFlagBits::eCompute;
-		break;
-	case vk::PipelineBindPoint::eRayTracingNV:
-		shaderStage = FlagBits::eRaygenNV | FlagBits::eClosestHitNV |
-		              FlagBits::eMissNV | FlagBits::eAnyHitNV |
-		              FlagBits::eIntersectionNV | FlagBits::eCallableNV;
-		break;
-	}
-	pushConstants.push_back({shaderStage, offset, size});
+	//TODO add a vk::PushConstantRange to the pushConstants Array.
+	pushConstants.add({shaderStages, offset, size});
 }
 
 //@EXERCISE_METHOD 05

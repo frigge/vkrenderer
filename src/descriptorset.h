@@ -17,7 +17,7 @@ struct DescriptorSet
 	DescriptorSet(Device &device);
 
 	void addUniformBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffers,
+	                             const std::vector<BufferRef> &buffers_,
 	                             vk::ShaderStageFlags          shaderStages);
 	void addTextureBinding(Device &                   device,
 	                       std::vector<vk::ImageView> images,
@@ -27,7 +27,7 @@ struct DescriptorSet
 	                             const std::vector<BufferRef> &buffers,
 	                             vk::ShaderStageFlags          shaderStages);
 	void addStorageImageBinding(Device &                   device,
-	                            std::vector<vk::ImageView> images,
+	                            std::vector<vk::ImageView> images_,
 	                            vk::ShaderStageFlags       shaderStages);
 	void addAccelerationStructureBinding(
 	    Device &                                        device,
@@ -39,9 +39,9 @@ struct DescriptorSet
 	void allocateDescriptorSets(Device &device);
 	void init(Device &device);
 
-	Array<vk::UniqueSampler>                samplers;
-	Array<vk::ImageView>               inputImages;
-	Array<BufferRef>                   bufferRefs;
+	Array<vk::UniqueSampler>           samplers;
+	Array<vk::ImageView>               images;
+	Array<BufferRef>                   buffers;
 	Array<vk::AccelerationStructureNV> accelerationStructures;
 
 	vk::UniqueDescriptorSetLayout  descriptorSetLayout;

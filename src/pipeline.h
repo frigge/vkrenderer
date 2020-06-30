@@ -43,14 +43,14 @@ struct Pipeline
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 
-	void addConstant(uint32_t size);
+	void addConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
 	vk::Device                                     device;
 	vk::UniquePipelineLayout                       pipelineLayout;
 	vk::Pipeline                                   pipeline;
 	vk::PipelineBindPoint                          bindPoint;
 	Array<ShaderInfo>                              shaders;
-	std::vector<vk::PushConstantRange>             pushConstants;
+	Array<vk::PushConstantRange>                   pushConstants;
 	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
 };
 

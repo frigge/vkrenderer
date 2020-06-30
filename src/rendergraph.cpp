@@ -828,8 +828,8 @@ void PipelineNode::init(Graph *   graph,
 		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry});
 	}
 
-	for (uint32_t pc : pushConstants)
-		p->addConstant(pc);
+	for (auto pc : pushConstants)
+		p->addConstant(pc.size, pc.shaderStages);
 }
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
