@@ -13,6 +13,7 @@ void newFrame()
 	ImGui_ImplGlfw_NewFrame();
 }
 
+extern "C" {
 void initImGui(GLFWwindow *        window,
                RenderGraph::Graph &graph,
                Renderer &          renderer,
@@ -91,6 +92,7 @@ void initImGui(GLFWwindow *        window,
 	renderPassNode.customDraw = [&renderPassNode](
 		RenderGraph::Graph *, Renderer *, uint32_t) {};
 	ImGui_ImplGlfw_InitForVulkan(window, true);
+}
 }
 
 void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)

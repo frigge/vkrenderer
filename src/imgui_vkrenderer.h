@@ -8,10 +8,10 @@ struct Graph;
 struct Renderer;
 class GLFWwindow;
 
-void VKR_DLL_EXPORT initImGui(GLFWwindow *        window,
-                              RenderGraph::Graph &graph,
-                              Renderer &          renderer,
-                              bool                docking = true);
+extern "C" void VKR_DLL_EXPORT initImGui(GLFWwindow *        window,
+                                         RenderGraph::Graph &graph,
+                                         Renderer &          renderer,
+                                         bool                docking = true);
 
 void VKR_DLL_EXPORT renderImGui(RenderGraph::Graph &graph,
                                 Renderer &          renderer,
