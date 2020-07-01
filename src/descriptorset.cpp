@@ -1,6 +1,6 @@
 #include "descriptorset.h"
 
-//EXERCISE_FN 07
+//@EXERCISE_FN 07
 size_t totalDescriptorSetBindings(const DescriptorSet *set,
                                   uint32_t             swapchainImageCnt)
 {
