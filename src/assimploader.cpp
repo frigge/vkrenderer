@@ -12,8 +12,12 @@
 class AssimpImporter
 {
 public:
-	AssimpImporter(std::string filename, bool applyTransformations) :
-	    filename_(filename), applyTransformations_(applyTransformations)
+	AssimpImporter(std::string filename,
+	               bool        applyTransformations,
+	               bool        renormalizeOrigins) :
+	    filename_(filename),
+	    applyTransformations_(applyTransformations),
+	    renormalizeOrigins_(renormalizeOrigins)
 	{
 	}
 
@@ -141,7 +145,7 @@ private:
 			if (applyTransformations_) {
 				v = trans * v;
 			} 
-			else {
+			else if (renormalizeOrigins_) {
 				v -= glm::vec4(origin, 0);
 			}
 			verts[i + offset] = v.xyz();
@@ -255,11 +259,14 @@ private:
 	geometryloader::Scene impscene;
 	const aiScene *       scene{nullptr};
 	bool applyTransformations_;
+	bool renormalizeOrigins_;
 };
 
 geometryloader::Scene geometryloader::load(std::string filename,
-                                           bool        applyTransformations)
+                                           bool        applyTransformations,
+                                           bool        renormalizeOrigins)
 {
-	AssimpImporter importer(filename, applyTransformations);
+	AssimpImporter importer(
+	    filename, applyTransformations, renormalizeOrigins);
 	return importer.import();
 }

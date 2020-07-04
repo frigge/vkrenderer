@@ -102,5 +102,7 @@ struct Scene
 	MeshObject               meshData;
 };
 
-Scene load(std::string filename, bool applyTransformations = true);
+Scene load(std::string filename,
+           bool        applyTransformations = true,
+           bool        renormalizeOrigins   = false);
 }  // namespace geometryloader
