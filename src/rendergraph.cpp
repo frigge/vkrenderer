@@ -1493,31 +1493,33 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			} else {
 				lastUsage = graph.imageUsages[i][j - 1];
 			}
-			if (currentUsage.neededLayout != lastUsage.neededLayout) {
-				if (currentUsage.pipelineNodeIdx == ~0u &&
-				    currentUsage.renderPassNodeIdx < ~0u) {
-					// RenderPass output image; previous data is
-					// overwritten here, so previous layout doesn't
-					// matter;
-					continue;
-				}
-				if (lastUsage.pipelineNodeIdx == ~0u &&
-				    lastUsage.renderPassNodeIdx < ~0u) {
-					graph.imageNodes[i].initialLayout =
-					    currentUsage.neededLayout;
-					// RenderPass output image; correct post layout is passed to
-					// addOutput in RenderPassNode::init
-					continue;
-				}
-				PipelineType currentType{PipelineType::None};
-				PipelineType lastType{PipelineType::None};
-				if (currentUsage.pipelineNodeIdx < ~0u)
-					currentType =
-					    graph.pipelineNodes[currentUsage.pipelineNodeIdx].type;
-				if (lastUsage.pipelineNodeIdx < ~0u)
-					lastType =
-					    graph.pipelineNodes[lastUsage.pipelineNodeIdx].type;
+			if (currentUsage.pipelineNodeIdx == ~0u &&
+				currentUsage.renderPassNodeIdx < ~0u) {
+				// RenderPass output image; previous data is
+				// overwritten here, so previous layout doesn't
+				// matter;
+				continue;
+			}
+			if (lastUsage.pipelineNodeIdx == ~0u &&
+				lastUsage.renderPassNodeIdx < ~0u) {
+				graph.imageNodes[i].initialLayout =
+					currentUsage.neededLayout;
+				// RenderPass output image; correct post layout is passed to
+				// addOutput in RenderPassNode::init
+				continue;
+			}
+			PipelineType currentType{PipelineType::None};
+			PipelineType lastType{PipelineType::None};
+			if (currentUsage.pipelineNodeIdx < ~0u)
+				currentType =
+					graph.pipelineNodes[currentUsage.pipelineNodeIdx].type;
+			if (lastUsage.pipelineNodeIdx < ~0u)
+				lastType =
+					graph.pipelineNodes[lastUsage.pipelineNodeIdx].type;
 
+			if (currentUsage.neededLayout != lastUsage.neededLayout ||
+			    currentType == PipelineType::Compute &&
+			        lastType == PipelineType::Compute) {
 				ImageTransition transition =
 				    get_transition(currentType,
 				                   currentUsage.neededLayout,
