@@ -57,6 +57,7 @@ vk::Format parse_format(std::string_view str)
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
 	printf("Unknown format: %s\n", std::string(str).c_str());
+	assert(false);
 	exit(EXIT_FAILURE);
 }
 
@@ -66,6 +67,7 @@ vk::IndexType parse_indextype(std::string_view str)
 	if (str == "uint16") return vk::IndexType::eUint16;
 
 	printf("Unknown index type: %s\n", std::string(str).c_str());
+	assert(false);
 	exit(EXIT_FAILURE);
 }
 
@@ -77,6 +79,7 @@ vk::BlendFactor parse_blendfactor(std::string_view str)
 	if (str == "one") return vk::BlendFactor::eOne;
 
 	printf("Unknown blend factor: %s\n", std::string(str).c_str());
+	assert(false);
 	exit(EXIT_FAILURE);
 }
 
@@ -87,6 +90,7 @@ PipelineType parse_pipeline_type(std::string_view str)
 	if (str == "raytracing") return PipelineType::Raytracing;
 
 	printf("Unknown Pipeline type: %s\n", std::string(str).c_str());
+	assert(false);
 	exit(EXIT_FAILURE);
 }
 

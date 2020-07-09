@@ -96,6 +96,7 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
 		       error_message.c_str(),
 		       map_name,
 		       std::string(key).c_str());
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return map[k];
@@ -1265,6 +1266,7 @@ VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
 {
 	if (!vertexAttributeNodeMap.contains(name)) {
 		printf("ERROR: No VertexAttributeNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
@@ -1274,6 +1276,7 @@ AssetNode& Graph::getAssetNode(const char *name)
 {
 	if (!assetNodeMap.contains(name)) {
 		printf("ERROR: No AssetNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return assetNodes[assetNodeMap[name]];
@@ -1283,6 +1286,7 @@ RenderPassNode& Graph::getRenderPassNode(const char *name)
 {
 	if (!renderPassNodeMap.contains(name)) {
 		printf("ERROR: No RenderPassNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return renderPassNodes[renderPassNodeMap[name]];
@@ -1292,6 +1296,7 @@ BufferNode& Graph::getBufferNode(const char *name)
 {
 	if (!bufferNodeMap.contains(name)) {
 		printf("ERROR: No BufferNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
@@ -1301,6 +1306,7 @@ ShaderNode& Graph::getShaderNode(const char *name)
 {
 	if (!shaderNodeMap.contains(name)) {
 		printf("ERROR: No ShaderNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return shaderNodes[shaderNodeMap[name]];
@@ -1310,6 +1316,7 @@ ImageNode& Graph::getImageNode(const char *name)
 {
 	if (!imageNodeMap.contains(name)) {
 		printf("ERROR: No ImageNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return imageNodes[imageNodeMap[name]];
@@ -1319,6 +1326,7 @@ PipelineNode &Graph::getPipelineNode(const char *name)
 {
 	if (!pipelineNodeMap.contains(name)) {
 		printf("ERROR: No PipelineNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return pipelineNodes[pipelineNodeMap[name]];
@@ -1328,6 +1336,7 @@ DescriptorSetNode& Graph::getDescriptorSetNode(const char *name)
 {
 	if (!descriptorSetNodeMap.contains(name)) {
 		printf("ERROR: No DescriptorSetNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
@@ -1337,6 +1346,7 @@ AccelerationStructureNode& Graph::getAccelerationStructureNode(const char *name)
 {
 	if (!accelerationStructureNodeMap.contains(name)) {
 		printf("ERROR: No AccelerationStructureNode named %s found\n", name);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return accelerationStructureNodes[accelerationStructureNodeMap[name]];

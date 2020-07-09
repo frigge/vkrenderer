@@ -71,6 +71,7 @@ vk::PhysicalDevice findPhysicalDevice(
 
 	if (!physicalDevice) {
 		printf("ERROR: could not find a suitable physical device\n");
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 
