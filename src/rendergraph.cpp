@@ -1440,6 +1440,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	// first track where the image is used and for what
 	for (uint32_t idx : e.queue) {
 		auto &rp = graph.renderPassNodes[idx];
+		if (!rp.enabled) continue;
 		rp.pre_transitions.clear();
 		rp.post_transitions.clear();
 		for (uint32_t outIdx : rp.outputs) {

@@ -29,6 +29,7 @@ struct Pass
 	Pass() {};
 	void setupCommandBuffers(Device &device);
 	Array<CommandBuffer> commandBuffers;
+	bool enabled{true};
 };
 
 struct RenderPass : Pass
@@ -79,5 +80,4 @@ struct RenderPass : Pass
 	std::vector<vk::ClearValue> clearValues;
 
 	bool isGraphicsPass{false};
-	bool enabled{true};
 };
