@@ -52,6 +52,9 @@ struct Buffer
 	Buffer &operator=(const Buffer &other) = delete;
 	Buffer &operator=(Buffer &&other);
 
+	void *map();
+	void  unmap();
+
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
@@ -77,10 +80,20 @@ struct BufferMapper
 {
 	Buffer &   buffer;
 	vk::Device device;
-	void *     data;
+	void *     data{nullptr};
 
+	BufferMapper() = default;
 	BufferMapper(vk::Device device, Buffer &buffer);
+
+	BufferMapper(const BufferMapper &other) = delete;
+	BufferMapper(BufferMapper &&other);
+
 	~BufferMapper();
+
+	BufferMapper& operator=(const BufferMapper &other) = delete;
+	BufferMapper& operator=(BufferMapper &&other);
+
+	operator bool() { return data; }
 };
 
 struct VertexBuffer : Buffer
