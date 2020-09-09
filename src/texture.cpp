@@ -59,9 +59,9 @@ struct TextureUncompressed : public Texture
 
 	TextureUncompressed(const String &filename, int channels)
 	{
-		int w;
-		int h;
-		int c;
+		int w = 0;
+		int h = 0;
+		int c = channels;
 
 		uint8_t *data;
 		size_t size = 0;
@@ -69,6 +69,30 @@ struct TextureUncompressed : public Texture
 		    loadImage(filename.begin(), &w, &h, &c, channels, (void **)&data)) {
 		case ImageType::FLOAT: {
 			size = w * h * channels * sizeof(float);
+			switch(channels) {
+			case 1:
+			{
+				format = VK_FORMAT_R32_SFLOAT;
+				break;
+			}
+			case 2:
+			{
+				format = VK_FORMAT_R32G32_SFLOAT;
+				break;
+			}
+			case 3:
+			{
+				format = VK_FORMAT_R32G32B32_SFLOAT;
+				break;
+			}
+			case 4:
+			{
+				format = VK_FORMAT_R32G32B32A32_SFLOAT;
+				break;
+			}
+			default:
+				format = VK_FORMAT_UNDEFINED;
+			}
 			break;
 		}
 		case ImageType::BYTE:

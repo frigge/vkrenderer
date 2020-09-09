@@ -20,13 +20,7 @@ Image::Image(VmaAllocator         allocator,
 {
 	assert((VkFlags)format);
 
-	auto imageType     = vk::ImageType::e2D;
-	auto imageViewType = vk::ImageViewType::e2D;
-	if (depth > 1) {
-		imageType     = vk::ImageType::e3D;
-		imageViewType = vk::ImageViewType::e3D;
-	}
-	info.setImageType(imageType)
+	info.setImageType(depth > 1 ? vk::ImageType::e3D : vk::ImageType::e2D)
 	    .setMipLevels(levels)
 	    .setArrayLayers(1)
 	    .setFormat(format)
@@ -51,20 +45,7 @@ Image::Image(VmaAllocator         allocator,
 
 	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
 
-	vk::ImageViewCreateInfo viewInfo;
-	viewInfo.setImage(image)
-	    .setViewType(imageViewType)
-	    .setFormat(format)
-	    .setSubresourceRange({aspect, 0, 1, 0, 1});
-
-	if (format == vk::Format::eR32Sfloat) {
-		viewInfo.components.r = vk::ComponentSwizzle::eR;
-		viewInfo.components.g = vk::ComponentSwizzle::eR;
-		viewInfo.components.b = vk::ComponentSwizzle::eR;
-		viewInfo.components.a = vk::ComponentSwizzle::eR;
-	}
-
-	view = device.createImageView(viewInfo);
+	view = createView(aspect);
 }
 
 Image::~Image()
@@ -105,6 +86,25 @@ Image &Image::operator=(Image &&other)
 	depth  = other.depth;
 	levels = other.levels;
 	return *this;
+}
+
+vk::ImageView Image::createView(vk::ImageAspectFlags aspect)
+{
+	vk::ImageViewCreateInfo viewInfo;
+	viewInfo.setImage(image)
+	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
+	                           : vk::ImageViewType::e2D)
+	    .setFormat(info.format)
+	    .setSubresourceRange({aspect, 0, 1, 0, 1});
+
+	if (info.format == vk::Format::eR32Sfloat) {
+		viewInfo.components.r = vk::ComponentSwizzle::eR;
+		viewInfo.components.g = vk::ComponentSwizzle::eR;
+		viewInfo.components.b = vk::ComponentSwizzle::eR;
+		viewInfo.components.a = vk::ComponentSwizzle::eR;
+	}
+
+	return device.createImageView(viewInfo);
 }
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
