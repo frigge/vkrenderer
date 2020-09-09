@@ -586,24 +586,28 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 
 void AssetNode::bindAttributes(Graph *           graph,
                                Renderer *        renderer,
+                               uint32_t          i,
                                vk::CommandBuffer cmd)
 {
-	std::vector<vk::Buffer>     buffers;
-	std::vector<vk::DeviceSize> offsets;
-	buffers.reserve((vertexAttributes.size()));
+	Array<vk::Buffer>     buffers;
+	Array<vk::DeviceSize> offsets;
 	for (auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes[attribIdx];
 		auto &bufferNode = graph->bufferNodes[attrib.bufferIdx];
-		if (!bufferNode.buffers[0].ref.size) continue;
+		assert(i < bufferNode.bufferRefs.size());
+		if (!bufferNode.bufferRefs[i].size) continue;
 
-		buffers.push_back(bufferNode.buffers[0].ref.vkbuffer);
-		offsets.push_back(0);
+		buffers.add(bufferNode.bufferRefs[i].vkbuffer);
+		offsets.add(0);
 	}
 
 	if (!buffers.empty()) {
-		cmd.bindVertexBuffers(0, buffers, offsets);
-		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].buffers[0];
-		cmd.bindIndexBuffer(idxBuffer.ref.vkbuffer, 0, indexType);
+		cmd.bindVertexBuffers(0,
+		                      buffers.size(),
+		                      buffers.begin(),
+		                      offsets.begin());
+		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
+		cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
 	}
 }
 
@@ -941,7 +945,7 @@ void PipelineNode::bindData(Graph *           graph,
                             uint32_t          i,
                             vk::CommandBuffer cmd)
 {
-	assetNode.bindAttributes(graph, renderer, cmd);
+	assetNode.bindAttributes(graph, renderer, i, cmd);
 }
 
 Pipeline* PipelineNode::getPipeline(Renderer *renderer)

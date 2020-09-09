@@ -129,6 +129,7 @@ struct AssetNode
 
 	void bindAttributes(Graph *           graph,
 	                    Renderer *        renderer,
+	                    uint32_t          i,
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
@@ -392,6 +393,6 @@ struct Graph
 
 	// TODO use this for buffers instead of storing them locally
 	// similar to imageStore
-	std::vector<Buffer> bufferStore;
+	Array<Buffer> bufferStore;
 };
 }  // namespace RenderGraph

@@ -48,6 +48,25 @@ Buffer &Buffer::operator=(Buffer &&other)
 	return *this;
 }
 
+void* Buffer::map()
+{
+	void *data{nullptr};
+
+	if (vma_allocator.allocator)
+		vma_allocator.map(&data);
+	else
+		cuda_visible_allocator.map(&data);
+	return data;
+}
+
+void Buffer::unmap()
+{
+	if (vma_allocator.allocator)
+		vma_allocator.unmap();
+	else
+		cuda_visible_allocator.unmap();
+}
+
 //@EXERCISE_METHOD 04
 BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 	    buffer(buffer),
@@ -60,27 +79,45 @@ BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 	//will use it to map gpu memory to host memory, so that we can
 	//copy data to the gpu.
 
+	if (!buffer.ref.size)  {
+		fprintf(stderr, "Error: Tried to map buffer that is empty\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
+
 	//TODO map gpu memory into the data pointer (defined in
 	//lib/vkrenderer/buffer.h) using the vma_allocator (see
 	//lib/vkrenderer/vkallocator.h)
 	//@EXERCISE
-	if (buffer.vma_allocator.allocator)
-		buffer.vma_allocator.map(&data);
-	else
-		buffer.cuda_visible_allocator.map(&data);
+	data = buffer.map();
 	// <==
+}
+
+BufferMapper::BufferMapper(BufferMapper &&other) :
+	buffer(other.buffer),
+	device(other.device),
+	data(other.data)
+{
+	other.data = nullptr;
 }
 
 //@EXERCISE_METHOD 04
 BufferMapper::~BufferMapper()
 {
+	if (!data) return;
+
 	//TODO unmap gpu memory similar to above
 	//@EXERCISE
-	if (buffer.vma_allocator.allocator)
-		buffer.vma_allocator.unmap();
-	else
-		buffer.cuda_visible_allocator.unmap();
+	buffer.unmap();
 	// <==
+}
+
+BufferMapper& BufferMapper::operator=(BufferMapper &&other)
+{
+	buffer = std::move(other.buffer);
+	device = other.device;
+	data = other.data;
+	other.data = nullptr;
 }
 
 CommandBuffer::CommandBuffer() {}

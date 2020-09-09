@@ -71,21 +71,21 @@ void initImGui(GLFWwindow *        window,
 	auto &posBuffer = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
-	posBuffer.buffers.emplace_back(
-	    Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
-	           10000 * sizeof(ImDrawVert),
-	           vk::BufferUsageFlags(posBuffer.usage),
-	           HostVisible::flags));
-	posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
-	posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
+	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+		posBuffer.buffers.emplace_back(
+			Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+				sizeof(ImDrawVert),
+				vk::BufferUsageFlags(posBuffer.usage),
+				HostVisible::flags));
+		posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
 
-	indexBufferNode.buffers.emplace_back(
-	    Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
-	           10000 * sizeof(ImDrawIdx),
-	           vk::BufferUsageFlags(indexBufferNode.usage),
-	           HostVisible::flags));
-	indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
-	indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
+		indexBufferNode.buffers.emplace_back(
+			Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+				sizeof(ImDrawIdx),
+				vk::BufferUsageFlags(indexBufferNode.usage),
+				HostVisible::flags));
+		indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
+	}
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
@@ -130,22 +130,26 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
-	if (posBufferNode.buffers[0].ref.size < vertex_size)
-		posBufferNode.buffers[0] =
+	if (posBufferNode.buffers[i].ref.size < vertex_size) {
+		posBufferNode.buffers[i] =
 		    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
 		                 vertex_size,
 		                 HostVisible::flags);
+		posBufferNode.bufferRefs[i] = posBufferNode.buffers[i].ref;
+	}
 
-	if (indexBufferNode.buffers[0].ref.size < index_size)
-		indexBufferNode.buffers[0] =
+	if (indexBufferNode.buffers[i].ref.size < index_size) {
+		indexBufferNode.buffers[i] =
 		    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
 		                index_size,
 		                HostVisible::flags);
+		indexBufferNode.bufferRefs[i] = indexBufferNode.buffers[i].ref;
+	}
 
 	// Upload vertex/index data into a single contiguous GPU buffer
     {
-		BufferMapper vertMapper(renderer.ctx.dev, posBufferNode.buffers[0]);
-		BufferMapper idxMapper(renderer.ctx.dev, indexBufferNode.buffers[0]);
+		BufferMapper vertMapper(renderer.ctx.dev, posBufferNode.buffers[i]);
+		BufferMapper idxMapper(renderer.ctx.dev, indexBufferNode.buffers[i]);
 		ImDrawVert * vtx_dst = (ImDrawVert *)vertMapper.data;
 		ImDrawIdx* idx_dst = (ImDrawIdx*)idxMapper.data;
         for (int n = 0; n < draw_data->CmdListsCount; n++)

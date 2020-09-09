@@ -177,7 +177,7 @@ void RenderPass::setDepthAttachment()
 void RenderPass::setupFramebuffers(Device &device)
 {
 	int swapchainImageCnt = device.swapchain.images.size();
-	int attachmentCnt = framebufferOutputs.size() / swapchainImageCnt;
+	int attachmentCnt = framebufferOutputs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 
 	for (int i = 0; i < swapchainImageCnt; ++i) {
 		std::vector<vk::ImageView> attachments;
