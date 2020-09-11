@@ -45,6 +45,9 @@ struct Image
 	Image &operator=(const Image &other) = delete;
 
 	Image &                       operator=(Image &&other);
+
+	vk::ImageView createView(vk::ImageAspectFlags aspect);
+
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);
 
