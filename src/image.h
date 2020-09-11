@@ -62,7 +62,6 @@ struct Image
 	void setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
 	void destroy();
 
-	vk::ImageCreateInfo info;
 
 	vk::Image     image;
 	vk::ImageView view;
@@ -70,6 +69,7 @@ struct Image
 	VmaAllocator  allocator;
 	VmaAllocation allocation;
 
+	vk::Format      format;
 	vk::ImageLayout layout{vk::ImageLayout::eUndefined};
 	uint32_t        width;
 	uint32_t        height;

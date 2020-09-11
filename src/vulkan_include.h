@@ -4,6 +4,8 @@
 #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)
 #include <Windows.h>
+#undef near
+#undef far
 
 #ifndef NDEBUG
 #define DEBUG

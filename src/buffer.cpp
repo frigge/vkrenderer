@@ -118,6 +118,7 @@ BufferMapper& BufferMapper::operator=(BufferMapper &&other)
 	device = other.device;
 	data = other.data;
 	other.data = nullptr;
+	return *this;
 }
 
 CommandBuffer::CommandBuffer() {}

@@ -12,7 +12,7 @@ Image::Image(VmaAllocator         allocator,
              vk::ImageAspectFlags aspect) :
     device(device),
     allocator(allocator),
-
+    format(format),
     width(width),
     height(height),
     depth(depth),
@@ -20,7 +20,8 @@ Image::Image(VmaAllocator         allocator,
 {
 	assert((VkFlags)format);
 
-	info.setImageType(depth > 1 ? vk::ImageType::e3D : vk::ImageType::e2D)
+	vk::ImageCreateInfo info;
+	    info.setImageType(depth > 1 ? vk::ImageType::e3D : vk::ImageType::e2D)
 	    .setMipLevels(levels)
 	    .setArrayLayers(1)
 	    .setFormat(format)
@@ -54,7 +55,7 @@ Image::~Image()
 }
 
 Image::Image(Image &&other) :
-    info{other.info},
+    format{other.format},
     image{other.image},
     view{std::move(other.view)},
     device{other.device},
@@ -72,7 +73,7 @@ Image::Image(Image &&other) :
 
 Image &Image::operator=(Image &&other)
 {
-	info        = other.info;
+	format      = other.format;
 	image       = other.image;
 	other.image = nullptr;
 	view        = other.view;
@@ -94,10 +95,10 @@ vk::ImageView Image::createView(vk::ImageAspectFlags aspect)
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
 	                           : vk::ImageViewType::e2D)
-	    .setFormat(info.format)
+	    .setFormat(format)
 	    .setSubresourceRange({aspect, 0, 1, 0, 1});
 
-	if (info.format == vk::Format::eR32Sfloat) {
+	if (format == vk::Format::eR32Sfloat) {
 		viewInfo.components.r = vk::ComponentSwizzle::eR;
 		viewInfo.components.g = vk::ComponentSwizzle::eR;
 		viewInfo.components.b = vk::ComponentSwizzle::eR;
