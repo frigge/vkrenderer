@@ -74,6 +74,12 @@ struct DescriptorSetNode
 		vk::ShaderStageFlags shaderStages;
 	};
 
+	struct StorageImageMeta
+	{
+		uint32_t imageIdx;
+		uint32_t mipLevel;
+	};
+
 	void init(Graph *graph, Renderer *renderer);
 	void create(Renderer *renderer);
 
@@ -87,6 +93,7 @@ struct DescriptorSetNode
 	uint32_t                idx{~0u};
 	String                  name;
 	std::vector<Descriptor> descriptors;
+	Array<StorageImageMeta> storageImageMeta;
 };
 
 struct VertexAttributeNode
@@ -107,7 +114,6 @@ struct ImageNode
 	uint32_t                   width{0};
 	uint32_t                   height{0};
 	uint32_t                   depth{1};
-	std::vector<vk::ImageView> views;
 	vk::Format                 format;
 	vk::ImageLayout            initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags                    usage;

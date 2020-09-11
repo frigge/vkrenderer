@@ -46,7 +46,6 @@ Image::Image(VmaAllocator         allocator,
 
 	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
 
-	view = createView(aspect);
 }
 
 Image::~Image()
@@ -57,7 +56,6 @@ Image::~Image()
 Image::Image(Image &&other) :
     format{other.format},
     image{other.image},
-    view{std::move(other.view)},
     device{other.device},
     allocator{other.allocator},
     allocation{other.allocation},
@@ -76,7 +74,6 @@ Image &Image::operator=(Image &&other)
 	format      = other.format;
 	image       = other.image;
 	other.image = nullptr;
-	view        = other.view;
 	device      = other.device;
 	allocator   = other.allocator;
 	allocation  = other.allocation;
@@ -89,14 +86,26 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-vk::ImageView Image::createView(vk::ImageAspectFlags aspect)
+vk::ImageView Image::createView(uint32_t mipLevel)
 {
 	vk::ImageViewCreateInfo viewInfo;
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
 	                           : vk::ImageViewType::e2D)
-	    .setFormat(format)
-	    .setSubresourceRange({aspect, 0, 1, 0, 1});
+	    .setFormat(format);
+	viewInfo.subresourceRange.baseMipLevel = mipLevel;
+	viewInfo.subresourceRange.levelCount   = levels - mipLevel; // ??
+	viewInfo.subresourceRange.baseArrayLayer = 0;
+	viewInfo.subresourceRange.layerCount     = 1;
+
+	// TODO does this cover all cases?
+	switch (format) {
+	case vk::Format::eD32Sfloat:
+		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
+		break;
+	default:
+		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+	}
 
 	if (format == vk::Format::eR32Sfloat) {
 		viewInfo.components.r = vk::ComponentSwizzle::eR;
@@ -191,7 +200,6 @@ void Image::setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
 
 void Image::destroy()
 {
-	device.destroyImageView(view);
 	vmaDestroyImage(allocator, image, allocation);
 	image = nullptr;
 }

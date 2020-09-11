@@ -426,7 +426,26 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 			else if (kv.key == "storageimages") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
+
+					uint32_t    mipLevel = 0;
 					std::string name(parse_next_token(kv.value_parser));
+					
+					{
+						const char *mipLevelStart =
+						    std::strstr(name.c_str(), "<");
+						if (mipLevelStart) {
+							const char *mipLevelEnd =
+							    std::strstr(mipLevelStart, ">");
+							if (mipLevelEnd) {
+								mipLevel = std::atoi(mipLevelStart + 1);
+							} else {
+								report_error_and_exit(report_parser_error(
+								    kv.value_parser, "Missing mip-level termination character '>'!"));
+							}
+							name = name.substr(0, mipLevelStart - name.c_str());
+						}
+					}
+					
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
 
@@ -436,13 +455,18 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					                 node.module_prefix + name,
 					                 report_parser_error(kv.value_parser, "").begin());
 
+
 					// graph.imageNodes[imageIdx].storage = true;
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+					
 					descriptorSetNode.descriptors.push_back(
-					    {imageIdx,
+					    {(uint32_t)descriptorSetNode.storageImageMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageImage,
 					     shaderStages});
+
+					descriptorSetNode.storageImageMeta.add(
+					    {imageIdx, mipLevel});
 				}
 			}
 			else if (kv.key == "accelerationstructures") {

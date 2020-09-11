@@ -46,7 +46,7 @@ struct Image
 
 	Image &                       operator=(Image &&other);
 
-	vk::ImageView createView(vk::ImageAspectFlags aspect);
+	vk::ImageView createView(uint32_t mipLevel = 0 );
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);
@@ -64,7 +64,6 @@ struct Image
 
 
 	vk::Image     image;
-	vk::ImageView view;
 	vk::Device    device;
 	VmaAllocator  allocator;
 	VmaAllocation allocation;
