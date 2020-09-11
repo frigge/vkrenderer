@@ -9,6 +9,7 @@ namespace cfg
 {
 enum NodeType
 {
+	NODETYPE_Ignore,
 	NODETYPE_VertexAttribute,
 	NODETYPE_Asset,
 	NODETYPE_RenderPass,
@@ -17,12 +18,12 @@ enum NodeType
 	NODETYPE_Image,
 	NODETYPE_Pipeline,
 	NODETYPE_DescriptorSet,
-	NODETYPE_AccelerationStructure,
-	NODETYPE_Ignore
+	NODETYPE_AccelerationStructure
 };
 
 NodeType parse_node_type(const Node &node)
 {
+	if (node.type_string.empty()) return NODETYPE_Ignore;
 	if (node.type_string == "VertexAttribute") return NODETYPE_VertexAttribute;
 	if (node.type_string == "Asset") return NODETYPE_Asset;
 	if (node.type_string == "RenderPass") return NODETYPE_RenderPass;
@@ -586,6 +587,9 @@ void parse_pipeline_nodes(Graph &graph, std::vector<Node> &nodes)
 					pipelineNode.descriptorSets.push_back(idx);
 				}
 			}
+			else if (kv.key == "enabled") {
+				pipelineNode.enabled = parse_bool(kv.value);
+			}
 			else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.c_str());
@@ -744,6 +748,7 @@ void parse_render_graph(Graph &            graph,
 {
 	for (auto &node : nodes) {
 		node.type = parse_node_type(node);
+		if (node.type == NODETYPE_Ignore) continue;
 		switch (node.type) {
 		case NODETYPE_Asset:
 		{
@@ -824,12 +829,11 @@ void parse_render_graph(Graph &            graph,
 
 Graph load_render_graph(std::string filename, uint32_t width, uint32_t height)
 {
-	std::vector<Node> nodes;
 	Parser parser;
-	parser.parse_file(filename, nodes);
+	parser.parse_file(filename);
 
 	RenderGraph::Graph graph;
-	cfg::parse_render_graph(graph, nodes, width, height);
+	cfg::parse_render_graph(graph, parser.nodes, width, height);
 	return graph;
 }
 }
