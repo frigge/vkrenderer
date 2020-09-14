@@ -90,10 +90,11 @@ struct DescriptorSetNode
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
-	uint32_t                idx{~0u};
-	String                  name;
-	std::vector<Descriptor> descriptors;
-	Array<StorageImageMeta> storageImageMeta;
+	uint32_t                   idx{~0u};
+	String                     name;
+	std::vector<Descriptor>    descriptors;
+	Array<StorageImageMeta>    storageImageMeta;
+	Array<vk::UniqueImageView> uniqueViews;
 };
 
 struct VertexAttributeNode
@@ -329,8 +330,9 @@ struct RenderPassNode
 
 	// TODO should it contain info about the state ? maybe move this to the
 	// render queue ?!
-	Array<TransitionInfo> pre_transitions;
-	Array<TransitionInfo> post_transitions;
+	Array<TransitionInfo>      pre_transitions;
+	Array<TransitionInfo>      post_transitions;
+	Array<vk::UniqueImageView> uniqueViews;
 
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
 	    customDraw;

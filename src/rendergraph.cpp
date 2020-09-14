@@ -352,24 +352,11 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    name.begin());
 			} else {
 				Array<vk::ImageView> imageViews;
-				imageViews.reserve(imageNode.per_swapchain_image
-				                       ? imageNode.idx.size()
-				                       : 2 * imageNode.idx.size());
-
 				{
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
 						auto &mtImage = graph->imageStore[imageNode.idx[i]];
-						// TODO ImageViews have to be destroyed explicitly - where?
-						vk::ImageView imageView = mtImage.createView(imageMeta.mipLevel);
-						imageViews.add(imageView);
-						// If this is not per swapchain, insert twice so
-						// it's padded properly
-						if (!imageNode.per_swapchain_image) {
-							for (int i = 1; i < renderer->MAX_FRAMES_IN_FLIGHT;
-							     ++i) {
-								imageViews.add(imageView);
-							}
-						}
+						uniqueViews.add(mtImage.createUniqueView(imageMeta.mipLevel));
+						imageViews.add(uniqueViews.last().get());
 					}
 				}
 
@@ -388,26 +375,13 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    imageNode.name.begin(),
 				    name.begin());
 			} else {
-				Array<vk::ImageView> imageViews;
-				imageViews.reserve(imageNode.per_swapchain_image
-				                       ? imageNode.idx.size()
-				                       : 2 * imageNode.idx.size());
 
+				Array<vk::ImageView> imageViews;
 				{
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
 						auto &mtImage = graph->imageStore[imageNode.idx[i]];
-						// TODO ImageViews have to be destroyed explicitly -
-						// where?
-						vk::ImageView imageView = mtImage.createView();
-						imageViews.add(imageView);
-						// If this is not per swapchain, insert twice so
-						// it's padded properly
-						if (!imageNode.per_swapchain_image) {
-							for (int i = 1; i < renderer->MAX_FRAMES_IN_FLIGHT;
-							     ++i) {
-								imageViews.add(imageView);
-							}
-						}
+						uniqueViews.add(mtImage.createUniqueView());
+						imageViews.add(uniqueViews.last().get());
 					}
 				}
 				descriptorSet.addTextureBinding(
@@ -502,9 +476,9 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		return;
 	}
 
-	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+	/*for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		idx.push_back(graph->imageStore.size());
-	}
+	}*/
 	for (int i = 0; i < array_size; ++i) {
 		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
 		                            renderer->ctx.dev,
@@ -520,7 +494,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eImage,
 		    (uint64_t)VkImage(graph->imageStore.last().image),
-		    name.begin());
+		    String().format("%s[%i]", name.begin(), i, 3).begin());
 		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                              renderer->ctx.dldi);
 #endif
@@ -548,13 +522,14 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		}
 	}
 
-	// for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-	// 	for (int i = 0; i < array_size; ++i) {
-	// 		views.push_back(
-	// 		    graph->imageStore[graph->imageStore.size() - array_size + i]
-	// 		        .view);
-	// 	}
-	// }
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+		for (int i = 0; i < array_size; ++i) {
+			//views.push_back(
+			//    graph->imageStore[graph->imageStore.size() - array_size + i]
+			//        .view);
+			idx.push_back(graph->imageStore.size() - array_size + i);
+		}
+	}
 }
 
 void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
@@ -1192,7 +1167,9 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			if (outputImageNode.name == "swapchain") {
 				views.push_back(renderer->ctx.swapchain.views[i].get());
 			} else {
-				views.push_back(graph->imageStore[outputImageNode.idx[i]].createView());
+				uniqueViews.add(
+				    graph->imageStore[outputImageNode.idx[i]].createUniqueView());
+				views.push_back(uniqueViews.last().get());
 			}
 		}
 	}
@@ -1213,14 +1190,17 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			          vk::Format::eD32Sfloat,
 			          vk::ImageUsageFlagBits::eDepthStencilAttachment,
 			          vk::ImageAspectFlagBits::eDepth));
-			depthImages.add(graph->imageStore.last().createView());
+			uniqueViews.add(graph->imageStore.last().createUniqueView());
+			depthImages.add(uniqueViews.last().get());
 			graph->imageStore.last().setDepthLayout(
 			    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 		}
 	} else if (depthImageIdx != ~0u) {
 		auto &imageNode = graph->imageNodes[depthImageIdx];
-		for (uint32_t idx : imageNode.idx)
-			depthImages.add(graph->imageStore[idx].createView());
+		for (uint32_t idx : imageNode.idx) {
+			uniqueViews.add(graph->imageStore[idx].createUniqueView());
+			depthImages.add(uniqueViews.last().get());
+		}
 	}
 
 	renderer->passes[renderPassIdx].init(

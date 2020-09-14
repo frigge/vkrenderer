@@ -94,11 +94,11 @@ vk::ImageView Image::createView(uint32_t mipLevel)
 	                           : vk::ImageViewType::e2D)
 	    .setFormat(format);
 	viewInfo.subresourceRange.baseMipLevel = mipLevel;
-	viewInfo.subresourceRange.levelCount   = levels - mipLevel; // ??
+	viewInfo.subresourceRange.levelCount   = levels - mipLevel;
 	viewInfo.subresourceRange.baseArrayLayer = 0;
 	viewInfo.subresourceRange.layerCount     = 1;
 
-	// TODO does this cover all cases?
+	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (format) {
 	case vk::Format::eD32Sfloat:
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
@@ -116,6 +116,39 @@ vk::ImageView Image::createView(uint32_t mipLevel)
 
 	return device.createImageView(viewInfo);
 }
+
+vk::UniqueImageView Image::createUniqueView(uint32_t mipLevel)
+{
+	vk::ImageViewCreateInfo viewInfo;
+	viewInfo.setImage(image)
+	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
+	                           : vk::ImageViewType::e2D)
+	    .setFormat(format);
+	viewInfo.subresourceRange.baseMipLevel   = mipLevel;
+	viewInfo.subresourceRange.levelCount     = levels - mipLevel;
+	viewInfo.subresourceRange.baseArrayLayer = 0;
+	viewInfo.subresourceRange.layerCount     = 1;
+
+	// this doesn't cover all possible cases, but seems sufficient for now.
+	switch (format) {
+	case vk::Format::eD32Sfloat:
+		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
+		break;
+	default:
+		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+	}
+
+	if (format == vk::Format::eR32Sfloat) {
+		viewInfo.components.r = vk::ComponentSwizzle::eR;
+		viewInfo.components.g = vk::ComponentSwizzle::eR;
+		viewInfo.components.b = vk::ComponentSwizzle::eR;
+		viewInfo.components.a = vk::ComponentSwizzle::eR;
+	}
+
+	return device.createImageViewUnique(viewInfo);
+}
+
+
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
 {

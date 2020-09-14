@@ -44,9 +44,10 @@ struct Image
 	Image(Image &&other);
 	Image &operator=(const Image &other) = delete;
 
-	Image &                       operator=(Image &&other);
+	Image &operator=(Image &&other);
 
-	vk::ImageView createView(uint32_t mipLevel = 0 );
+	vk::ImageView       createView(uint32_t mipLevel = 0);
+	vk::UniqueImageView createUniqueView(uint32_t mipLevel = 0);
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);
@@ -56,12 +57,13 @@ struct Image
 	                          vk::PipelineStageFlags srcStages,
 	                          vk::PipelineStageFlags dstStages);
 
-	static void setLayout(vk::CommandBuffer cmd, vk::Image image, ImageTransition transition);
-	void setLayout(vk::CommandBuffer cmd, ImageTransition transition);
-	void setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
+	static void setLayout(vk::CommandBuffer cmd,
+	                      vk::Image         image,
+	                      ImageTransition   transition);
+	void        setLayout(vk::CommandBuffer cmd, ImageTransition transition);
+	void        setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
 	void setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
 	void destroy();
-
 
 	vk::Image     image;
 	vk::Device    device;
