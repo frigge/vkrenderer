@@ -1489,13 +1489,18 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 				for (auto &descriptor : descNode.descriptors) {
 					if (descriptor.type ==
 					    vk::DescriptorType::eCombinedImageSampler) {
-						graph.imageUsages[descriptor.idx].add(
-						    {idx,
-						     pIdx,
-						     vk::ImageLayout::eShaderReadOnlyOptimal});
+						graph
+						    .imageUsages[descriptor.idx]
+						    .add({idx,
+						          pIdx,
+						          vk::ImageLayout::eShaderReadOnlyOptimal});
 					} else if (descriptor.type ==
 					           vk::DescriptorType::eStorageImage) {
-						graph.imageUsages[descriptor.idx].add(
+						graph
+						    .imageUsages[descNode
+						                     .storageImageMeta[descriptor.idx]
+						                     .imageIdx]
+						    .add(
 						    {idx, pIdx, vk::ImageLayout::eGeneral});
 					}
 				}
