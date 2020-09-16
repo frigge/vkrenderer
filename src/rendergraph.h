@@ -18,10 +18,10 @@
 
 namespace RenderGraph
 {
-uint32_t VKR_DLL_EXPORT get_node_idx(const hashmap<String, uint32_t> &map,
-                                     const char *                     map_name,
-                                     std::string_view                 key,
-                                     std::string error_message = "");
+uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
+                      const char *                     map_name,
+                      String                           key,
+                      std::string                      error_message);
 
 struct Graph;
 
@@ -255,7 +255,7 @@ struct PipelineNode
 	String name;
 
 	uint32_t idx;
-	uint32_t renderPassIdx;
+	uint32_t renderPassIdx{~0u};
 	uint32_t maxRecursionDepth;
 	uint32_t compute_threads{0};
 

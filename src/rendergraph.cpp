@@ -87,19 +87,18 @@ Array<uint32_t> readShader(const char *filepath)
 
 uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
                                    const char *                     map_name,
-                                   std::string_view                 key,
+                                   String                           key,
                                    std::string error_message)
 {
-	String k(StringView(&key[0], key.size()));
-	if (!map.contains(k)) {
+	if (!map.contains(key)) {
 		printf("%s No %s Node named \"%s\" found",
 		       error_message.c_str(),
 		       map_name,
-		       std::string(key).c_str());
+		       key.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
-	return map[k];
+	return map[key];
 }
 
 void AccelerationStructureNode::createBottomLevel(Graph *   graph,
@@ -781,6 +780,11 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 void PipelineNode::init(Graph *   graph,
                         Renderer *renderer)
 {
+	if (renderPassIdx == ~0u) {
+		printf("Pipeline %s is not connected to any renderpass. Skipping it.\n", name.begin());
+		return;
+	}
+
 	Pipeline *p = nullptr;
 	switch (type) {
 	case PipelineType::Graphics:
@@ -839,6 +843,11 @@ void PipelineNode::init(Graph *   graph,
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
 {
+	if (renderPassIdx == ~0u) {
+		return;
+	}
+								
+	printf("Init Pipeline: %s\n", name.begin());
 	init(graph, renderer);
 	auto &pass = renderer->passes[renderPassIdx];
 	std::vector<vk::DescriptorSetLayout> descriptorSetLayouts;
@@ -1303,7 +1312,7 @@ BufferNode& Graph::getBufferNode(const char *name)
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
-	return bufferNodes[get_node_idx(bufferNodeMap, "BufferNodes", name)];
+	return bufferNodes[bufferNodeMap[name]];
 }
 
 ShaderNode& Graph::getShaderNode(const char *name)
