@@ -74,10 +74,11 @@ struct DescriptorSetNode
 		vk::ShaderStageFlags shaderStages;
 	};
 
-	struct StorageImageMeta
+	struct ImageviewMeta
 	{
 		uint32_t imageIdx;
-		uint32_t mipLevel;
+		uint32_t baseMipLevel;
+		uint32_t mipLevelCount;
 	};
 
 	void init(Graph *graph, Renderer *renderer);
@@ -93,7 +94,7 @@ struct DescriptorSetNode
 	uint32_t                   idx{~0u};
 	String                     name;
 	std::vector<Descriptor>    descriptors;
-	Array<StorageImageMeta>    storageImageMeta;
+	Array<ImageviewMeta>    imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
 };
 
@@ -110,15 +111,16 @@ struct ImageNode
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
-	String                     name;
-	std::vector<uint32_t>      idx;
-	uint32_t                   width{0};
-	uint32_t                   height{0};
-	uint32_t                   depth{1};
-	vk::Format                 format;
-	vk::ImageLayout            initialLayout{vk::ImageLayout::eUndefined};
-	VkFlags                    usage;
-	uint32_t                   array_size{1};
+	uint32_t              width{0};
+	uint32_t              height{0};
+	uint32_t              depth{1};
+	uint32_t              levels{1};
+	uint32_t              array_size{1};
+	vk::Format            format;
+	vk::ImageLayout       initialLayout{vk::ImageLayout::eUndefined};
+	VkFlags               usage;
+	String                name;
+	std::vector<uint32_t> idx;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};

@@ -211,6 +211,13 @@ void parse_image_nodes(Graph &graph, std::vector<Node> &nodes)
 					}
 				}
 			}
+			else if (kv.key == "levels") {
+				if (kv.value == "full" || kv.value == "all") {
+					imageNode.levels = ~0;
+				} else {
+					imageNode.levels = std::atoi(kv.value.c_str());
+				}
+			}
 			else if (kv.key == "arraysize") {
 				imageNode.array_size = std::atoi(kv.value.c_str());
 			}
@@ -400,8 +407,27 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 			else if (kv.key == "textures") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
+					uint32_t    baseMipLevel = 0;
 					std::string name(parse_next_token(kv.value_parser));
-					if(kv.value[kv.value_parser.i] == '[') {
+
+					{
+						const char *mipLevelStart =
+						    std::strstr(name.c_str(), "<");
+						if (mipLevelStart) {
+							const char *mipLevelEnd =
+							    std::strstr(mipLevelStart, ">");
+							if (mipLevelEnd) {
+								baseMipLevel = std::atoi(mipLevelStart + 1);
+							} else {
+								report_error_and_exit(report_parser_error(
+								    kv.value_parser,
+								    "Missing mip-level termination character "
+								    "'>'!"));
+							}
+							name = name.substr(0, mipLevelStart - name.c_str());
+						}
+					}
+					if (kv.value[kv.value_parser.i] == '[') {
 						uint32_t array_idx = std::atoi(
 						    std::string(parse_next_token(kv.value_parser))
 						        .c_str());
@@ -415,29 +441,47 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					                 node.module_prefix + name,
 					                 report_parser_error(kv.value_parser, "").begin());
 
-					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+					graph.imageNodes[imageIdx].usage |=
+					    VK_IMAGE_USAGE_SAMPLED_BIT;
+
 					descriptorSetNode.descriptors.push_back(
-					    {imageIdx,
+					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eCombinedImageSampler,
 					     shaderStages});
+
+					descriptorSetNode.imageViewMeta.add(
+					    {imageIdx, baseMipLevel, 1});
 				}
 			}
 			else if (kv.key == "storageimages") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 
-					uint32_t    mipLevel = 0;
+					uint32_t    baseMipLevel = 0;
+					uint32_t    mipLevelCount = 1;
 					std::string name(parse_next_token(kv.value_parser));
 					
 					{
 						const char *mipLevelStart =
 						    std::strstr(name.c_str(), "<");
 						if (mipLevelStart) {
-							const char *mipLevelEnd =
+							// Find end delimiter
+							const char *mipLevelDelim =
 							    std::strstr(mipLevelStart, ">");
-							if (mipLevelEnd) {
-								mipLevel = std::atoi(mipLevelStart + 1);
+							if (mipLevelDelim) {
+								const char *mipLevelRangeDelim =
+								    std::strstr(mipLevelStart, "-");
+								baseMipLevel = std::atoi(mipLevelStart + 1);
+								// Check if it's a range '<X-Y>'
+								if (mipLevelRangeDelim &&
+								    (size_t)mipLevelRangeDelim <
+								        (size_t)mipLevelDelim) {
+									mipLevelCount = std::max(
+										  1u,
+										  std::atoi(mipLevelRangeDelim + 1) -
+										      (baseMipLevel));
+								}
 							} else {
 								report_error_and_exit(report_parser_error(
 								    kv.value_parser, "Missing mip-level termination character '>'!"));
@@ -458,15 +502,16 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 
 					// graph.imageNodes[imageIdx].storage = true;
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
-					
+
+					// Note: In case of more mipLevelCount > 0, descriptor size is subject to change during DescriptorNode::init()
 					descriptorSetNode.descriptors.push_back(
-					    {(uint32_t)descriptorSetNode.storageImageMeta.size(),
+					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageImage,
 					     shaderStages});
 
-					descriptorSetNode.storageImageMeta.add(
-					    {imageIdx, mipLevel});
+					descriptorSetNode.imageViewMeta.add(
+					    {imageIdx, baseMipLevel, mipLevelCount});
 				}
 			}
 			else if (kv.key == "accelerationstructures") {

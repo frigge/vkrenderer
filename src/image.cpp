@@ -86,15 +86,17 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-vk::ImageView Image::createView(uint32_t mipLevel)
+vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
 {
+	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
 	                           : vk::ImageViewType::e2D)
 	    .setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel = mipLevel;
-	viewInfo.subresourceRange.levelCount   = levels - mipLevel;
+	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
+	viewInfo.subresourceRange.levelCount =
+	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
 	viewInfo.subresourceRange.layerCount     = 1;
 
@@ -107,25 +109,28 @@ vk::ImageView Image::createView(uint32_t mipLevel)
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	if (format == vk::Format::eR32Sfloat) {
-		viewInfo.components.r = vk::ComponentSwizzle::eR;
-		viewInfo.components.g = vk::ComponentSwizzle::eR;
-		viewInfo.components.b = vk::ComponentSwizzle::eR;
-		viewInfo.components.a = vk::ComponentSwizzle::eR;
-	}
+	//if (format == vk::Format::eR32Sfloat) {
+	//	viewInfo.components.r = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.g = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.b = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
+	//}
 
 	return device.createImageView(viewInfo);
 }
 
-vk::UniqueImageView Image::createUniqueView(uint32_t mipLevel)
+// TODO duplicate code
+vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipLevelCount)
 {
+	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
 	                           : vk::ImageViewType::e2D)
 	    .setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel   = mipLevel;
-	viewInfo.subresourceRange.levelCount     = levels - mipLevel;
+	viewInfo.subresourceRange.baseMipLevel   = baseMipLevel;
+	viewInfo.subresourceRange.levelCount =
+	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
 	viewInfo.subresourceRange.layerCount     = 1;
 
@@ -138,12 +143,12 @@ vk::UniqueImageView Image::createUniqueView(uint32_t mipLevel)
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	if (format == vk::Format::eR32Sfloat) {
-		viewInfo.components.r = vk::ComponentSwizzle::eR;
-		viewInfo.components.g = vk::ComponentSwizzle::eR;
-		viewInfo.components.b = vk::ComponentSwizzle::eR;
-		viewInfo.components.a = vk::ComponentSwizzle::eR;
-	}
+	//if (format == vk::Format::eR32Sfloat) {
+	//	viewInfo.components.r = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.g = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.b = vk::ComponentSwizzle::eR;
+	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
+	//}
 
 	return device.createImageViewUnique(viewInfo);
 }

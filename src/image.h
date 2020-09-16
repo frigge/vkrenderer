@@ -46,8 +46,8 @@ struct Image
 
 	Image &operator=(Image &&other);
 
-	vk::ImageView       createView(uint32_t mipLevel = 0);
-	vk::UniqueImageView createUniqueView(uint32_t mipLevel = 0);
+	vk::ImageView createView(uint32_t baseMipLevel = 0, uint32_t mipLevelCount = ~0);
+	vk::UniqueImageView createUniqueView(uint32_t baseMipLevel = 0, uint32_t mipLevelCount = ~0);
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);

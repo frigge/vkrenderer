@@ -341,7 +341,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 			break;
 		}
 		case vk::DescriptorType::eStorageImage: {
-			auto &imageMeta = storageImageMeta[desc.idx];
+			auto &imageMeta = imageViewMeta[desc.idx];
 			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
 			if (imageNode.idx.empty()) {
 				printf(
@@ -351,12 +351,24 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    imageNode.name.begin(),
 				    name.begin());
 			} else {
+
 				Array<vk::ImageView> imageViews;
 				{
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
 						auto &mtImage = graph->imageStore[imageNode.idx[i]];
-						uniqueViews.add(mtImage.createUniqueView(imageMeta.mipLevel));
-						imageViews.add(uniqueViews.last().get());
+						for (uint32_t lvlOffset = 0;
+							    lvlOffset < imageMeta.mipLevelCount;
+							    lvlOffset++) {
+							// If the requested level is one that exists, create a view for it.
+							if (imageMeta.baseMipLevel + lvlOffset <
+								  mtImage.levels) {
+								uniqueViews.add(mtImage.createUniqueView(
+									  imageMeta.baseMipLevel + lvlOffset, 1));
+							}
+							// Bind the last created view, usually the one for the requested level.
+							// If the requested level is out of range, defaults to highest mip level.
+							imageViews.add(uniqueViews.last().get());
+						}
 					}
 				}
 
@@ -366,7 +378,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 			break;
 		}
 		case vk::DescriptorType::eCombinedImageSampler: {
-			auto &imageNode = graph->imageNodes[desc.idx];
+			auto &imageMeta = imageViewMeta[desc.idx];
+			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
 			if (imageNode.idx.empty()) {
 				printf(
 				    "WARNING: ImageNode \"%s\"'s images are not "
@@ -380,7 +393,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				{
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
 						auto &mtImage = graph->imageStore[imageNode.idx[i]];
-						uniqueViews.add(mtImage.createUniqueView());
+						uniqueViews.add(
+						    mtImage.createUniqueView(imageMeta.baseMipLevel));
 						imageViews.add(uniqueViews.last().get());
 					}
 				}
@@ -447,6 +461,11 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 	                       {});
 }
 
+
+uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth = 0) {
+	return std::floor(std::log2(std::max(std::max(width, height), depth)));
+}
+
 void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 {
 	if (name == "swapchain") {
@@ -476,6 +495,12 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		return;
 	}
 
+	// Adjust mip range
+	if (levels != 1u) {
+		levels = std::min(std::max(1u, levels),
+		                  max_mip_levels(width, height, depth));
+	}
+
 	/*for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		idx.push_back(graph->imageStore.size());
 	}*/
@@ -485,7 +510,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		                            width,
 		                            height,
 		                            depth,
-		                            1,
+		                            levels,
 		                            vk::Format(format),
 		                            vk::ImageUsageFlags(usage),
 		                            imageAspect));
@@ -544,6 +569,13 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		imageAspect = vk::ImageAspectFlagBits::eDepth;
 		depthImage = true;
 	}
+
+	// Adjust mip range
+	if (levels != 1u) {
+		levels = std::min(std::max(1u, levels),
+		                  max_mip_levels(width, height, depth));
+	}
+
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		if (name == "swapchain") {
 			format = renderer->ctx.swapchain.getFormat().format;
@@ -555,7 +587,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			                            width,
 			                            height,
 			                            depth,
-			                            1,
+			                            levels,
 			                            vk::Format(format),
 			                            vk::ImageUsageFlags(usage),
 			                            imageAspect));
@@ -1490,7 +1522,9 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 					if (descriptor.type ==
 					    vk::DescriptorType::eCombinedImageSampler) {
 						graph
-						    .imageUsages[descriptor.idx]
+						    .imageUsages[descNode
+						                     .imageViewMeta[descriptor.idx]
+						                     .imageIdx]
 						    .add({idx,
 						          pIdx,
 						          vk::ImageLayout::eShaderReadOnlyOptimal});
@@ -1498,7 +1532,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 					           vk::DescriptorType::eStorageImage) {
 						graph
 						    .imageUsages[descNode
-						                     .storageImageMeta[descriptor.idx]
+						                     .imageViewMeta[descriptor.idx]
 						                     .imageIdx]
 						    .add(
 						    {idx, pIdx, vk::ImageLayout::eGeneral});
@@ -1524,7 +1558,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			    descNode.descriptors.size() == 1 &&
 			    descNode.descriptors[0].type ==
 			        vk::DescriptorType::eCombinedImageSampler) {
-				graph.imageUsages[descNode.descriptors[0].idx].add(
+				graph.imageUsages[descNode.imageViewMeta[descNode.descriptors[0].idx].imageIdx].add(
 				    {e.queue.last(),
 				     outputPipelineIdx,
 				     vk::ImageLayout::eShaderReadOnlyOptimal});
