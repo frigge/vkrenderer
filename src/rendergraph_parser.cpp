@@ -451,7 +451,7 @@ void parse_descriptorset_nodes(Graph &graph, std::vector<Node> &nodes)
 					     shaderStages});
 
 					descriptorSetNode.imageViewMeta.add(
-					    {imageIdx, baseMipLevel, 1});
+					    {imageIdx, baseMipLevel, ~0u});
 				}
 			}
 			else if (kv.key == "storageimages") {

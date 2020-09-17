@@ -394,7 +394,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
 						auto &mtImage = graph->imageStore[imageNode.idx[i]];
 						uniqueViews.add(
-						    mtImage.createUniqueView(imageMeta.baseMipLevel));
+						    mtImage.createUniqueView(imageMeta.baseMipLevel, imageMeta.mipLevelCount));
 						imageViews.add(uniqueViews.last().get());
 					}
 				}
