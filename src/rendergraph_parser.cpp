@@ -54,6 +54,7 @@ vk::Format parse_format(std::string_view str)
 	if (str == "r32") return vk::Format::eR32Sfloat;
 	if (str == "d32") return vk::Format::eD32Sfloat;
 	if (str == "rg32") return vk::Format::eR32G32Sfloat;
+	if (str == "rg16") return vk::Format::eR16G16Sfloat;
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
@@ -141,7 +142,7 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 				size_t size  = std::atoi(std::string(kv.value).data());
 				bufferNode.size = size;
 			}
-			if (kv.key == "transfer_destination") {
+			else if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			}
 			else if (kv.key == "external") {
