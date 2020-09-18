@@ -216,7 +216,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 
 //@EXERCISE_METHOD 07
 void DescriptorSet::addTextureBinding(Device &                   device,
-                                      std::vector<vk::ImageView> images_,
+                                      Array<vk::ImageView> images_,
                                       vk::ShaderStageFlags       shaderStages)
 {
 	auto cnt = images_.size() / device.swapchain.images.size();
@@ -232,7 +232,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 
 //@EXERCISE_METHOD 07
 void DescriptorSet::addStorageImageBinding(Device &                   device,
-                                           std::vector<vk::ImageView> images_,
+                                           Array<vk::ImageView> images_,
                                            vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = images_.size() / device.swapchain.images.size();

@@ -74,6 +74,13 @@ struct DescriptorSetNode
 		vk::ShaderStageFlags shaderStages;
 	};
 
+	struct ImageviewMeta
+	{
+		uint32_t imageIdx;
+		uint32_t baseMipLevel;
+		uint32_t mipLevelCount;
+	};
+
 	void init(Graph *graph, Renderer *renderer);
 	void create(Renderer *renderer);
 
@@ -84,9 +91,11 @@ struct DescriptorSetNode
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
-	uint32_t                idx{~0u};
-	String                  name;
-	std::vector<Descriptor> descriptors;
+	uint32_t                   idx{~0u};
+	String                     name;
+	std::vector<Descriptor>    descriptors;
+	Array<ImageviewMeta>    imageViewMeta;
+	Array<vk::UniqueImageView> uniqueViews;
 };
 
 struct VertexAttributeNode
@@ -102,16 +111,16 @@ struct ImageNode
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
-	String                     name;
-	std::vector<uint32_t>      idx;
-	uint32_t                   width{0};
-	uint32_t                   height{0};
-	uint32_t                   depth{1};
-	std::vector<vk::ImageView> views;
-	vk::Format                 format;
-	vk::ImageLayout            initialLayout{vk::ImageLayout::eUndefined};
-	VkFlags                    usage;
-	uint32_t                   array_size{1};
+	uint32_t              width{0};
+	uint32_t              height{0};
+	uint32_t              depth{1};
+	uint32_t              levels{1};
+	uint32_t              array_size{1};
+	vk::Format            format;
+	vk::ImageLayout       initialLayout{vk::ImageLayout::eUndefined};
+	VkFlags               usage;
+	String                name;
+	std::vector<uint32_t> idx;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -323,8 +332,9 @@ struct RenderPassNode
 
 	// TODO should it contain info about the state ? maybe move this to the
 	// render queue ?!
-	Array<TransitionInfo> pre_transitions;
-	Array<TransitionInfo> post_transitions;
+	Array<TransitionInfo>      pre_transitions;
+	Array<TransitionInfo>      post_transitions;
+	Array<vk::UniqueImageView> uniqueViews;
 
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
 	    customDraw;
