@@ -139,7 +139,7 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 		for (const auto &kv : node.settings) {
 			auto &bufferNode = graph.getBufferNode(node.name.c_str());
 			if (kv.key == "size") {
-				size_t size  = std::atoi(std::string(kv.value).data());
+				size_t size     = parse_int(parser, node, kv.value);
 				bufferNode.size = size;
 			}
 			else if (kv.key == "transfer_destination") {
@@ -206,7 +206,9 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				     kv.value_parser.i < kv.value.size();
 				     ++dim) {
 					int value =
-					    std::atoi(parse_next_token(kv.value_parser).raw.data());
+					    parse_int(parser,
+					              node,
+					              parse_next_token(kv.value_parser).raw);
 					switch (dim) {
 					case 0: imageNode.width = value; break;
 					case 1: imageNode.height = value; break;
@@ -221,33 +223,28 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				if (kv.value == "full" || kv.value == "all") {
 					imageNode.levels = ~0;
 				} else {
-					imageNode.levels = std::atoi(kv.value.c_str());
+					imageNode.levels =
+					    parse_int(parser, node, kv.value);
 				}
 			}
 			else if (kv.key == "arraysize") {
-				imageNode.array_size = std::atoi(kv.value.c_str());
-			}
-			else if (kv.key == "format") {
+				imageNode.array_size =
+				    parse_int(parser, node, kv.value);
+			} else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
-			}
-			else if (kv.key == "transfer_destination") {
+			} else if (kv.key == "transfer_destination") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-			}
-			else if (kv.key == "transfer_source") {
+			} else if (kv.key == "transfer_source") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-			}
-			else if (kv.key == "per_swapchain_image") {
+			} else if (kv.key == "per_swapchain_image") {
 				imageNode.per_swapchain_image = parse_bool(parser, node, kv.value);
-			}
-			else if (kv.key == "sampled") {
+			} else if (kv.key == "sampled") {
 				if (parse_bool(parser, node, kv.value)) {
 					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 				}
-			}
-			else if (kv.key == "inherit_swapchain_resolution") {
+			} else if (kv.key == "inherit_swapchain_resolution") {
 				imageNode.inherit_swapchain_resolution = parse_bool(parser, node, kv.value);
-			}
-			else {
+			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.c_str());
 				report_error_and_exit(
@@ -424,24 +421,43 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 				     kv.value_parser.i < kv.value.size();) {
 					uint32_t    baseMipLevel = 0;
 					auto nameToken = parse_next_token(kv.value_parser);
-					if (nameToken.raw.data()[nameToken.raw.size()] == '<') {
-						advance(kv.value_parser); // Test parse_next instead
+					auto next_token = peek_next_token(kv.value_parser);
+					if (next_token.type == Token::Type::OpenAngleBracket) {
+						skip_next_token(kv.value_parser);
 						auto mipToken = parse_next_token(kv.value_parser);
-						
-						if (mipToken.raw.data()[mipToken.raw.size()] == '>') {
-							baseMipLevel = std::atoi(mipToken.raw.data());
-							advance(kv.value_parser); // Test parse_next instead
-						} else {
-							report_error_and_exit(report_parser_error(
-							    kv.value_parser,
-							    "Missing mip-level termination character "
-							    "'>'!"));
-						}
+
+						assert_token_type(kv.value_parser,
+						                  mipToken,
+						                  Token::Type::Number);
+						baseMipLevel =
+						    parse_int(parser, node, mipToken.raw);
+
+						assert_token_type(kv.value_parser,
+						                  parse_next_token(kv.value_parser),
+						                  Token::Type::CloseAngleBracket);
+					} else if (next_token.type ==
+					           Token::Type::OpenSquareBracket) {
+						report_error_and_exit(report_parser_error(
+						    kv.value_parser,
+						    "Array image layer access is not yet implemented"));
+
+						//TODO finish this (if we ever need it)
+						auto array_idx_token =
+						    parse_next_token(kv.value_parser);
+
+						assert_token_type(kv.value_parser,
+						                  array_idx_token,
+						                  Token::Type::Number);
+
+						uint32_t array_idx = parse_int(
+						    parser, node, array_idx_token.raw);
+						assert_token_type(kv.value_parser,
+						                  peek_next_token(kv.value_parser),
+						                  Token::Type::CloseSquareBracket);
 					}
-					if (kv.value[kv.value_parser.i] == '[') {
-						uint32_t array_idx = std::atoi(
-						    std::string(parse_next_token(kv.value_parser).raw)
-						        .c_str());
+					else {
+						assert_token_type(
+						    kv.value_parser, next_token, Token::Type::Colon);
 					}
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
@@ -471,33 +487,29 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 			else if (kv.key == "storageimages") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-
-					uint32_t    baseMipLevel = 0;
+					uint32_t baseMipLevel  = 0;
 					uint32_t mipLevelCount = 1;
 					auto     nameToken     = parse_next_token(kv.value_parser);
-					if (nameToken.raw.data()[nameToken.raw.size()] == '<') {
-						advance(kv.value_parser);  // Test parse_next instead
-						auto mipToken = parse_next_token(kv.value_parser);
+					if (peek_next_token(kv.value_parser).type ==
+					    Token::Type::OpenAngleBracket) {
+						skip_next_token(kv.value_parser);
 
-						if (mipToken.raw.data()[mipToken.raw.size()] == '>') {
-							const char *mipLevelRangeDelim =
-							    std::strstr(mipToken.raw.data(), "-");
-							baseMipLevel = std::atoi(mipToken.raw.data());
-							// Check if it's a range '<X-Y>'
-							if (mipLevelRangeDelim) {
-								mipLevelCount =
-								    std::max(1u,
-								             std::atoi(mipLevelRangeDelim + 1) -
-								                 (baseMipLevel));
-							}
-							advance(
-							    kv.value_parser);  // Test parse_next instead
-						} else {
-							report_error_and_exit(report_parser_error(
-							    kv.value_parser,
-							    "Missing mip-level termination character "
-							    "'>'!"));
+						auto mipToken = parse_next_token(kv.value_parser);
+						assert_token_type(
+						    kv.value_parser, mipToken, Token::Type::Number);
+						baseMipLevel = parse_int(parser, node, mipToken.clean);
+
+						if (peek_next_token(kv.value_parser).type ==
+						    Token::Type::Comma) {
+							skip_next_token(kv.value_parser);
+							auto range_end_token =
+							    parse_next_token(kv.value_parser);
+							uint32_t range_end = parse_int(parser, node, range_end_token.raw);
+							mipLevelCount = (std::max(1u, range_end - baseMipLevel));
 						}
+						assert_token_type(kv.value_parser,
+						                  parse_next_token(kv.value_parser),
+						                  Token::Type::CloseAngleBracket);
 					}
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
