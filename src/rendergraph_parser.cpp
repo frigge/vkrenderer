@@ -864,18 +864,9 @@ Graph parse_render_graph(Parser &parser, uint32_t width, uint32_t height)
 			    graph.vertexAttributeNodes, graph.vertexAttributeNodeMap, node);
 			break;
 		}
-		case NODETYPE_RenderPass:
-		{
-			size_t idx;
-			if (graph.renderPassNodeMap.contains(node.name.c_str())) {
-				idx = graph.renderPassNodeMap[node.name.c_str()]; 
-			}
-			else {
-				idx = graph.renderPassNodes.size();
-				graph.renderPassNodes.add(
-				    RenderPassNode(node.name.c_str(), width, height));
-			}
-			graph.renderPassNodeMap.insert(node.name.c_str(), idx);
+		case NODETYPE_RenderPass: {
+			maybe_create_node(
+			    graph.renderPassNodes, graph.renderPassNodeMap, node);
 			break;
 		}
 

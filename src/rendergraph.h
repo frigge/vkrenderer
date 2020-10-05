@@ -302,7 +302,7 @@ struct PipelineNode
 
 struct RenderPassNode
 {
-	RenderPassNode(String name, uint32_t width, uint32_t height);
+	RenderPassNode();
 
 	void init(Graph *graph, Renderer *renderer);
 
@@ -339,8 +339,9 @@ struct RenderPassNode
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
 	    customDraw;
 
-	uint32_t width;
-	uint32_t height;
+	uint32_t width{~0u};
+	uint32_t height{~0u};
+	bool     inherit_swapchain_resolution{true};
 	bool     enabled{true};
 
 	ClearValues clearSettings;
