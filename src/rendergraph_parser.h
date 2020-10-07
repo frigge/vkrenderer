@@ -10,5 +10,5 @@ namespace RenderGraph
 
 namespace cfg
 {
-RenderGraph::Graph load_render_graph(std::string filename, uint32_t width, uint32_t height);
+RenderGraph::Graph load_render_graph(String filename, uint32_t width, uint32_t height);
 }

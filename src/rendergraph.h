@@ -21,7 +21,7 @@ namespace RenderGraph
 uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
                       const char *                     map_name,
                       String                           key,
-                      std::string                      error_message);
+                      String                           error_message);
 
 struct Graph;
 
@@ -281,12 +281,12 @@ struct PipelineNode
 	{
 		uint32_t                idx;
 		vk::ShaderStageFlagBits stage;
-		std::string             entry;
+		String                  entry;
 	};
-	std::vector<ShaderInfo> shaders;
-	BlendFactors            colorBlendFactors;
-	BlendFactors            alphaBlendFactors;
-	PipelineType            type{PipelineType::Graphics};
+	Array<ShaderInfo> shaders;
+	BlendFactors      colorBlendFactors;
+	BlendFactors      alphaBlendFactors;
+	PipelineType      type{PipelineType::Graphics};
 
 	// TODO move buffer to BufferNode to make it more consistent
 	Buffer shaderBindingTable;

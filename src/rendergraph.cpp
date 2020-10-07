@@ -88,11 +88,11 @@ Array<uint32_t> readShader(const char *filepath)
 uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
                                    const char *                     map_name,
                                    String                           key,
-                                   std::string error_message)
+                                   String error_message)
 {
 	if (!map.contains(key)) {
-		printf("%s No %s Node named \"%s\" found",
-		       error_message.c_str(),
+		printf("%s No %s Node named \"%s\" found\n",
+		       error_message.begin(),
 		       map_name,
 		       key.begin());
 		assert(false);
@@ -528,7 +528,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
 
-			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
+			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 				newLayout = vk::ImageLayout::eGeneral;
@@ -599,7 +599,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 			                                              renderer->ctx.dldi);
 #endif
-			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
+			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 				newLayout = vk::ImageLayout::eGeneral;
@@ -886,7 +886,7 @@ void PipelineNode::init(Graph *   graph,
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
 
-		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry});
+		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry.begin()});
 	}
 
 	for (auto pc : pushConstants)
@@ -1609,9 +1609,10 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 				lastType =
 					graph.pipelineNodes[lastUsage.pipelineNodeIdx].type;
 
+			//if last layout was general, we might have written to the
+			//image, so we need a memory barrier here as well.
 			if (currentUsage.neededLayout != lastUsage.neededLayout ||
-			    currentType == PipelineType::Compute &&
-			        lastType == PipelineType::Compute) {
+			    lastUsage.neededLayout == vk::ImageLayout::eGeneral) {
 				ImageTransition transition =
 				    get_transition(currentType,
 				                   currentUsage.neededLayout,

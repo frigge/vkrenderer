@@ -22,7 +22,7 @@ void loadFloat(const char *filename,
 	if (*channels > 0) nchannels = *channels;
 	*data = stbi_loadf(filename, w, h, channels, nchannels);
 
-	if (!*channels || !data || !*w || !*h) {
+	if (!*channels || !*data || !*w || !*h) {
 		printf("Failed to load image %s\n", filename);
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -37,7 +37,7 @@ void loadByte(const char *filename,
               void **     data)
 {
 	*data = stbi_load(filename, w, h, channels, nchannels);
-	if (!*channels || !data || !*w || !*h) {
+	if (!*channels || !*data || !*w || !*h) {
 		printf("Failed to load image %s\n", filename);
 		assert(false);
 		exit(EXIT_FAILURE);
