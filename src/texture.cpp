@@ -132,6 +132,9 @@ struct TextureUncompressed : public Texture
 		case VK_FORMAT_R32_SFLOAT:
 			s *= sizeof(float) * 1;
 			break;
+		case VK_FORMAT_R8_UNORM:
+			// s *= 1; 
+			break;
 		default:
 			throw std::runtime_error("texture format not supported");
 		}

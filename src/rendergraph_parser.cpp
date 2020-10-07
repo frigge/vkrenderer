@@ -142,6 +142,9 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 				size_t size     = parse_int(parser, node, kv.value);
 				bufferNode.size = size;
 			}
+			else if (kv.key == "per_swapchain_image") {
+				bufferNode.per_swapchain_image = parse_bool(parser, node, kv.value);
+			}
 			else if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			}
@@ -849,18 +852,9 @@ Graph parse_render_graph(Parser &parser, uint32_t width, uint32_t height)
 			    graph.vertexAttributeNodes, graph.vertexAttributeNodeMap, node);
 			break;
 		}
-		case NODETYPE_RenderPass:
-		{
-			size_t idx;
-			if (graph.renderPassNodeMap.contains(node.name)) {
-				idx = graph.renderPassNodeMap[node.name]; 
-			}
-			else {
-				idx = graph.renderPassNodes.size();
-				graph.renderPassNodes.add(
-				    RenderPassNode(node.name, width, height));
-			}
-			graph.renderPassNodeMap.insert(node.name, idx);
+		case NODETYPE_RenderPass: {
+			maybe_create_node(
+			    graph.renderPassNodes, graph.renderPassNodeMap, node);
 			break;
 		}
 

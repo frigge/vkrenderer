@@ -1148,8 +1148,7 @@ void PipelineNode::execute(Graph *           graph,
 	}
 }
 
-RenderPassNode::RenderPassNode(String name, uint32_t width, uint32_t height) :
-	name(name), width(width), height(height)
+RenderPassNode::RenderPassNode()
 {
 }
 
@@ -1172,6 +1171,13 @@ void RenderPassNode::buildDependencyList(
 
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
+	if (inherit_swapchain_resolution) {
+		auto &extent =
+		    renderer->ctx.swapchain.details.capabilities.currentExtent;
+		width  = extent.width;
+		height = extent.height;
+	}
+
 	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
 	renderer->passes.add(RenderPass(name.begin()));
 	auto &pass = renderer->passes.last();
@@ -1698,6 +1704,7 @@ void Graph::fillCommandBuffers(Renderer *renderer)
 
 void Graph::configureRenderer(Renderer *renderer)
 {
+	auto & swpExtent = renderer->ctx.swapchain.details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
 	for (auto &node : assetNodes) { node.init(this, renderer); }
