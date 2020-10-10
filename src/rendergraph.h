@@ -21,7 +21,7 @@ namespace RenderGraph
 uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
                       const char *                     map_name,
                       String                           key,
-                      std::string                      error_message);
+                      String                           error_message);
 
 struct Graph;
 
@@ -283,12 +283,12 @@ struct PipelineNode : Node
 	{
 		uint32_t                idx;
 		vk::ShaderStageFlagBits stage;
-		std::string             entry;
+		String                  entry;
 	};
-	std::vector<ShaderInfo> shaders;
-	BlendFactors            colorBlendFactors;
-	BlendFactors            alphaBlendFactors;
-	PipelineType            type{PipelineType::Graphics};
+	Array<ShaderInfo> shaders;
+	BlendFactors      colorBlendFactors;
+	BlendFactors      alphaBlendFactors;
+	PipelineType      type{PipelineType::Graphics};
 
 	// TODO move buffer to BufferNode to make it more consistent
 	Buffer shaderBindingTable;
@@ -304,7 +304,7 @@ struct PipelineNode : Node
 
 struct RenderPassNode : Node
 {
-	RenderPassNode(String name, uint32_t width, uint32_t height);
+	RenderPassNode();
 
 	void init(Graph *graph, Renderer *renderer);
 
@@ -340,8 +340,9 @@ struct RenderPassNode : Node
 	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
 	    customDraw;
 
-	uint32_t width;
-	uint32_t height;
+	uint32_t width{~0u};
+	uint32_t height{~0u};
+	bool     inherit_swapchain_resolution{true};
 	bool     enabled{true};
 
 	ClearValues clearSettings;
