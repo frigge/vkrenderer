@@ -65,7 +65,7 @@ void initImGui(GLFWwindow *        window,
 	fontImageNode.create(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;
-	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.last());
+	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.last(), false);
 
 	auto &posNode   = graph.getVertexAttributeNode("imgui/vertex_attribute");
 	auto &posBuffer = graph.bufferNodes[posNode.bufferIdx];

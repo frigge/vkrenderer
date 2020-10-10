@@ -7,7 +7,10 @@ using namespace RenderGraph;
 //directly accessible from host memory. Thus we need to create a
 //separate staging buffer to upload the texture data to. From here we
 //can then copy the memory over to the image
-void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
+void RenderGraph::uploadTexture(Renderer *renderer,
+                                Texture & tx,
+                                Image &   img,
+                                bool      compute_mipmaps)
 {
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
@@ -63,7 +66,13 @@ void RenderGraph::uploadTexture(Renderer *renderer, Texture &tx, Image &img)
 	                          copyRegions.begin());
 	//<==
 
-	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+	if (img.levels > tx.levels() && compute_mipmaps) {
+		img.createMipmaps(cmd.cmd,
+		                  vk::Filter::eNearest,
+		                  tx.levels(),
+		                  img.levels - tx.levels());
+	}
+	transition.newLayout = vk::ImageLayout::eGeneral;
 	img.setLayout(cmd.cmd, transition);
 }
 
@@ -461,8 +470,9 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 }
 
 
-uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth = 0) {
-	return std::floor(std::log2(std::max(std::max(width, height), depth)));
+uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth)
+{
+	return std::log2(std::max(std::max(width, height), depth));
 }
 
 void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
@@ -500,9 +510,6 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		                  max_mip_levels(width, height, depth));
 	}
 
-	/*for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		idx.push_back(graph->imageStore.size());
-	}*/
 	for (int i = 0; i < array_size; ++i) {
 		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
 		                            renderer->ctx.dev,
@@ -547,11 +554,8 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 	}
 
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		for (int i = 0; i < array_size; ++i) {
-			//views.push_back(
-			//    graph->imageStore[graph->imageStore.size() - array_size + i]
-			//        .view);
-			idx.push_back(graph->imageStore.size() - array_size + i);
+		for (int j = 0; j < array_size; ++j) {
+			idx.add(graph->imageStore.size() - array_size + j);
 		}
 	}
 }
@@ -569,36 +573,25 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		depthImage = true;
 	}
 
-	// Adjust mip range
-	if (levels != 1u) {
-		levels = std::min(std::max(1u, levels),
-		                  max_mip_levels(width, height, depth));
-	}
-
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+		uint64_t dbgImageHandle;
 		if (name == "swapchain") {
 			format = renderer->ctx.swapchain.getFormat().format;
-			// views.push_back(*renderer->ctx.swapchain.views[i]);
+			dbgImageHandle = (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
 		} else {
-			idx.push_back(graph->imageStore.size());
-			graph->imageStore.add(Image(renderer->ctx.vma_allocator,
-			                            renderer->ctx.dev,
-			                            width,
-			                            height,
-			                            depth,
-			                            levels,
-			                            vk::Format(format),
-			                            vk::ImageUsageFlags(usage),
-			                            imageAspect));
+			idx.add(graph->imageStore.size());
+			graph->imageStore.add(
+			    Image(renderer->ctx.vma_allocator,
+			          renderer->ctx.dev,
+			          width,
+			          height,
+			          depth,
+			          std::min(levels, max_mip_levels(width, height, depth)),
+			          vk::Format(format),
+			          vk::ImageUsageFlags(usage),
+			          imageAspect));
 
-#ifdef DEBUG
-			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
-			    vk::ObjectType::eImage,
-			    (uint64_t)VkImage(graph->imageStore.last().image),
-			    name.begin());
-			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
-			                                              renderer->ctx.dldi);
-#endif
+			dbgImageHandle = (uint64_t)VkImage(graph->imageStore.last().image);
 			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
@@ -614,9 +607,15 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			} else {
 				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
 			}
-
-			// views.push_back(graph->imageStore.last().view);
 		}
+#ifdef DEBUG
+			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+			    vk::ObjectType::eImage,
+			    dbgImageHandle,
+			    name.begin());
+			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
+			                                             renderer->ctx.dldi);
+#endif
 	}
 }
 
@@ -1148,9 +1147,10 @@ void PipelineNode::execute(Graph *           graph,
 	}
 }
 
-RenderPassNode::RenderPassNode(String name, uint32_t width, uint32_t height) :
-	name(name), width(width), height(height)
+RenderPassNode::RenderPassNode(String name_, uint32_t width, uint32_t height) :
+	width(width), height(height)
 {
+	name = name_;
 }
 
 void RenderPassNode::buildDependencyList(

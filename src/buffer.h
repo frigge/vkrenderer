@@ -148,12 +148,6 @@ struct UniformBuffer : Buffer
 
 struct CommandBuffer
 {
-	vk::Device        device;
-	vk::CommandPool   pool;
-	vk::CommandBuffer cmd;
-	vk::Queue         queue;
-	vk::Fence         fence;
-
 	CommandBuffer();
 	CommandBuffer(const CommandBuffer &other) = delete;
 	CommandBuffer(CommandBuffer &&other);
@@ -175,6 +169,11 @@ struct CommandBuffer
 	void end();
 	void submit();
 	void wait();
+
+	vk::Device        device;
+	vk::CommandPool   pool;
+	vk::CommandBuffer cmd;
+	vk::Queue         queue;
 };
 
 struct OneShotCommandBuffer : CommandBuffer

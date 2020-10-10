@@ -391,7 +391,7 @@ Device::Device(const char **extensions, const size_t extensionCount) :
 {
 	appInfo.setPApplicationName("mtstudio")
 	    .setPEngineName("mtstudio")
-	    .setApiVersion(VK_API_VERSION_1_1);
+	    .setApiVersion(VK_API_VERSION_1_2);
 	instance = create_instance(appInfo, layers, extensions, extensionCount);
 
 	setupDevice();
@@ -514,6 +514,16 @@ void Device::setupDevice()
 	// until here <==
 
 	vk::DeviceCreateInfo createInfo = {};
+	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?
+	auto features =
+	    physicalDevice
+	        .getFeatures2<vk::PhysicalDeviceFeatures2,
+	                      vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+
+	auto daFeatures =
+	    features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	daFeatures.bufferDeviceAddress = VK_TRUE;
+	createInfo.setPNext(&daFeatures);
 
 	//TODO fill the createInfo struct with all necessary information
 	//@EXERCISE delete this ==>
@@ -544,7 +554,7 @@ void Device::initAllocator()
 	allocatorInfo.vulkanApiVersion       = VK_API_VERSION_1_2;
 	allocatorInfo.instance               = instance;
 	allocatorInfo.frameInUseCount        = 2;
-	// allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+	allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 
 	simple_allocator.device         = dev;

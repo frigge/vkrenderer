@@ -175,7 +175,6 @@ void CommandBuffer::destroy()
 	//@EXERCISE
 	device.freeCommandBuffers(pool, 1, &cmd);
 	//<==
-	if (fence) device.destroyFence(fence);
 }
 
 //@EXERCISE_METHOD 06
@@ -210,10 +209,7 @@ void CommandBuffer::submit()
 //@EXERCISE_METHOD 06
 void CommandBuffer::wait()
 {
-	if (!fence)
-		device.waitIdle();
-	else
-		device.waitForFences({fence}, VK_TRUE, 0);
+	device.waitIdle();
 }
 
 //@EXERCISE_METHOD 06

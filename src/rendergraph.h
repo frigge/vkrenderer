@@ -25,10 +25,18 @@ uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
 
 struct Graph;
 
-void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
+void uploadTexture(Renderer *renderer,
+                   Texture & tx,
+                   Image &   img,
+                   bool      compute_mipmaps = true);
 void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
-struct AccelerationStructureNode
+struct Node
+{
+	String name;
+};
+
+struct AccelerationStructureNode : Node
 {
 	void init(Graph *graph, Renderer *renderer);
 
@@ -39,8 +47,6 @@ struct AccelerationStructureNode
 	                                Renderer *        renderer,
 	                                bool              update,
 	                                bool              tl_only = false);
-
-	String name;
 
 	AccelerationStructure        topLevel;
 	Array<AccelerationStructure> bottomLevels;
@@ -64,7 +70,7 @@ enum class PipelineType
 	None
 };
 
-struct DescriptorSetNode
+struct DescriptorSetNode : Node
 {
 	struct Descriptor
 	{
@@ -92,7 +98,6 @@ struct DescriptorSetNode
 	          uint32_t          i);
 
 	uint32_t                   idx{~0u};
-	String                     name;
 	std::vector<Descriptor>    descriptors;
 	Array<ImageviewMeta>    imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
@@ -106,21 +111,25 @@ struct VertexAttributeNode
 	uint32_t                bufferIdx;
 };
 
-struct ImageNode
+struct SamplerNode : Node
+{
+};
+
+struct ImageNode : Node
 {
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
-	uint32_t              width{0};
-	uint32_t              height{0};
-	uint32_t              depth{1};
-	uint32_t              levels{1};
-	uint32_t              array_size{1};
-	vk::Format            format;
-	vk::ImageLayout       initialLayout{vk::ImageLayout::eUndefined};
-	VkFlags               usage;
-	String                name;
-	std::vector<uint32_t> idx;
+	uint32_t        width{0};
+	uint32_t        height{0};
+	uint32_t        depth{1};
+	uint32_t        levels{1};
+	uint32_t        array_size{1};
+	vk::Format      format;
+	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
+	VkFlags         usage;
+	String          name;
+	Array<uint32_t> idx;
 
 	bool inherit_swapchain_resolution{false};
 	bool per_swapchain_image{false};
@@ -128,7 +137,7 @@ struct ImageNode
 
 struct RenderPassNode;
 
-struct AssetNode
+struct AssetNode : Node
 {
 	void initGeometry(Graph *graph, Renderer *renderer);
 	void init(Graph *graph, Renderer *renderer);
@@ -164,8 +173,6 @@ struct AssetNode
 		}
 	}
 
-	String                name;
-
 	std::vector<uint32_t> vertexAttributes;
 
 	geometryloader::Scene objects;
@@ -178,13 +185,12 @@ struct AssetNode
 	uint32_t objectCount{1};
 };
 
-struct ShaderNode
+struct ShaderNode : Node
 {
 	void init(Renderer *renderer);
 
 	uint32_t idx{~0u};
 
-	String name;
 	String byteCodeFileName;
 };
 
@@ -195,12 +201,10 @@ enum class BufferType
 	Storage
 };
 
-struct BufferNode
+struct BufferNode : Node
 {
 	void create(Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
-
-	String name;
 
 	// TODO move buffers to the Graph's bufferStore
 	std::vector<Buffer>    buffers;
@@ -212,7 +216,7 @@ struct BufferNode
 	bool                   host_visible{false};
 };
 
-struct PipelineNode
+struct PipelineNode : Node
 {
 	void init(Graph *graph, Renderer *renderer);
 	void execute(Graph *           graph,
@@ -261,8 +265,6 @@ struct PipelineNode
 
 	Pipeline *getPipeline(Renderer *renderer);
 
-	String name;
-
 	uint32_t idx;
 	uint32_t renderPassIdx{~0u};
 	uint32_t maxRecursionDepth;
@@ -300,7 +302,7 @@ struct PipelineNode
 	bool  enabled{true};
 };
 
-struct RenderPassNode
+struct RenderPassNode : Node
 {
 	RenderPassNode(String name, uint32_t width, uint32_t height);
 
@@ -317,7 +319,6 @@ struct RenderPassNode
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	String                name;
 	std::vector<uint32_t> outputs;
 	bool                  depth{false};
 	uint32_t              depthImageIdx{~0u};

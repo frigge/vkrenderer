@@ -66,6 +66,7 @@ struct TextureUncompressed : public Texture
 		uint8_t *data;
 		size_t size = 0;
 		auto type = loadImage(filename.begin(), &w, &h, &c, channels, (void **)&data);
+		if (!channels) channels = c;
 		if (type == ImageType::FLOAT) {
 			size = w * h * channels * sizeof(float);
 			switch (channels) {
@@ -85,7 +86,14 @@ struct TextureUncompressed : public Texture
 				format = VK_FORMAT_R32G32B32A32_SFLOAT;
 				break;
 			}
-			default: format = VK_FORMAT_UNDEFINED; break;
+			default: {
+				fprintf(stderr,
+				        "ERROR: other numbers of channels are not yet "
+				        "supported for float images(%i)\n",
+				        channels);
+				assert(false);
+				exit(EXIT_FAILURE);
+			}
 			}
 		} else if (type == ImageType::BYTE) {
 			size = w * h * channels;
@@ -99,9 +107,10 @@ struct TextureUncompressed : public Texture
 				break;
 			}
 			default: {
-				fprintf(
-				    stderr,
-				    "ERROR: other numbers of channels are not yet supported\n");
+				fprintf(stderr,
+				        "ERROR: other numbers of channels are not yet "
+				        "supported for byte images(%i)\n",
+				        channels);
 				assert(false);
 				exit(EXIT_FAILURE);
 			}

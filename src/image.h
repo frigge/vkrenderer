@@ -15,8 +15,8 @@ struct ImageTransition
 
 inline ImageTransition defaultTransition()
 {
-	return ImageTransition{vk::PipelineStageFlagBits::eTopOfPipe,
-	                       vk::PipelineStageFlagBits::eColorAttachmentOutput,
+	return ImageTransition{vk::PipelineStageFlagBits::eAllCommands,
+	                       vk::PipelineStageFlagBits::eAllCommands,
 	                       {},
 	                       vk::AccessFlagBits::eColorAttachmentRead |
 	                           vk::AccessFlagBits::eColorAttachmentWrite,
@@ -64,6 +64,11 @@ struct Image
 	void        setLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
 	void setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout);
 	void destroy();
+
+	void createMipmaps(vk::CommandBuffer &cmd,
+	                   vk::Filter         filter         = vk::Filter::eLinear,
+	                   uint32_t           referenceLevel = 0,
+	                   uint32_t           numLevels      = 1024);
 
 	vk::Image     image;
 	vk::Device    device;

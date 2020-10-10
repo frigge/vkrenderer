@@ -172,6 +172,7 @@ void Image::memoryBarrier(vk::CommandBuffer      cmd,
                           vk::PipelineStageFlags srcStages,
                           vk::PipelineStageFlags dstStages)
 {
+	assert(barrier.newLayout != vk::ImageLayout::eUndefined);
 	cmd.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
 	                    vk::PipelineStageFlagBits::eAllCommands,
 	                    {},
@@ -185,8 +186,8 @@ void Image::setLayout(vk::CommandBuffer cmd, vk::Image image, ImageTransition tr
 	auto barrier = getMemoryBarrier(image, 1);
 	barrier.setOldLayout(transition.oldLayout)
 	    .setNewLayout(transition.newLayout)
-	    .setDstAccessMask(transition.dstAccess);
-	// .setSrcAccessMask(transition.srcAccess);
+	    .setDstAccessMask(transition.dstAccess)
+	.setSrcAccessMask(transition.srcAccess);
 
 	using StageFlags = vk::PipelineStageFlagBits;
 	memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
@@ -197,8 +198,8 @@ void Image::setLayout(vk::CommandBuffer cmd, ImageTransition transition)
 	auto barrier = getMemoryBarrier(image, levels);
 	barrier.setOldLayout(transition.oldLayout)
 	    .setNewLayout(transition.newLayout)
-	    .setDstAccessMask(transition.dstAccess);
-	// .setSrcAccessMask(transition.srcAccess);
+	    .setDstAccessMask(transition.dstAccess)
+	.setSrcAccessMask(transition.srcAccess);
 
 	using StageFlags = vk::PipelineStageFlagBits;
 	memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
@@ -240,4 +241,93 @@ void Image::destroy()
 {
 	vmaDestroyImage(allocator, image, allocation);
 	image = nullptr;
+}
+
+void Image::createMipmaps(vk::CommandBuffer &cmd,
+                          vk::Filter         filter,
+                          uint32_t           referenceLevel,
+                          uint32_t           numLevels)
+{
+	referenceLevel = std::min(referenceLevel + 1, levels - 1);
+
+	auto barrier      = Image::getMemoryBarrier(image, 1);
+	barrier.oldLayout = layout;
+	barrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
+
+	uint32_t mipWidth  = width >> referenceLevel;
+	uint32_t mipHeight = height >> referenceLevel;
+	uint32_t maxMipLevel = std::min(levels, referenceLevel + numLevels);
+
+	vk::ImageBlit blit;
+	blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
+
+	blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
+	blit.dstSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
+
+	blit.srcSubresource.mipLevel       = 0;
+	blit.srcSubresource.baseArrayLayer = 0;
+	blit.srcSubresource.layerCount     = 1;
+	blit.dstOffsets[0]                 = vk::Offset3D{0, 0, 0};
+	blit.dstSubresource.baseArrayLayer = 0;
+	blit.dstSubresource.layerCount     = 1;
+
+	Image::memoryBarrier(cmd,
+	                     barrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
+
+	barrier.subresourceRange.layerCount = 1;
+
+	for (uint32_t i = referenceLevel; i < maxMipLevel; i++) {
+		barrier.subresourceRange.baseMipLevel = i - 1;
+		barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;
+		barrier.newLayout     = vk::ImageLayout::eTransferSrcOptimal;
+		barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
+		barrier.dstAccessMask = vk::AccessFlagBits::eTransferRead;
+
+		Image::memoryBarrier(cmd,
+		                     barrier,
+		                     vk::PipelineStageFlagBits::eTransfer,
+		                     vk::PipelineStageFlagBits::eTransfer);
+
+		blit.srcSubresource.mipLevel = i - 1;
+		blit.srcOffsets[1] =
+		    vk::Offset3D{int32_t(mipWidth), int32_t(mipHeight), 1};
+
+		blit.dstSubresource.mipLevel = i;
+
+		blit.dstOffsets[1] = vk::Offset3D{std::max(int32_t(mipWidth / 2), 1),
+		                                  std::max(int32_t(mipHeight / 2), 1),
+		                                  1};
+
+		cmd.blitImage(image,
+		              vk::ImageLayout::eTransferSrcOptimal,
+		              image,
+		              vk::ImageLayout::eTransferDstOptimal,
+		              {blit},
+		              filter);
+
+		barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
+		barrier.newLayout     = layout;
+		barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
+		barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
+
+		Image::memoryBarrier(cmd,
+		                     barrier,
+		                     vk::PipelineStageFlagBits::eTransfer,
+		                     vk::PipelineStageFlagBits::eAllCommands);
+
+		mipWidth  = mipWidth >> 1;
+		mipHeight = mipHeight >> 1;
+	}
+	barrier.subresourceRange.baseMipLevel = levels - 1;
+	barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;
+	barrier.newLayout     = layout;
+	barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
+	barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
+
+	Image::memoryBarrier(cmd,
+	                     barrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
 }
