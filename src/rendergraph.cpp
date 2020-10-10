@@ -615,14 +615,6 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
 			}
 		}
-#ifdef DEBUG
-			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
-			    vk::ObjectType::eImage,
-			    dbgImageHandle,
-			    name.begin());
-			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
-			                                             renderer->ctx.dldi);
-#endif
 	}
 }
 
