@@ -148,6 +148,9 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 			else if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			}
+			else if (kv.key == "transfer_source") {
+				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+			}
 			else if (kv.key == "external") {
 				bufferNode.external = parse_bool(parser, node, kv.value);
 			}
