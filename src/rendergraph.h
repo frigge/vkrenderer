@@ -20,8 +20,8 @@ namespace RenderGraph
 {
 uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
                       const char *                     map_name,
-                      String                           key,
-                      String                           error_message);
+                      StringView                       key,
+                      StringView                       error_message);
 
 struct Graph;
 

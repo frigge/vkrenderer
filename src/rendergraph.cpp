@@ -96,10 +96,11 @@ Array<uint32_t> readShader(const char *filepath)
 
 uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
                                    const char *                     map_name,
-                                   String                           key,
-                                   String error_message)
+                                   StringView                       key,
+                                   StringView error_message)
 {
-	if (!map.contains(key)) {
+	String key_(key);
+	if (!map.contains(key_)) {
 		printf("%s No %s Node named \"%s\" found\n",
 		       error_message.begin(),
 		       map_name,
@@ -107,7 +108,7 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
-	return map[key];
+	return map[key_];
 }
 
 void AccelerationStructureNode::createBottomLevel(Graph *   graph,
