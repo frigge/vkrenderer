@@ -43,7 +43,8 @@ Pipeline::Pipeline(Pipeline &&other) :
 
 Pipeline::~Pipeline()
 {
-	device.destroyPipeline(pipeline);
+	vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
+	// device.destroyPipeline(pipeline);
 }
 
 Pipeline& Pipeline::operator=(Pipeline &&other)

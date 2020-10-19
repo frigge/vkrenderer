@@ -59,7 +59,8 @@ struct CudaAccessibleAllocation
 
 	void destroy(vk::Buffer buffer)
 	{
-		allocator->device.destroyBuffer(buffer);
+		vkDestroyBuffer((VkDevice)allocator->device, (VkBuffer)buffer, nullptr);
+		/* allocator->device.destroyBuffer(buffer); */
 		allocator->free(allocation);
 	}
 

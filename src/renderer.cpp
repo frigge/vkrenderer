@@ -16,9 +16,12 @@ Renderer::~Renderer()
 	ctx.dev.waitIdle();
 	for (auto &element : submissionQueueElements) {
 		ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9);
-		ctx.dev.destroyFence(element.fence);
-		ctx.dev.destroySemaphore(element.waitSemaphore);
-		ctx.dev.destroySemaphore(element.signalSemaphore);
+		vkDestroyFence((VkDevice)ctx.dev, (VkFence)element.fence, nullptr);
+		// ctx.dev.destroyFence(element.fence);
+		vkDestroySemaphore((VkDevice)ctx.dev, (VkSemaphore)element.waitSemaphore, nullptr);
+		vkDestroySemaphore((VkDevice)ctx.dev, (VkSemaphore)element.signalSemaphore, nullptr);
+		// ctx.dev.destroySemaphore(element.waitSemaphore);
+		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
 }
 

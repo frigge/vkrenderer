@@ -45,5 +45,6 @@ void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
 
 void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 {
-	device.freeMemory(allocation.memory);
+	vkFreeMemory((VkDevice)device, (VkDeviceMemory)allocation.memory, nullptr);
+	// device.freeMemory(allocation.memory);
 }

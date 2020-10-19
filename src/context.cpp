@@ -407,7 +407,8 @@ Device::Device(const char **extensions, const size_t extensionCount) :
 
 Device::~Device()
 {
-	dev.destroyCommandPool(commandPool);
+	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
+	// dev.destroyCommandPool(commandPool);
 	reset();
 
 #ifdef DEBUG
@@ -416,10 +417,15 @@ Device::~Device()
 
 	vmaDestroyAllocator(vma_allocator);
 
-	instance.destroySurfaceKHR(surface);
-	dev.destroyDescriptorPool(descriptorPool);
-	dev.destroy();
-	instance.destroy();
+	vkDestroySurfaceKHR((VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
+	// instance.destroySurfaceKHR(surface);
+	vkDestroyDescriptorPool((VkDevice)dev, (VkDescriptorPool)descriptorPool, nullptr);
+	// dev.destroyDescriptorPool(descriptorPool);
+
+	vkDestroyDevice((VkDevice)dev, nullptr);
+	// dev.destroy();
+	vkDestroyInstance((VkInstance)instance, nullptr);
+	// instance.destroy();
 }
 
 //@EXERCISE_METHOD 03
