@@ -103,9 +103,8 @@ struct DescriptorSetNode : Node
 	Array<vk::UniqueImageView> uniqueViews;
 };
 
-struct VertexAttributeNode
+struct VertexAttributeNode : Node
 {
-	String                  name;
 	uint32_t                size{0};
 	std::vector<vk::Format> formats;
 	uint32_t                bufferIdx;
@@ -128,7 +127,6 @@ struct ImageNode : Node
 	vk::Format      format;
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags         usage;
-	String          name;
 	Array<uint32_t> idx;
 
 	bool inherit_swapchain_resolution{false};
@@ -203,7 +201,7 @@ enum class BufferType
 
 struct BufferNode : Node
 {
-	void create(Renderer *renderer);
+	void create(Graph *graph, Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
 
 	// TODO move buffers to the Graph's bufferStore
@@ -214,6 +212,7 @@ struct BufferNode : Node
 	bool                   external{false};
 	bool                   per_swapchain_image{false};
 	bool                   host_visible{false};
+	bool                   cuda_visible{false};
 };
 
 struct PipelineNode : Node

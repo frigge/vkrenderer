@@ -27,8 +27,6 @@ VkAllocatorAllocation SimpleVulkanAllocator::allocate(
 	return allocation;
 }
 
-struct bla {};
-
 void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
                                          vk::Buffer *          buffer,
                                          size_t                size,

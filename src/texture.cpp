@@ -141,6 +141,9 @@ struct TextureUncompressed : public Texture
 		case VK_FORMAT_R32_SFLOAT:
 			s *= sizeof(float) * 1;
 			break;
+		case VK_FORMAT_R32G32_SFLOAT:
+			s *= sizeof(float) * 2;
+			break;
 		case VK_FORMAT_R8_UNORM:
 			// s *= 1; 
 			break;

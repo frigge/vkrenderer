@@ -244,7 +244,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
 	if (instanceDataBuffer.buffers.empty()) {
 		instanceDataBuffer.size = sizeof(VkGeometryInstanceNV) * bottomLevels.size();
-		instanceDataBuffer.create(renderer);
+		instanceDataBuffer.create(graph, renderer);
 	}
 
 	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
@@ -484,6 +484,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		inherit_swapchain_resolution = true;
 		per_swapchain_image          = true;
 	}
+	//TODO allow recreating image
 	if (!idx.empty() ||
 	    (width == 0 && !inherit_swapchain_resolution))
 		return;
@@ -625,13 +626,13 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
 		auto &bufferNode = graph->bufferNodes[attribNode.bufferIdx];
 		if (bufferNode.size > 0 && bufferNode.buffers.empty()) {
-			bufferNode.create(renderer);
+			bufferNode.create(graph, renderer);
 		}
 	}
 
 	auto &indexBufferNode = graph->bufferNodes[indexBufferIdx];
 	if (indexBufferNode.size > 0 && indexBufferNode.buffers.empty())
-		indexBufferNode.create(renderer);
+		indexBufferNode.create(graph, renderer);
 }
 
 void AssetNode::bindAttributes(Graph *           graph,
@@ -699,25 +700,35 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT || host_visible)
 			memoryProperties = HostVisible::flags;
-		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-		                         size,
-		                         vk::BufferUsageFlags(usage),
-		                         memoryProperties,
-		                         true));
+		if (cuda_visible) {
+			buffers.push_back(Buffer(
+			    CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
+			    size,
+			    vk::BufferUsageFlags(usage),
+			    memoryProperties,
+			    true));
+		} else {
+			buffers.push_back(
+			    Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+			           size,
+			           vk::BufferUsageFlags(usage),
+			           memoryProperties,
+			           true));
+		}
 #ifdef DEBUG
-	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
-	    vk::ObjectType::eBuffer,
-	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
-	    name.begin());
-	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
-	                                              renderer->ctx.dldi);
+		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+		    vk::ObjectType::eBuffer,
+		    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
+		    name.begin());
+		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
+		                                             renderer->ctx.dldi);
 #endif
 
 		bufferRefs.push_back(buffers.back().ref);
 	}
 }
 
-void BufferNode::create(Renderer *renderer)
+void BufferNode::create(Graph *graph, Renderer *renderer)
 {
 	if (!usage || !buffers.empty() || size == 0) return;
 
@@ -729,11 +740,19 @@ void BufferNode::create(Renderer *renderer)
 	VkFlags memoryProperties = GPUVisible::flags;
 	if (host_visible)
 		memoryProperties = HostVisible::flags;
-	buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
-								size,
-								vk::BufferUsageFlags(usage),
-								memoryProperties,
-								true));
+	if (cuda_visible) {
+		buffers.push_back(Buffer(CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
+									size,
+									vk::BufferUsageFlags(usage),
+									memoryProperties,
+									true));
+	} else {
+		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+									size,
+									vk::BufferUsageFlags(usage),
+									memoryProperties,
+									true));
+	}
 
 #ifdef DEBUG
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -838,6 +857,8 @@ void PipelineNode::init(Graph *   graph,
 
 	Pipeline *p = nullptr;
 	switch (type) {
+	case PipelineType::None:
+		return;
 	case PipelineType::Graphics:
 	{
 		initAsGraphicsPipeline(graph, renderer);
@@ -894,7 +915,7 @@ void PipelineNode::init(Graph *   graph,
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
 {
-	if (renderPassIdx == ~0u) {
+	if (renderPassIdx == ~0u || type == PipelineType::None) {
 		return;
 	}
 								
@@ -1704,7 +1725,7 @@ void Graph::fillCommandBuffers(Renderer *renderer)
 void Graph::configureRenderer(Renderer *renderer)
 {
 	auto & swpExtent = renderer->ctx.swapchain.details.capabilities.currentExtent;
-	for (auto &node : bufferNodes) { node.create(renderer); }
+	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
 	for (auto &node : assetNodes) { node.init(this, renderer); }
 	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }

@@ -90,6 +90,7 @@ PipelineType parse_pipeline_type(StringView str)
 	if (str == "graphics") return PipelineType::Graphics;
 	if (str == "compute") return PipelineType::Compute;
 	if (str == "raytracing") return PipelineType::Raytracing;
+	if (str == "none") return PipelineType::None;
 
 	printf("Unknown Pipeline type: %s\n", String(str).begin());
 	assert(false);
@@ -156,6 +157,9 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 			}
 			else if (kv.key == "hostvisible") {
 				bufferNode.host_visible = parse_bool(parser, node, kv.value);
+			}
+			else if (kv.key == "cuda_visible") {
+				bufferNode.cuda_visible = parse_bool(parser, node, kv.value);
 			}
 			else {
 				auto msg = String().format("Unknown key: %s", kv.key.begin());
