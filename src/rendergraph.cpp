@@ -81,7 +81,7 @@ Array<uint32_t> readShader(const char *filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
-		printf("ERROR: could not open shader file %s", filepath);
+		printf("ERROR: could not open shader file %s\n", filepath);
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
@@ -1701,7 +1701,6 @@ uint32_t Graph::createRenderQueue(const String &entry)
 	}
 
 	hashset<uint32_t, 16> added;
-	e.queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx)) continue;
