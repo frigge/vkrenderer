@@ -1701,7 +1701,6 @@ uint32_t Graph::createRenderQueue(const String &entry)
 	}
 
 	hashset<uint32_t, 16> added;
-	e.queue.clear();
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx)) continue;
