@@ -698,10 +698,7 @@ vk::ImageLayout parse_image_layout(ParserState state, StringView str)
 	return vk::ImageLayout::eUndefined;
 }
 
-void parse_renderpass_nodes(Graph &  graph,
-                            Parser & parser,
-                            uint32_t width,
-                            uint32_t height)
+void parse_renderpass_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_RenderPass) continue;
@@ -824,7 +821,7 @@ void maybe_create_node(Array<T> &                 rendergraph_nodes,
 	map.insert(parser_node.name, idx);
 }
 
-Graph parse_render_graph(Parser &parser, uint32_t width, uint32_t height)
+Graph parse_render_graph(Parser &parser)
 {
 	Graph graph;
 	for (auto &node : parser.nodes) {
@@ -896,14 +893,15 @@ Graph parse_render_graph(Parser &parser, uint32_t width, uint32_t height)
 	parse_pipeline_nodes(graph, parser);
 	parse_descriptorset_nodes(graph, parser);
 
-	parse_renderpass_nodes(graph, parser, width, height);
+	parse_renderpass_nodes(graph, parser);
 	return graph;
 }
 
-Graph load_render_graph(String filename, uint32_t width, uint32_t height)
+Graph load_render_graph(String filename, Array<String> search_paths)
 {
 	Parser parser;
+	parser.search_paths = search_paths;
 	parser.parse_file(filename);
-	return cfg::parse_render_graph(parser, width, height);
+	return cfg::parse_render_graph(parser);
 }
 }
