@@ -81,7 +81,7 @@ Array<uint32_t> readShader(const char *filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
-		printf("ERROR: could not open shader file %s", filepath);
+		printf("ERROR: could not open shader file %s\n", filepath);
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
