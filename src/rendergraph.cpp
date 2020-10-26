@@ -1283,6 +1283,11 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 #endif
 }
 
+void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
+{
+	renderer.passes[graph.renderPassNodeMap[name]].enabled = enable;
+}
+
 void RenderPassNode::fillCommandBuffer(Graph *   graph,
                                        Renderer *renderer,
                                        uint32_t  i)

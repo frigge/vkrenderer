@@ -312,6 +312,8 @@ struct RenderPassNode : Node
 
 	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
 
+	void enable(Graph &graph, Renderer &renderer, bool enable);
+
 	void defaultDraw(Graph *graph, Renderer *renderer, uint32_t i);
 
 	void buildDependencyList(
