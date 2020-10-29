@@ -15,7 +15,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 
-	StagingBuffer stagingBuffer(VmaVulkanAllocator{allocator}, tx.size());
+	StagingBuffer stagingBuffer(VmaVulkanAllocation{allocator}, tx.size());
 
 	{
 		BufferMapper mapper(device, stagingBuffer);
@@ -251,7 +251,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &assetNode = graph->assetNodes[asset];
 	auto & transformBuffer =
 	    graph->bufferNodes[assetNode.transformationBufferIdx].buffers[0];
-	StagingBuffer stagingBuffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+	StagingBuffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 	                            instanceDataBuffer.buffers[0].ref.size);
 	{
 		BufferMapper mapper(renderer->ctx.dev, stagingBuffer);
@@ -290,7 +290,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			instanceData[i].accelerationStructureHandle = accelHandle;
 		}
 	}
-	scratchBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+	scratchBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 	                       totalScratchBufferSize,
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
@@ -669,7 +669,7 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 
 	size_t indirectBufferSize =
 	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
-	indirectBuffer = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+	indirectBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 	                        indirectBufferSize,
 	                        vk::BufferUsageFlagBits::eIndirectBuffer,
 	                        HostVisible::flags);
@@ -709,7 +709,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 			    true));
 		} else {
 			buffers.push_back(
-			    Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+			    Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 			           size,
 			           vk::BufferUsageFlags(usage),
 			           memoryProperties,
@@ -747,7 +747,7 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 									memoryProperties,
 									true));
 	} else {
-		buffers.push_back(Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+		buffers.push_back(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 									size,
 									vk::BufferUsageFlags(usage),
 									memoryProperties,
@@ -968,7 +968,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			shaderBindingTable = Buffer(VmaVulkanAllocator{renderer->ctx.vma_allocator},
+			shaderBindingTable = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 			                            shaders.size() * raytracingProperties.shaderGroupHandleSize,
 			                            vk::BufferUsageFlagBits::eRayTracingNV,
 			                            HostVisible::flags);

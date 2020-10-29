@@ -78,14 +78,13 @@ struct CudaAccessibleAllocation
 	    VulkanAllocationType::EXTERN_VISIBLE;
 };
 
-struct VmaVulkanAllocator
+struct VmaVulkanAllocation
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              vk::Buffer *          buffer,
 	              size_t                size,
 	              VkFlags               memoryProperties)
 	{
-		VmaAllocationCreateInfo allocCreateInfo = {};
 		allocCreateInfo.requiredFlags           = memoryProperties;
 		VmaAllocationInfo allocInfo             = {};
 		vmaCreateBuffer(allocator,
@@ -105,8 +104,17 @@ struct VmaVulkanAllocator
 
 	void unmap() { vmaUnmapMemory(allocator, allocation); }
 
-	VmaAllocator  allocator{nullptr};
-	VmaAllocation allocation{nullptr};
+	void resize(vk::Buffer &buffer, size_t newsize)
+	{
+		vmaFreeMemory(allocator, allocation);
+		VmaAllocationInfo allocInfo = {};
+		vmaAllocateMemoryForBuffer(
+		    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
+	}
+
+	VmaAllocator            allocator       = nullptr;
+	VmaAllocation           allocation      = nullptr;
+	VmaAllocationCreateInfo allocCreateInfo = {};
 
 	static constexpr VulkanAllocationType type = VulkanAllocationType::DEFAULT;
 };

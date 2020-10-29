@@ -140,11 +140,11 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 		for (const auto &kv : node.settings) {
 			auto &bufferNode = graph.getBufferNode(node.name.begin());
 			if (kv.key == "size") {
-				size_t size     = parse_int(parser, node, kv.value);
+				size_t size     = parse_int(kv.value);
 				bufferNode.size = size;
 			}
 			else if (kv.key == "per_swapchain_image") {
-				bufferNode.per_swapchain_image = parse_bool(parser, node, kv.value);
+				bufferNode.per_swapchain_image = parse_bool(kv.value);
 			}
 			else if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -153,13 +153,13 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 			}
 			else if (kv.key == "external") {
-				bufferNode.external = parse_bool(parser, node, kv.value);
+				bufferNode.external = parse_bool(kv.value);
 			}
 			else if (kv.key == "hostvisible") {
-				bufferNode.host_visible = parse_bool(parser, node, kv.value);
+				bufferNode.host_visible = parse_bool(kv.value);
 			}
 			else if (kv.key == "cuda_visible") {
-				bufferNode.cuda_visible = parse_bool(parser, node, kv.value);
+				bufferNode.cuda_visible = parse_bool(kv.value);
 			}
 			else {
 				auto msg = String().format("Unknown key: %s", kv.key.begin());
@@ -212,9 +212,7 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				     kv.value_parser.i < kv.value.size();
 				     ++dim) {
 					int value =
-					    parse_int(parser,
-					              node,
-					              parse_next_token(kv.value_parser).str);
+					    parse_int(parse_next_token(kv.value_parser).str);
 					switch (dim) {
 					case 0: imageNode.width = value; break;
 					case 1: imageNode.height = value; break;
@@ -229,13 +227,11 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				if (kv.value == "full" || kv.value == "all") {
 					imageNode.levels = ~0;
 				} else {
-					imageNode.levels =
-					    parse_int(parser, node, kv.value);
+					imageNode.levels = parse_int(kv.value);
 				}
 			}
 			else if (kv.key == "arraysize") {
-				imageNode.array_size =
-				    parse_int(parser, node, kv.value);
+				imageNode.array_size = parse_int(kv.value);
 			} else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			} else if (kv.key == "transfer_destination") {
@@ -243,13 +239,13 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 			} else if (kv.key == "transfer_source") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			} else if (kv.key == "per_swapchain_image") {
-				imageNode.per_swapchain_image = parse_bool(parser, node, kv.value);
+				imageNode.per_swapchain_image = parse_bool(kv.value);
 			} else if (kv.key == "sampled") {
-				if (parse_bool(parser, node, kv.value)) {
+				if (parse_bool(kv.value)) {
 					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 				}
 			} else if (kv.key == "inherit_swapchain_resolution") {
-				imageNode.inherit_swapchain_resolution = parse_bool(parser, node, kv.value);
+				imageNode.inherit_swapchain_resolution = parse_bool(kv.value);
 			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.begin());
@@ -425,8 +421,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						assert_token_type(kv.value_parser,
 						                  mipToken,
 						                  Token::Type::Number);
-						baseMipLevel =
-						    parse_int(parser, node, mipToken.str);
+						baseMipLevel = parse_int(mipToken.str);
 
 						assert_token_type(kv.value_parser,
 						                  parse_next_token(kv.value_parser),
@@ -445,8 +440,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						                  array_idx_token,
 						                  Token::Type::Number);
 
-						uint32_t array_idx = parse_int(
-						    parser, node, array_idx_token.str);
+						uint32_t array_idx = parse_int(array_idx_token.str);
 						assert_token_type(kv.value_parser,
 						                  peek_next_token(kv.value_parser),
 						                  Token::Type::CloseSquareBracket);
@@ -490,14 +484,14 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						auto mipToken = parse_next_token(kv.value_parser);
 						assert_token_type(
 						    kv.value_parser, mipToken, Token::Type::Number);
-						baseMipLevel = parse_int(parser, node, mipToken.str);
+						baseMipLevel = parse_int(mipToken.str);
 
 						if (peek_next_token(kv.value_parser).type ==
 						    Token::Type::Comma) {
 							skip_next_token(kv.value_parser);
 							auto range_end_token =
 							    parse_next_token(kv.value_parser);
-							uint32_t range_end = parse_int(parser, node, range_end_token.str);
+							uint32_t range_end = parse_int(range_end_token.str);
 							mipLevelCount = (std::max(1u, range_end - baseMipLevel));
 						}
 						assert_token_type(kv.value_parser,
@@ -670,7 +664,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 				}
 			}
 			else if (kv.key == "enabled") {
-				pipelineNode.enabled = parse_bool(parser, node, kv.value);
+				pipelineNode.enabled = parse_bool(kv.value);
 			}
 			else {
 				String msg;
@@ -705,7 +699,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 		auto &renderPassNode = graph.getRenderPassNode(node.name.begin());
 		for (auto &kv : node.settings) {
 			if (kv.key == "depth") {
-				renderPassNode.depth = parse_bool(parser, node, kv.value);
+				renderPassNode.depth = parse_bool(kv.value);
 			} else if (kv.key == "depthimage") {
 				renderPassNode.depthImageIdx =
 				    get_node_idx(graph.imageNodeMap,
@@ -748,7 +742,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "enabled") {
-				renderPassNode.enabled = parse_bool(parser, node, kv.value);
+				renderPassNode.enabled = parse_bool(kv.value);
 			}
 
 			else if (kv.key == "outputs") {

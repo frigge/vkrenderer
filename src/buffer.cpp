@@ -13,7 +13,7 @@ Buffer::Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),
 	    cuda_visible_allocator(other.cuda_visible_allocator),
-	    vma_allocator(other.vma_allocator)
+	    vma_allocation(other.vma_allocation)
 {
 	other.ref.vkbuffer = nullptr;
 }
@@ -30,7 +30,7 @@ void Buffer::destroy()
 			if (cuda_visible_allocator.allocator)
 				cuda_visible_allocator.destroy(ref.vkbuffer);
 			else
-				vma_allocator.destroy(ref.vkbuffer);
+				vma_allocation.destroy(ref.vkbuffer);
 		}
 	ref.vkbuffer = nullptr;
 }
@@ -43,7 +43,7 @@ Buffer &Buffer::operator=(Buffer &&other)
 	other.ref.vkbuffer     = nullptr;
 	info                   = other.info;
 	cuda_visible_allocator = other.cuda_visible_allocator;
-	vma_allocator          = other.vma_allocator;
+	vma_allocation          = other.vma_allocation;
 
 	return *this;
 }
@@ -52,8 +52,8 @@ void* Buffer::map()
 {
 	void *data{nullptr};
 
-	if (vma_allocator.allocator)
-		vma_allocator.map(&data);
+	if (vma_allocation.allocator)
+		vma_allocation.map(&data);
 	else
 		cuda_visible_allocator.map(&data);
 	return data;
@@ -61,8 +61,8 @@ void* Buffer::map()
 
 void Buffer::unmap()
 {
-	if (vma_allocator.allocator)
-		vma_allocator.unmap();
+	if (vma_allocation.allocator)
+		vma_allocation.unmap();
 	else
 		cuda_visible_allocator.unmap();
 }
@@ -86,7 +86,7 @@ BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 	}
 
 	//TODO map gpu memory into the data pointer (defined in
-	//lib/vkrenderer/buffer.h) using the vma_allocator (see
+	//lib/vkrenderer/buffer.h) using the vma_allocation (see
 	//lib/vkrenderer/vkallocator.h)
 	//@EXERCISE
 	data = buffer.map();

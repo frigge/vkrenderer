@@ -155,7 +155,7 @@ struct AssetNode : Node
 	{
 		if (!data.size()) return;
 		StagingBuffer stagingBuffer(
-		    VmaVulkanAllocator{renderer->ctx.vma_allocator},
+		    VmaVulkanAllocation{renderer->ctx.vma_allocator},
 		    data.size() * sizeof(T));
 
 		{

@@ -39,7 +39,7 @@ struct Buffer
 			cuda_visible_allocator = std::forward<Allocator>(allocator);
 		}
 		else {
-			vma_allocator = std::forward<Allocator>(allocator);
+			vma_allocation = std::forward<Allocator>(allocator);
 		}
 	}
 
@@ -52,6 +52,17 @@ struct Buffer
 	Buffer &operator=(const Buffer &other) = delete;
 	Buffer &operator=(Buffer &&other);
 
+	void resize(size_t newsize)
+	{
+		if (!vma_allocation.allocation) {
+			fprintf(stderr, "ERROR: buffer needs to be allocated with VMA to be resizeable\n");
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+
+		vma_allocation.resize(ref.vkbuffer, newsize);
+	}
+
 	void *map();
 	void  unmap();
 
@@ -59,7 +70,7 @@ struct Buffer
 	BufferRef            ref;
 
 	CudaAccessibleAllocation cuda_visible_allocator{nullptr};
-	VmaVulkanAllocator       vma_allocator{nullptr};
+	VmaVulkanAllocation      vma_allocation{nullptr};
 };
 
 struct StagingBuffer : Buffer

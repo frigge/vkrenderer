@@ -73,14 +73,14 @@ void initImGui(GLFWwindow *        window,
 
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		posBuffer.buffers.emplace_back(
-			Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+			Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 				sizeof(ImDrawVert),
 				vk::BufferUsageFlags(posBuffer.usage),
 				HostVisible::flags));
 		posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
 
 		indexBufferNode.buffers.emplace_back(
-			Buffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+			Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 				sizeof(ImDrawIdx),
 				vk::BufferUsageFlags(indexBufferNode.usage),
 				HostVisible::flags));
@@ -132,7 +132,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 
 	if (posBufferNode.buffers[i].ref.size < vertex_size) {
 		posBufferNode.buffers[i] =
-		    VertexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+		    VertexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
 		                 HostVisible::flags);
 		posBufferNode.bufferRefs[i] = posBufferNode.buffers[i].ref;
@@ -140,7 +140,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 
 	if (indexBufferNode.buffers[i].ref.size < index_size) {
 		indexBufferNode.buffers[i] =
-		    IndexBuffer(VmaVulkanAllocator{renderer.ctx.vma_allocator},
+		    IndexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                index_size,
 		                HostVisible::flags);
 		indexBufferNode.bufferRefs[i] = indexBufferNode.buffers[i].ref;
