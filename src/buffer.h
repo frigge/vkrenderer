@@ -66,6 +66,12 @@ struct Buffer
 	void *map();
 	void  unmap();
 
+	void memoryBarrier(vk::CommandBuffer      cmd,
+	                   vk::PipelineStageFlags srcStages =
+	                       vk::PipelineStageFlagBits::eAllCommands,
+	                   vk::PipelineStageFlags dstStages =
+	                       vk::PipelineStageFlagBits::eAllCommands);
+
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 

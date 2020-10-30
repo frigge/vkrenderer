@@ -1166,6 +1166,16 @@ void PipelineNode::execute(Graph *           graph,
 		break;
 	}
 	}
+
+	for (uint32_t idx : descriptorSets) {
+		auto &descNode = graph->descriptorSetNodes[idx];
+		for (const auto &descriptor : descNode.descriptors) {
+			if (descriptor.type == vk::DescriptorType::eStorageBuffer) {
+				auto &bufferNode = graph->bufferNodes[descriptor.idx];
+				bufferNode.buffers[i].memoryBarrier(cmd);
+			}
+		}
+	}
 }
 
 RenderPassNode::RenderPassNode()

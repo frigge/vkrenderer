@@ -110,6 +110,7 @@ struct VmaVulkanAllocation
 		VmaAllocationInfo allocInfo = {};
 		vmaAllocateMemoryForBuffer(
 		    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
+		vmaBindBufferMemory(allocator, allocation, buffer);
 	}
 
 	VmaAllocator            allocator       = nullptr;

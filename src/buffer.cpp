@@ -67,6 +67,19 @@ void Buffer::unmap()
 		cuda_visible_allocator.unmap();
 }
 
+void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
+                           vk::PipelineStageFlags srcStages,
+                           vk::PipelineStageFlags dstStages)
+{
+	vk::BufferMemoryBarrier barrier;
+	barrier.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setBuffer(ref.vkbuffer)
+	    .setOffset(0)
+	    .setSize(ref.size);
+	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
+}
+
 //@EXERCISE_METHOD 04
 BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 	    buffer(buffer),
