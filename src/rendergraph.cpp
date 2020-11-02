@@ -72,7 +72,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 		                  tx.levels(),
 		                  img.levels - tx.levels());
 	}
-	transition.newLayout = vk::ImageLayout::eGeneral;
+	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 	img.setLayout(cmd.cmd, transition);
 }
 
@@ -119,7 +119,7 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	//hardcode first vertex attribute of asset for position for now
 	//TODO find nicer way to map vertex position buffer
 	auto &vertexAttributeNode =
-	    graph->vertexAttributeNodes[assetNode.vertexAttributes[0]];
+	    graph->vertexAttributeNodes.sub(assetNode.vertexAttributes[0]);
 
 	auto &bufferNode = graph->bufferNodes[vertexAttributeNode.bufferIdx];
 	BufferRef vertexBuffer = bufferNode.buffers[0].ref;
@@ -629,7 +629,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
-		auto &attribNode = graph->vertexAttributeNodes[attribIdx];
+		auto &attribNode = graph->vertexAttributeNodes.sub(attribIdx);
 		auto &bufferNode = graph->bufferNodes[attribNode.bufferIdx];
 		if (bufferNode.size > 0 && bufferNode.buffers.empty()) {
 			bufferNode.create(graph, renderer);
@@ -649,7 +649,7 @@ void AssetNode::bindAttributes(Graph *           graph,
 	Array<vk::Buffer>     buffers;
 	Array<vk::DeviceSize> offsets;
 	for (auto &attribIdx : vertexAttributes) {
-		auto &attrib = graph->vertexAttributeNodes[attribIdx];
+		auto &attrib = graph->vertexAttributeNodes.sub(attribIdx);
 		auto &bufferNode = graph->bufferNodes[attrib.bufferIdx];
 		assert(i < bufferNode.bufferRefs.size());
 		if (!bufferNode.bufferRefs[i].size) continue;
@@ -806,7 +806,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
 		for (const auto &attribIdx : asset.vertexAttributes) {
-			auto &attrib = graph->vertexAttributeNodes[attribIdx];
+			auto &attrib = graph->vertexAttributeNodes.sub(attribIdx);
 			if (!addedAttributes.contains(attrib.name)) {
 				addedAttributes.insert(attrib.name);
 				size_t stride{0};
@@ -1415,12 +1415,12 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 
 VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
 {
-	if (!vertexAttributeNodeMap.contains(name)) {
+	if (!vertexAttributeNodes.contains(name)) {
 		printf("ERROR: No VertexAttributeNode named %s found\n", name);
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
-	return vertexAttributeNodes[vertexAttributeNodeMap[name]];
+	return vertexAttributeNodes.get(name);
 }
 
 AssetNode& Graph::getAssetNode(const char *name)

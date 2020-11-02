@@ -326,7 +326,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				     kv.value_parser.i < kv.value_parser.str.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
 					asset.vertexAttributes.push_back(
-					    get_node_idx(graph.vertexAttributeNodeMap,
+					    get_node_idx(graph.vertexAttributeNodes.map,
 					                 "VertexAttributeNode",
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, "")));
@@ -829,8 +829,9 @@ Graph parse_render_graph(Parser &parser)
 		}
 		case NODETYPE_VertexAttribute:
 		{
-			maybe_create_node(
-			    graph.vertexAttributeNodes, graph.vertexAttributeNodeMap, node);
+			maybe_create_node(graph.vertexAttributeNodes.list,
+			                  graph.vertexAttributeNodes.map,
+			                  node);
 			break;
 		}
 		case NODETYPE_RenderPass: {

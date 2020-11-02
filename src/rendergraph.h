@@ -7,6 +7,7 @@
 #include "assimploader.h"
 #include "renderer.h"
 #include "hashmap.h"
+#include "ordered_hashmap.h"
 #include "list.h"
 #include "stack.h"
 
@@ -375,7 +376,8 @@ struct Graph
 	DescriptorSetNode &        getDescriptorSetNode(const char *name);
 	AccelerationStructureNode &getAccelerationStructureNode(const char *name);
 
-	hashmap<String, uint32_t> vertexAttributeNodeMap;
+	//TODO replace hashmaps and Arrays with ordered_hashmap, which
+	//combines both
 	hashmap<String, uint32_t> assetNodeMap;
 	hashmap<String, uint32_t> renderPassNodeMap;
 	hashmap<String, uint32_t> bufferNodeMap;
@@ -385,7 +387,8 @@ struct Graph
 	hashmap<String, uint32_t> descriptorSetNodeMap;
 	hashmap<String, uint32_t> accelerationStructureNodeMap;
 
-	Array<VertexAttributeNode>       vertexAttributeNodes;
+	ordered_hashmap<String, VertexAttributeNode> vertexAttributeNodes;
+
 	Array<AssetNode>                 assetNodes;
 	Array<RenderPassNode>            renderPassNodes;
 	Array<BufferNode>                bufferNodes;
