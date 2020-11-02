@@ -45,12 +45,11 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 	}
 
 	if (!bindings.empty()) {
-		vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutInfo;
-		descriptorSetLayoutInfo.setBindingCount(bindings.size())
+		vk::DescriptorSetLayoutCreateInfo layoutInfo;
+		layoutInfo.setBindingCount(bindings.size())
 		    .setPBindings(bindings.begin());
 
-		descriptorSetLayout = device.dev.createDescriptorSetLayoutUnique(
-		    descriptorSetLayoutInfo);
+		layout = device.dev.createDescriptorSetLayoutUnique(layoutInfo);
 	}
 }
 
@@ -103,11 +102,11 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 		//that is currently being rendered and one that is prepared
 		//for rendering. The data we want to connect has just as many
 		//copies for the very same reason
-		for (uint32_t i = 0; i < descriptorSets.size(); ++i) {
+		for (uint32_t i = 0; i < sets.size(); ++i) {
 			vk::WriteDescriptorSet desc;
 			//TODO specify the set, binding, type and count of this descriptor
 			//@EXERCISE
-			desc.setDstSet(descriptorSets[i])
+			desc.setDstSet(sets[i])
 			    .setDstBinding(descriptor.binding)
 			    .setDescriptorType(descriptor.type)
 			    .setDescriptorCount(descriptor.count);
@@ -305,7 +304,7 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	//both have the same layout, we simply make copies of the same
 	//one.
 	for (uint32_t i = 0; i < device.swapchain.images.size(); ++i) {
-		layouts.add(*descriptorSetLayout);
+		layouts.add(*layout);
 	}
 
 	vk::DescriptorSetAllocateInfo allocInfo;
@@ -320,7 +319,7 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
 	    .setPSetLayouts(layouts.begin());
 
-	descriptorSets = device.dev.allocateDescriptorSets(allocInfo);
+	sets = device.dev.allocateDescriptorSets(allocInfo);
 }
 
 //@EXERCISE_METHOD 07

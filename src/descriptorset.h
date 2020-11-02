@@ -44,8 +44,8 @@ struct DescriptorSet
 	Array<BufferRef>                   buffers;
 	Array<vk::AccelerationStructureNV> accelerationStructures;
 
-	vk::UniqueDescriptorSetLayout  descriptorSetLayout;
-	std::vector<vk::DescriptorSet> descriptorSets;
+	vk::UniqueDescriptorSetLayout  layout;
+	std::vector<vk::DescriptorSet> sets;
 
 	Array<Descriptor> descriptors;
 };

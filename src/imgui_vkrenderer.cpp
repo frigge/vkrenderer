@@ -60,8 +60,6 @@ void initImGui(GLFWwindow *        window,
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
-	fontImageNode.usage |=
-	    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 	fontImageNode.create(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;

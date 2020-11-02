@@ -264,7 +264,7 @@ struct PipelineNode : Node
 
 	Pipeline *getPipeline(Renderer *renderer);
 
-	uint32_t idx;
+	uint32_t idx{~0u};
 	uint32_t renderPassIdx{~0u};
 	uint32_t maxRecursionDepth;
 	uint32_t compute_threads{0};

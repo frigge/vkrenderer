@@ -442,13 +442,19 @@ void DescriptorSetNode::create(Renderer *renderer)
 	descriptorSet.init(renderer->ctx);
 
 #ifdef DEBUG
-	if (!descriptors.empty() && !descriptorSet.descriptorSets.empty()) {
+	if (!descriptors.empty() && !descriptorSet.sets.empty()) {
 		for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+			vk::DebugUtilsObjectNameInfoEXT descNameInfo(
 			    vk::ObjectType::eDescriptorSet,
-			    (uint64_t)VkDescriptorSet(descriptorSet.descriptorSets[i]),
+			    (uint64_t)VkDescriptorSet(descriptorSet.sets[i]),
 			    name.begin());
-			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
+			renderer->ctx.dev.setDebugUtilsObjectNameEXT(descNameInfo,
+			                                              renderer->ctx.dldi);
+			vk::DebugUtilsObjectNameInfoEXT descLayoutNameInfo(
+			    vk::ObjectType::eDescriptorSetLayout,
+			    (uint64_t)VkDescriptorSetLayout(*descriptorSet.layout),
+			    name.begin());
+			renderer->ctx.dev.setDebugUtilsObjectNameEXT(descLayoutNameInfo,
 			                                              renderer->ctx.dldi);
 		}
 	}
@@ -466,7 +472,7 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 	cmd.bindDescriptorSets(pipeline->bindPoint,
 	                       *pipeline->pipelineLayout,
 	                       setIdx,
-	                       renderer->descriptorSets[idx].descriptorSets[i],
+	                       renderer->descriptorSets[idx].sets[i],
 	                       {});
 }
 
@@ -772,20 +778,29 @@ void ShaderNode::init(Renderer *renderer)
 {
 	if (byteCodeFileName.empty()) return;
 
-	idx = renderer->shaderModules.size();
-	renderer->shaderModules.add(ShaderModule());
-	auto &module = renderer->shaderModules.last();
-
+	if (idx < ~0u) {
+		renderer->shaderModules[idx] = ShaderModule();
+	} else {
+		idx = renderer->shaderModules.size();
+		renderer->shaderModules.add(ShaderModule());
+	}
+	
+	auto &module = renderer->shaderModules[idx];
 	module.create(renderer->ctx.dev, readShader(byteCodeFileName.begin()));
 }
 
 //@EXERCISE_METHOD 05
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
-	idx = renderer->graphicsPipelines.size();
-	renderer->graphicsPipelines.add(GraphicsPipeline(renderer->ctx.dev));
+	if (idx < ~0u) {
+		renderer->graphicsPipelines[idx] = GraphicsPipeline(renderer->ctx.dev);
+	}
+	else {
+		idx = renderer->graphicsPipelines.size();
+		renderer->graphicsPipelines.add(GraphicsPipeline(renderer->ctx.dev));
+	}
 
-	auto &pipeline = renderer->graphicsPipelines.last();
+	auto &pipeline = renderer->graphicsPipelines[idx];
 
 	hashset<String> addedAttributes;
 	for (auto assetNodeIdx : assets) {
@@ -830,8 +845,13 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
-	idx = renderer->computePipelines.size();
 	renderer->computePipelines.add(ComputePipeline(renderer->ctx.dev));
+	if (idx < ~0u) {
+		renderer->computePipelines[idx] = ComputePipeline(renderer->ctx.dev);
+	} else {
+		idx = renderer->computePipelines.size();
+		renderer->computePipelines.add(ComputePipeline(renderer->ctx.dev));
+	}
 }
 
 bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
@@ -839,9 +859,15 @@ bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
 		return false;
 
-	idx = renderer->raytracingPipelines.size();
-	renderer->raytracingPipelines.add(RaytracingPipeline(renderer->ctx.dev));
-	auto &pipeline = renderer->raytracingPipelines.last();
+	if (idx < ~0u) {
+		renderer->raytracingPipelines[idx] =
+		    RaytracingPipeline(renderer->ctx.dev);
+	} else {
+		idx = renderer->raytracingPipelines.size();
+		renderer->raytracingPipelines.add(
+		    RaytracingPipeline(renderer->ctx.dev));
+	}
+	auto &pipeline = renderer->raytracingPipelines[idx];
 
 	pipeline.maxRecursionDepth = maxRecursionDepth;
 	return true;
@@ -926,8 +952,8 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	for (auto descriptorSetIdx : descriptorSets) {
 		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
 		auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
-		if (descriptorSet.descriptorSetLayout)
-			descriptorSetLayouts.push_back(*descriptorSet.descriptorSetLayout);
+		if (descriptorSet.layout)
+			descriptorSetLayouts.push_back(*descriptorSet.layout);
 	}
 
 	Pipeline *pipeline;
@@ -1011,11 +1037,17 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	}
 
 #ifdef DEBUG
-	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	vk::DebugUtilsObjectNameInfoEXT pipeNameInfo(
 		vk::ObjectType::ePipeline,
 		(uint64_t)VkPipeline(pipeline->pipeline),
 		name.begin());
-	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(pipeNameInfo,
+												renderer->ctx.dldi);
+	vk::DebugUtilsObjectNameInfoEXT layoutNameInfo(
+		vk::ObjectType::ePipelineLayout,
+		(uint64_t)VkPipelineLayout(*pipeline->pipelineLayout),
+		name.begin());
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(layoutNameInfo,
 												renderer->ctx.dldi);
 #endif
 }
@@ -1172,7 +1204,10 @@ void PipelineNode::execute(Graph *           graph,
 		for (const auto &descriptor : descNode.descriptors) {
 			if (descriptor.type == vk::DescriptorType::eStorageBuffer) {
 				auto &bufferNode = graph->bufferNodes[descriptor.idx];
-				bufferNode.buffers[i].memoryBarrier(cmd);
+				assert(!bufferNode.buffers.empty());
+				bufferNode
+				    .buffers[std::min(size_t(i), bufferNode.buffers.size() - 1)]
+				    .memoryBarrier(cmd);
 			}
 		}
 	}
@@ -1295,6 +1330,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 
 void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
 {
+	enabled = enable;
 	renderer.passes[graph.renderPassNodeMap[name]].enabled = enable;
 }
 

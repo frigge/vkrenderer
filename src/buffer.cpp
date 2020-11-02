@@ -72,6 +72,7 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
                            vk::PipelineStageFlags dstStages)
 {
 	vk::BufferMemoryBarrier barrier;
+	assert(ref.vkbuffer);
 	barrier.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setBuffer(ref.vkbuffer)
