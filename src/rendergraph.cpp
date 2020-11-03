@@ -1540,7 +1540,7 @@ vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type)
 {
 	switch (type) {
 	case PipelineType::Graphics:
-		return vk::PipelineStageFlagBits::eTopOfPipe;
+		return vk::PipelineStageFlagBits::eBottomOfPipe;
 	case PipelineType::Compute:
 		return vk::PipelineStageFlagBits::eComputeShader;
 	case PipelineType::Raytracing:
