@@ -68,7 +68,7 @@ struct Buffer
 
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =
-	                       vk::PipelineStageFlagBits::eAllCommands,
+	                       vk::PipelineStageFlagBits::eBottomOfPipe,
 	                   vk::PipelineStageFlags dstStages =
 	                       vk::PipelineStageFlagBits::eAllCommands);
 

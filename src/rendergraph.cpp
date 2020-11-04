@@ -1205,9 +1205,18 @@ void PipelineNode::execute(Graph *           graph,
 			if (descriptor.type == vk::DescriptorType::eStorageBuffer) {
 				auto &bufferNode = graph->bufferNodes[descriptor.idx];
 				assert(!bufferNode.buffers.empty());
-				bufferNode
-				    .buffers[std::min(size_t(i), bufferNode.buffers.size() - 1)]
-				    .memoryBarrier(cmd);
+				cmd.pipelineBarrier(
+				    vk::PipelineStageFlagBits::eAllCommands,
+				    vk::PipelineStageFlagBits::eTopOfPipe,
+				    {},
+				    {vk::MemoryBarrier(vk::AccessFlagBits::eShaderWrite,
+				                       vk::AccessFlagBits::eShaderWrite |
+				                           vk::AccessFlagBits::eShaderRead)},
+				    {},
+				    {});
+				// bufferNode
+				//     .buffers[std::min(size_t(i), bufferNode.buffers.size() - 1)]
+				//     .memoryBarrier(cmd);
 			}
 		}
 	}
@@ -1542,20 +1551,20 @@ vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type)
 	case PipelineType::Graphics:
 		return vk::PipelineStageFlagBits::eBottomOfPipe;
 	case PipelineType::Compute:
-		return vk::PipelineStageFlagBits::eComputeShader;
+		return vk::PipelineStageFlagBits::eBottomOfPipe;
 	case PipelineType::Raytracing:
-		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+		return vk::PipelineStageFlagBits::eBottomOfPipe;
 	case PipelineType::None:
 		return vk::PipelineStageFlagBits::eAllCommands;
 	}
-	return vk::PipelineStageFlagBits::eTopOfPipe;
+	return vk::PipelineStageFlagBits::eBottomOfPipe;
 }
 
 vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
 {
 	switch (type) {
 	case PipelineType::Graphics:
-		return vk::PipelineStageFlagBits::eFragmentShader;
+		return vk::PipelineStageFlagBits::eAllGraphics;
 	case PipelineType::Compute:
 		return vk::PipelineStageFlagBits::eComputeShader;
 	case PipelineType::Raytracing:
@@ -1563,7 +1572,7 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
 	case PipelineType::None:
 		return vk::PipelineStageFlagBits::eAllCommands;
 	}
-	return vk::PipelineStageFlagBits::eComputeShader;
+	return vk::PipelineStageFlagBits::eTopOfPipe;
 }
 
 ImageTransition get_transition(PipelineType    currentPipeline,
@@ -1577,6 +1586,7 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 	transition.oldStage = old_pipeline_stage_from_pipeline_type(lastPipeline);
 	transition.newStage =
 	    new_pipeline_stage_from_pipeline_type(currentPipeline);
+	transition.srcAccess = vk::AccessFlagBits::eShaderWrite;
 	transition.dstAccess =
 	    vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite;
 	return transition;
@@ -1644,10 +1654,13 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			    descNode.descriptors.size() == 1 &&
 			    descNode.descriptors[0].type ==
 			        vk::DescriptorType::eCombinedImageSampler) {
-				graph.imageUsages[descNode.imageViewMeta[descNode.descriptors[0].idx].imageIdx].add(
-				    {e.queue.last(),
-				     outputPipelineIdx,
-				     vk::ImageLayout::eShaderReadOnlyOptimal});
+				graph
+				    .imageUsages[descNode
+				                     .imageViewMeta[descNode.descriptors[0].idx]
+				                     .imageIdx]
+				    .add({e.queue.last(),
+				          outputPipelineIdx,
+				          vk::ImageLayout::eShaderReadOnlyOptimal});
 			}
 		}
 	}

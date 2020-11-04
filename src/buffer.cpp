@@ -77,7 +77,10 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
 	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
 	    .setBuffer(ref.vkbuffer)
 	    .setOffset(0)
-	    .setSize(ref.size);
+	    .setSize(ref.size)
+	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryWrite)
+	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryRead |
+	                      vk::AccessFlagBits::eMemoryWrite);
 	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
 }
 

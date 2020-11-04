@@ -15,13 +15,13 @@ struct ImageTransition
 
 inline ImageTransition defaultTransition()
 {
-	return ImageTransition{vk::PipelineStageFlagBits::eAllCommands,
-	                       vk::PipelineStageFlagBits::eAllCommands,
-	                       {},
-	                       vk::AccessFlagBits::eColorAttachmentRead |
-	                           vk::AccessFlagBits::eColorAttachmentWrite,
-	                       vk::ImageLayout::eUndefined,
-	                       vk::ImageLayout::eGeneral};
+	return ImageTransition{
+	    vk::PipelineStageFlagBits::eBottomOfPipe,
+	    vk::PipelineStageFlagBits::eAllCommands,
+	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
+	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
+	    vk::ImageLayout::eUndefined,
+	    vk::ImageLayout::eGeneral};
 }
 
 struct Image
