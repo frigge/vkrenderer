@@ -18,7 +18,7 @@ inline ImageTransition defaultTransition()
 	return ImageTransition{
 	    vk::PipelineStageFlagBits::eBottomOfPipe,
 	    vk::PipelineStageFlagBits::eAllCommands,
-	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
+	    vk::AccessFlagBits::eMemoryWrite,
 	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,
 	    vk::ImageLayout::eUndefined,
 	    vk::ImageLayout::eGeneral};

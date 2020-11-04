@@ -1206,12 +1206,12 @@ void PipelineNode::execute(Graph *           graph,
 				auto &bufferNode = graph->bufferNodes[descriptor.idx];
 				assert(!bufferNode.buffers.empty());
 				cmd.pipelineBarrier(
-				    vk::PipelineStageFlagBits::eAllCommands,
+				    vk::PipelineStageFlagBits::eBottomOfPipe,
 				    vk::PipelineStageFlagBits::eTopOfPipe,
 				    {},
-				    {vk::MemoryBarrier(vk::AccessFlagBits::eShaderWrite,
-				                       vk::AccessFlagBits::eShaderWrite |
-				                           vk::AccessFlagBits::eShaderRead)},
+				    {vk::MemoryBarrier(vk::AccessFlagBits::eMemoryWrite,
+				                       vk::AccessFlagBits::eMemoryRead |
+				                           vk::AccessFlagBits::eMemoryWrite)},
 				    {},
 				    {});
 				// bufferNode
@@ -1555,7 +1555,7 @@ vk::PipelineStageFlags old_pipeline_stage_from_pipeline_type(PipelineType type)
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eBottomOfPipe;
 	case PipelineType::None:
-		return vk::PipelineStageFlagBits::eAllCommands;
+		return {};
 	}
 	return vk::PipelineStageFlagBits::eBottomOfPipe;
 }
@@ -1570,7 +1570,7 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
 	case PipelineType::Raytracing:
 		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
 	case PipelineType::None:
-		return vk::PipelineStageFlagBits::eAllCommands;
+		return {};
 	}
 	return vk::PipelineStageFlagBits::eTopOfPipe;
 }

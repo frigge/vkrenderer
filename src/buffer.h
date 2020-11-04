@@ -70,7 +70,7 @@ struct Buffer
 	                   vk::PipelineStageFlags srcStages =
 	                       vk::PipelineStageFlagBits::eBottomOfPipe,
 	                   vk::PipelineStageFlags dstStages =
-	                       vk::PipelineStageFlagBits::eAllCommands);
+	                       vk::PipelineStageFlagBits::eTopOfPipe);
 
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
