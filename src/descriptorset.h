@@ -16,19 +16,19 @@ struct DescriptorSet
 {
 	DescriptorSet(Device &device);
 
-	void addUniformBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffers_,
-	                             vk::ShaderStageFlags          shaderStages);
-	void addTextureBinding(Device &                   device,
+	void addUniformBufferBinding(Device &                device,
+	                             const Array<BufferRef> &buffers_,
+	                             vk::ShaderStageFlags    shaderStages);
+	void addTextureBinding(Device &             device,
 	                       Array<vk::ImageView> images,
-	                       vk::ShaderStageFlags       shaderStages);
+	                       vk::ShaderStageFlags shaderStages);
 
-	void addStorageBufferBinding(Device &                      device,
-	                             const std::vector<BufferRef> &buffers,
-	                             vk::ShaderStageFlags          shaderStages);
-	void addStorageImageBinding(Device &                   device,
+	void addStorageBufferBinding(Device &                device,
+	                             const Array<BufferRef> &buffers,
+	                             vk::ShaderStageFlags    shaderStages);
+	void addStorageImageBinding(Device &             device,
 	                            Array<vk::ImageView> images_,
-	                            vk::ShaderStageFlags       shaderStages);
+	                            vk::ShaderStageFlags shaderStages);
 	void addAccelerationStructureBinding(
 	    Device &                                        device,
 	    const std::vector<vk::AccelerationStructureNV> &accelStructs,

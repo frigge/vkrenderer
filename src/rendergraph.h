@@ -204,16 +204,17 @@ struct BufferNode : Node
 {
 	void create(Graph *graph, Renderer *renderer);
 	void createBufferPerSwapchainImage(Renderer *renderer);
+	void recreate(Graph &graph, Renderer &renderer);
 
 	// TODO move buffers to the Graph's bufferStore
-	std::vector<Buffer>    buffers;
-	std::vector<BufferRef> bufferRefs;
-	VkBufferUsageFlags     usage;
-	size_t                 size;
-	bool                   external{false};
-	bool                   per_swapchain_image{false};
-	bool                   host_visible{false};
-	bool                   cuda_visible{false};
+	Array<Buffer>      buffers;
+	Array<BufferRef>   bufferRefs;
+	VkBufferUsageFlags usage;
+	size_t             size;
+	bool               external{false};
+	bool               per_swapchain_image{false};
+	bool               host_visible{false};
+	bool               cuda_visible{false};
 };
 
 struct PipelineNode : Node
@@ -339,8 +340,7 @@ struct RenderPassNode : Node
 	Array<TransitionInfo>      post_transitions;
 	Array<vk::UniqueImageView> uniqueViews;
 
-	std::function<void(Graph *graph, Renderer *renderer, uint32_t i)>
-	    customDraw;
+	bool customDraw = false;
 
 	uint32_t width{~0u};
 	uint32_t height{~0u};
@@ -355,6 +355,14 @@ struct ImageUsage
 	uint32_t        renderPassNodeIdx;
 	uint32_t        pipelineNodeIdx;
 	vk::ImageLayout neededLayout;
+};
+
+struct BufferUsage
+{
+	uint32_t           renderPassNodeIdx;
+	uint32_t           pipelineNodeIdx;
+	uint32_t           descriptorSetNodeIdx;
+	vk::DescriptorType usage;
 };
 
 struct Graph
@@ -400,7 +408,8 @@ struct Graph
 
 	Array<RenderQueueElement> queues;
 
-	Array<Array<ImageUsage>> imageUsages;
+	Array<Array<ImageUsage>>  imageUsages;
+	Array<Array<BufferUsage>> bufferUsages;
 
 	// TODO move this alongside bufferStore to its own resource
 	// structure and store it in the renderer. Eventually the plan

@@ -70,25 +70,24 @@ void initImGui(GLFWwindow *        window,
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
-		posBuffer.buffers.emplace_back(
-			Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
-				sizeof(ImDrawVert),
-				vk::BufferUsageFlags(posBuffer.usage),
-				HostVisible::flags));
-		posBuffer.bufferRefs.push_back(posBuffer.buffers.back().ref);
+		posBuffer.buffers.add(
+		    Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
+		           sizeof(ImDrawVert),
+		           vk::BufferUsageFlags(posBuffer.usage),
+		           HostVisible::flags));
+		posBuffer.bufferRefs.add(posBuffer.buffers.last().ref);
 
-		indexBufferNode.buffers.emplace_back(
-			Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
-				sizeof(ImDrawIdx),
-				vk::BufferUsageFlags(indexBufferNode.usage),
-				HostVisible::flags));
-		indexBufferNode.bufferRefs.push_back(indexBufferNode.buffers.back().ref);
+		indexBufferNode.buffers.add(
+		    Buffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
+		           sizeof(ImDrawIdx),
+		           vk::BufferUsageFlags(indexBufferNode.usage),
+		           HostVisible::flags));
+		indexBufferNode.bufferRefs.add(indexBufferNode.buffers.last().ref);
 	}
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
-	renderPassNode.customDraw = [&renderPassNode](
-		RenderGraph::Graph *, Renderer *, uint32_t) {};
+	renderPassNode.customDraw = true;
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 }

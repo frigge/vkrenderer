@@ -530,12 +530,16 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		                            imageAspect));
 
 #ifdef DEBUG
+		String objName = name;
+		if (array_size > 1) {
+			objName = String().format("%s[%i]", name.begin(), i);
+		}
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eImage,
 		    (uint64_t)VkImage(graph->imageStore.last().image),
-		    String().format("%s[%i]", name.begin(), i, 3).begin());
+		    objName.begin());
 		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
-		                                              renderer->ctx.dldi);
+		                                             renderer->ctx.dldi);
 #endif
 
 		if (setLayout) {
@@ -707,30 +711,29 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT || host_visible)
 			memoryProperties = HostVisible::flags;
 		if (cuda_visible) {
-			buffers.push_back(Buffer(
+			buffers.add(Buffer(
 			    CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
 			    size,
 			    vk::BufferUsageFlags(usage),
 			    memoryProperties,
 			    true));
 		} else {
-			buffers.push_back(
-			    Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-			           size,
-			           vk::BufferUsageFlags(usage),
-			           memoryProperties,
-			           true));
+			buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			                   size,
+			                   vk::BufferUsageFlags(usage),
+			                   memoryProperties,
+			                   true));
 		}
 #ifdef DEBUG
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eBuffer,
-		    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
+		    (uint64_t)VkBuffer(buffers.last().ref.vkbuffer),
 		    name.begin());
 		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                             renderer->ctx.dldi);
 #endif
 
-		bufferRefs.push_back(buffers.back().ref);
+		bufferRefs.add(buffers.last().ref);
 	}
 }
 
@@ -747,30 +750,53 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 	if (host_visible)
 		memoryProperties = HostVisible::flags;
 	if (cuda_visible) {
-		buffers.push_back(Buffer(CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
-									size,
-									vk::BufferUsageFlags(usage),
-									memoryProperties,
-									true));
+		buffers.add(
+		    Buffer(CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
+		           size,
+		           vk::BufferUsageFlags(usage),
+		           memoryProperties,
+		           true));
 	} else {
-		buffers.push_back(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-									size,
-									vk::BufferUsageFlags(usage),
-									memoryProperties,
-									true));
+		buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		                   size,
+		                   vk::BufferUsageFlags(usage),
+		                   memoryProperties,
+		                   true));
 	}
 
 #ifdef DEBUG
 	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 	    vk::ObjectType::eBuffer,
-	    (uint64_t)VkBuffer(buffers.back().ref.vkbuffer),
+	    (uint64_t)VkBuffer(buffers.last().ref.vkbuffer),
 	    name.begin());
 	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 	                                              renderer->ctx.dldi);
 #endif
 
 	for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		bufferRefs.push_back(buffers.back().ref);
+		bufferRefs.add(buffers.last().ref);
+	}
+}
+
+void BufferNode::recreate(Graph &graph, Renderer &renderer)
+{
+	buffers.clear();
+	bufferRefs.clear();
+	create(&graph, &renderer);
+
+	for (const auto &usage :
+	     graph.bufferUsages[graph.bufferNodeMap[name.begin()]]) {
+		if (usage.usage == vk::DescriptorType::eStorageBuffer) {
+			auto &d = renderer.descriptorSets[usage.descriptorSetNodeIdx];
+			d.buffers[0] = buffers[0].ref;
+			d.buffers[1] = buffers[0].ref;
+			d.updateDescriptorSets(renderer.ctx);
+
+			for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+				graph.renderPassNodes[usage.renderPassNodeIdx]
+					.fillCommandBuffer(&graph, &renderer, i);
+			}
+		}
 	}
 }
 
@@ -1347,8 +1373,7 @@ void RenderPassNode::fillCommandBuffer(Graph *   graph,
                                        Renderer *renderer,
                                        uint32_t  i)
 {
-	if (customDraw) customDraw(graph, renderer, i);
-	else defaultDraw(graph, renderer, i);
+	if (!customDraw) defaultDraw(graph, renderer, i);
 }
 
 void RenderPassNode::preTransitions(Graph *   graph,
@@ -1592,6 +1617,32 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 	return transition;
 }
 
+void cache_buffer_usages(RenderGraph::Graph &graph)
+{
+	graph.bufferUsages.resize(graph.bufferNodes.size());
+
+	for (uint32_t bIdx = 0; bIdx < graph.bufferNodes.size(); ++bIdx) {
+		for (uint32_t rpIdx = 0; rpIdx < graph.renderPassNodes.size();
+		     ++rpIdx) {
+			const auto &rpNode = graph.renderPassNodes[rpIdx];
+			for (uint32_t pIdx : rpNode.pipelines) {
+				const auto &pNode = graph.pipelineNodes[pIdx];
+				for (uint32_t dIdx : pNode.descriptorSets) {
+					const auto &dNode = graph.descriptorSetNodes[dIdx];
+					for (const auto &desc : dNode.descriptors) {
+						switch(desc.type) {
+						case vk::DescriptorType::eStorageBuffer:
+						case vk::DescriptorType::eUniformBuffer:
+							graph.bufferUsages[0].add({rpIdx, pIdx, dIdx, desc.type});
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 {
 	graph.imageUsages.clear();
@@ -1611,6 +1662,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		}
 		for (uint32_t pIdx : rp.pipelines) {
 			auto &pipelineNode = graph.pipelineNodes[pIdx];
+			if (pipelineNode.type == PipelineType::None) continue;
 			for (uint32_t dIdx : pipelineNode.descriptorSets) {
 				descNodeReferenced.insert(dIdx);
 				auto &descNode = graph.descriptorSetNodes[dIdx];
@@ -1772,6 +1824,7 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		e.queue.add(idx);
 	}
 	create_layout_transitions(*this, e);
+	cache_buffer_usages(*this);
 
 	return ret;
 }

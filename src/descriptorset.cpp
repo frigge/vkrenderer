@@ -246,10 +246,9 @@ void DescriptorSet::addStorageImageBinding(Device &                   device,
 }
 
 //@EXERCISE_METHOD 07
-void DescriptorSet::addUniformBufferBinding(
-    Device &                      device,
-    const std::vector<BufferRef> &buffers_,
-    vk::ShaderStageFlags          shaderStages)
+void DescriptorSet::addUniformBufferBinding(Device &                device,
+                                            const Array<BufferRef> &buffers_,
+                                            vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = buffers_.size() / device.swapchain.images.size();
 	device.uboDescriptorCnt += buffers_.size();
@@ -262,10 +261,9 @@ void DescriptorSet::addUniformBufferBinding(
 }
 
 //@EXERCISE_METHOD 07
-void DescriptorSet::addStorageBufferBinding(
-    Device &                      device,
-    const std::vector<BufferRef> &buffers_,
-    vk::ShaderStageFlags          shaderStages)
+void DescriptorSet::addStorageBufferBinding(Device &                device,
+                                            const Array<BufferRef> &buffers_,
+                                            vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = buffers_.size() / device.swapchain.images.size();
 	device.storageBufferDescriptorCnt += buffers_.size();
