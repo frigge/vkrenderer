@@ -109,5 +109,8 @@ struct Device
 	uint32_t defaultDeviceIdx;
 
 	hashset<String>     supportedDeviceExtensions;
+#ifdef DEBUG
+	hashmap<String, hashset<String>> validation_errors;
+#endif
 	vk::ApplicationInfo appInfo;
 };

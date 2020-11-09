@@ -248,6 +248,7 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
                           uint32_t           referenceLevel,
                           uint32_t           numLevels)
 {
+	if (numLevels == 1) return;
 	referenceLevel = std::min(referenceLevel + 1, levels - 1);
 
 	auto barrier      = Image::getMemoryBarrier(image, 1);

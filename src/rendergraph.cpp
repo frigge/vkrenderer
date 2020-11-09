@@ -1354,12 +1354,21 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	    renderer->ctx, width, height, views, depthImages);
 
 #ifdef DEBUG
-	vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+	vk::DebugUtilsObjectNameInfoEXT rpNameInfo(
 	    vk::ObjectType::eRenderPass,
 	    (uint64_t)VkRenderPass(*renderer->passes[renderPassIdx].renderPass),
 	    name.begin());
-	renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
+	renderer->ctx.dev.setDebugUtilsObjectNameEXT(rpNameInfo,
 	                                              renderer->ctx.dldi);
+	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+		vk::DebugUtilsObjectNameInfoEXT cmdNameInfo(
+		    vk::ObjectType::eCommandBuffer,
+		    (uint64_t)VkCommandBuffer(
+		        renderer->passes[renderPassIdx].commandBuffers[i].cmd),
+		    name.begin());
+		renderer->ctx.dev.setDebugUtilsObjectNameEXT(cmdNameInfo,
+		                                             renderer->ctx.dldi);
+	}
 #endif
 }
 

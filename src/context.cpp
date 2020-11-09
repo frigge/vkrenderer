@@ -337,6 +337,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
     const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
     void *                                      pUserData)
 {
+#ifdef DEBUG
 	const char *typeString{nullptr};
 	const char *severityString{nullptr};
 
@@ -354,35 +355,27 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 		break;
 	}
 
-	switch (messageSeverity) {
-	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT:
-		severityString = "Verbose";
-		break;
-	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT:
-		severityString = "Info";
-		break;
-	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT:
-		severityString = "Warning";
-		break;
-	case VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT:
-		severityString = "Error";
-		break;
-	default:
-		break;
+	for (int i = 0; i < pCallbackData->objectCount; ++i) {
+		auto *device = (Device*)pUserData;
+		const char *objName = pCallbackData->pObjects[i].pObjectName;
+		if (!device->validation_errors.contains(objName)) {
+			device->validation_errors.insert(objName, {});
+		}
+		device->validation_errors[objName].insert(pCallbackData->pMessage);
 	}
 
 	if (messageSeverity >= DEBUG_LEVEL) {
 			String message;
 			message.resize(1024);
-			message.format("[%s %s (%s)]: %s\n",
+			message.format("[%s (%s)]: %s\n",
 				   typeString,
-				   severityString,
 				   pCallbackData->pMessageIdName,
 				   pCallbackData->pMessage);
 			printf("%s\n", message.begin());
 		    std::ofstream log("log", std::ios::out | std::ios::app);
 			log.write(message.begin(), message.size());
 	}
+#endif
 	return VK_FALSE;
 }
 
@@ -579,7 +572,8 @@ void Device::setupDebugCallback()
 	    .setMessageType(vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
 	                    vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
 	                    vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
-	    .setPfnUserCallback(debugCallback);
+	    .setPfnUserCallback(debugCallback)
+		.setPUserData(this);
 
 	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
 }
