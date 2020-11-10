@@ -15,6 +15,13 @@ struct Descriptor
 struct DescriptorSet
 {
 	DescriptorSet(Device &device);
+	DescriptorSet(const DescriptorSet &other) = delete;
+	DescriptorSet(DescriptorSet &&other) = default;
+
+	~DescriptorSet();
+
+	DescriptorSet &operator=(const DescriptorSet &other) = delete;
+	DescriptorSet &operator=(DescriptorSet &&other) = default;
 
 	void addUniformBufferBinding(Device &                device,
 	                             const Array<BufferRef> &buffers_,
@@ -39,6 +46,7 @@ struct DescriptorSet
 	void allocateDescriptorSets(Device &device);
 	void init(Device &device);
 
+	vk::Device                         dev;
 	Array<vk::UniqueSampler>           samplers;
 	Array<vk::ImageView>               images;
 	Array<BufferRef>                   buffers;

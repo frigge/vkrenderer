@@ -67,7 +67,6 @@ struct Image
 
 	void createMipmaps(vk::CommandBuffer &cmd,
 	                   vk::Filter         filter,
-	                   uint32_t           referenceLevel,
 	                   uint32_t           numLevels);
 
 	vk::Image     image;

@@ -245,19 +245,16 @@ void Image::destroy()
 
 void Image::createMipmaps(vk::CommandBuffer &cmd,
                           vk::Filter         filter,
-                          uint32_t           referenceLevel,
                           uint32_t           numLevels)
 {
 	if (numLevels == 1) return;
-	referenceLevel = std::min(referenceLevel + 1, levels - 1);
 
-	auto barrier      = Image::getMemoryBarrier(image, 1);
+	auto barrier      = Image::getMemoryBarrier(image, levels);
 	barrier.oldLayout = layout;
 	barrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
 
-	uint32_t mipWidth  = width >> referenceLevel;
-	uint32_t mipHeight = height >> referenceLevel;
-	uint32_t maxMipLevel = std::min(levels, referenceLevel + numLevels);
+	uint32_t mipWidth  = width;
+	uint32_t mipHeight = height;
 
 	vk::ImageBlit blit;
 	blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
@@ -277,9 +274,9 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 	                     vk::PipelineStageFlagBits::eAllCommands,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 
-	barrier.subresourceRange.layerCount = 1;
+	barrier.subresourceRange.levelCount = 1;
 
-	for (uint32_t i = referenceLevel; i < maxMipLevel; i++) {
+	for (uint32_t i = 1; i < numLevels; i++) {
 		barrier.subresourceRange.baseMipLevel = i - 1;
 		barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;
 		barrier.newLayout     = vk::ImageLayout::eTransferSrcOptimal;
@@ -297,10 +294,12 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 
 		blit.dstSubresource.mipLevel = i;
 
-		blit.dstOffsets[1] = vk::Offset3D{std::max(int32_t(mipWidth / 2), 1),
-		                                  std::max(int32_t(mipHeight / 2), 1),
-		                                  1};
+		mipWidth  = mipWidth >> 1;
+		mipHeight = mipHeight >> 1;
 
+		blit.dstOffsets[1] = vk::Offset3D{std::max(int32_t(mipWidth), 1),
+		                                  std::max(int32_t(mipHeight), 1),
+		                                  1};
 		cmd.blitImage(image,
 		              vk::ImageLayout::eTransferSrcOptimal,
 		              image,
@@ -308,18 +307,15 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 		              {blit},
 		              filter);
 
-		barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
-		barrier.newLayout     = layout;
-		barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
-		barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
+		// barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
+		// barrier.newLayout     = layout;
+		// barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
+		// barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
 
-		Image::memoryBarrier(cmd,
-		                     barrier,
-		                     vk::PipelineStageFlagBits::eTransfer,
-		                     vk::PipelineStageFlagBits::eAllCommands);
-
-		mipWidth  = mipWidth >> 1;
-		mipHeight = mipHeight >> 1;
+		// Image::memoryBarrier(cmd,
+		//                      barrier,
+		//                      vk::PipelineStageFlagBits::eTransfer,
+		//                      vk::PipelineStageFlagBits::eAllCommands);
 	}
 	barrier.subresourceRange.baseMipLevel = levels - 1;
 	barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;

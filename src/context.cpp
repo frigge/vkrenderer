@@ -358,6 +358,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 	for (int i = 0; i < pCallbackData->objectCount; ++i) {
 		auto *device = (Device*)pUserData;
 		const char *objName = pCallbackData->pObjects[i].pObjectName;
+		if (!objName) continue;
 		if (!device->validation_errors.contains(objName)) {
 			device->validation_errors.insert(objName, {});
 		}

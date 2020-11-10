@@ -10,11 +10,19 @@ size_t totalDescriptorSetBindings(const DescriptorSet *set,
 }
 
 //@EXERCISE_METHOD 07
-DescriptorSet::DescriptorSet(Device &device)
+DescriptorSet::DescriptorSet(Device &device) :
+	dev(device.dev)
 {
 	//we need the the total amount of descriptorSets to create a
 	//DescriptorPool.
 	device.descriptorSetCnt++;
+}
+
+DescriptorSet::~DescriptorSet()
+{
+	for (auto &view : images) {
+		vkDestroyImageView(dev, view, nullptr);
+	}
 }
 
 //@EXERCISE_METHOD 07
@@ -65,7 +73,7 @@ vk::SamplerCreateInfo defaultSampler()
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
 		.setMagFilter(vk::Filter::eLinear)
 		.setMinFilter(vk::Filter::eLinear)
-		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
+		.setMipmapMode(vk::SamplerMipmapMode::eNearest)
 		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
 		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
 		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
@@ -214,9 +222,9 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 }
 
 //@EXERCISE_METHOD 07
-void DescriptorSet::addTextureBinding(Device &                   device,
+void DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> images_,
-                                      vk::ShaderStageFlags       shaderStages)
+                                      vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = images_.size() / device.swapchain.images.size();
 	device.combinedImageSamplerDescriptorCnt += images_.size();
@@ -230,7 +238,7 @@ void DescriptorSet::addTextureBinding(Device &                   device,
 }
 
 //@EXERCISE_METHOD 07
-void DescriptorSet::addStorageImageBinding(Device &                   device,
+void DescriptorSet::addStorageImageBinding(Device &             device,
                                            Array<vk::ImageView> images_,
                                            vk::ShaderStageFlags shaderStages)
 {

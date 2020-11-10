@@ -81,7 +81,7 @@ struct DescriptorSetNode : Node
 		vk::ShaderStageFlags shaderStages;
 	};
 
-	struct ImageviewMeta
+	struct ImageViewMeta
 	{
 		uint32_t imageIdx;
 		uint32_t baseMipLevel;
@@ -100,7 +100,7 @@ struct DescriptorSetNode : Node
 
 	uint32_t                   idx{~0u};
 	std::vector<Descriptor>    descriptors;
-	Array<ImageviewMeta>    imageViewMeta;
+	Array<ImageViewMeta>       imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
 };
 
