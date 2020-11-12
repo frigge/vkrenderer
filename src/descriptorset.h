@@ -16,12 +16,12 @@ struct DescriptorSet
 {
 	DescriptorSet(Device &device);
 	DescriptorSet(const DescriptorSet &other) = delete;
-	DescriptorSet(DescriptorSet &&other) = default;
+	DescriptorSet(DescriptorSet &&other);
 
 	~DescriptorSet();
 
 	DescriptorSet &operator=(const DescriptorSet &other) = delete;
-	DescriptorSet &operator=(DescriptorSet &&other) = default;
+	DescriptorSet &operator=(DescriptorSet &&other);
 
 	void addUniformBufferBinding(Device &                device,
 	                             const Array<BufferRef> &buffers_,

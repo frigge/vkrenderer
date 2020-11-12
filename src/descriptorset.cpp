@@ -18,11 +18,36 @@ DescriptorSet::DescriptorSet(Device &device) :
 	device.descriptorSetCnt++;
 }
 
+DescriptorSet::DescriptorSet(DescriptorSet &&other) :
+	samplers(std::move(other.samplers)),
+	images(std::move(other.images)),
+	buffers(std::move(other.buffers)),
+	accelerationStructures(std::move(other.accelerationStructures)),
+	layout(std::move(other.layout)),
+	sets(std::move(other.sets)),
+	descriptors(std::move(other.descriptors))
+{
+}
+
 DescriptorSet::~DescriptorSet()
 {
 	for (auto &view : images) {
 		vkDestroyImageView(dev, view, nullptr);
 	}
+	if (!images.empty())
+		images.clear();
+}
+
+DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
+{
+	samplers               = std::move(other.samplers);
+	images                 = std::move(other.images);
+	buffers                = std::move(other.buffers);
+	accelerationStructures = std::move(other.accelerationStructures);
+	layout                 = std::move(other.layout);
+	sets                   = std::move(other.sets);
+	descriptors            = std::move(other.descriptors);
+	return *this;
 }
 
 //@EXERCISE_METHOD 07
