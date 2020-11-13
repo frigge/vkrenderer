@@ -75,7 +75,7 @@ vk::PhysicalDevice findPhysicalDevice(
 		exit(EXIT_FAILURE);
 	}
 
-	printf("Found device: %s\n", deviceProperties.deviceName);
+	printf("Found device: %s\n", &deviceProperties.deviceName[0]);
 	// until here <==
 
 	return physicalDevice;
