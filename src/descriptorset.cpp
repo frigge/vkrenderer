@@ -19,6 +19,7 @@ DescriptorSet::DescriptorSet(Device &device) :
 }
 
 DescriptorSet::DescriptorSet(DescriptorSet &&other) :
+	dev(std::move(other.dev)),
 	samplers(std::move(other.samplers)),
 	images(std::move(other.images)),
 	buffers(std::move(other.buffers)),
@@ -27,6 +28,7 @@ DescriptorSet::DescriptorSet(DescriptorSet &&other) :
 	sets(std::move(other.sets)),
 	descriptors(std::move(other.descriptors))
 {
+	other.images.clear();
 }
 
 DescriptorSet::~DescriptorSet()
@@ -40,6 +42,7 @@ DescriptorSet::~DescriptorSet()
 
 DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 {
+	dev                    = std::move(other.dev);
 	samplers               = std::move(other.samplers);
 	images                 = std::move(other.images);
 	buffers                = std::move(other.buffers);
@@ -47,6 +50,7 @@ DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 	layout                 = std::move(other.layout);
 	sets                   = std::move(other.sets);
 	descriptors            = std::move(other.descriptors);
+	other.images.clear();
 	return *this;
 }
 
