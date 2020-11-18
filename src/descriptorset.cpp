@@ -34,7 +34,7 @@ DescriptorSet::DescriptorSet(DescriptorSet &&other) :
 DescriptorSet::~DescriptorSet()
 {
 	for (auto &view : images) {
-		vkDestroyImageView(dev, view, nullptr);
+		// vkDestroyImageView(dev, view, nullptr);
 	}
 	if (!images.empty())
 		images.clear();
