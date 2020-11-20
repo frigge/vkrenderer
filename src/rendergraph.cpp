@@ -1617,9 +1617,9 @@ ImageTransition get_transition(PipelineType    currentPipeline,
 	transition.oldStage = old_pipeline_stage_from_pipeline_type(lastPipeline);
 	transition.newStage =
 	    new_pipeline_stage_from_pipeline_type(currentPipeline);
-	transition.srcAccess = vk::AccessFlagBits::eShaderWrite;
+	transition.srcAccess = vk::AccessFlagBits::eMemoryWrite;
 	transition.dstAccess =
-	    vk::AccessFlagBits::eShaderRead | vk::AccessFlagBits::eShaderWrite;
+	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite;
 	return transition;
 }
 
