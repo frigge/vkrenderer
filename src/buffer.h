@@ -96,11 +96,10 @@ struct StagingBuffer : Buffer
 struct BufferMapper
 {
 	Buffer &   buffer;
-	vk::Device device;
 	void *     data{nullptr};
 
 	BufferMapper() = default;
-	BufferMapper(vk::Device device, Buffer &buffer);
+	BufferMapper(Buffer &buffer);
 
 	BufferMapper(const BufferMapper &other) = delete;
 	BufferMapper(BufferMapper &&other);

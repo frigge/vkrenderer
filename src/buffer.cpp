@@ -85,9 +85,8 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
 }
 
 //@EXERCISE_METHOD 04
-BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
-	    buffer(buffer),
-	    device(device)
+BufferMapper::BufferMapper(Buffer &buffer) :
+	    buffer(buffer)
 {
 	//This is, what C++ calls a "RAII" class. The constructor does
 	//something and the destructor restores the previous state.
@@ -112,7 +111,6 @@ BufferMapper::BufferMapper(vk::Device device, Buffer &buffer) :
 
 BufferMapper::BufferMapper(BufferMapper &&other) :
 	buffer(other.buffer),
-	device(other.device),
 	data(other.data)
 {
 	other.data = nullptr;
@@ -132,7 +130,6 @@ BufferMapper::~BufferMapper()
 BufferMapper& BufferMapper::operator=(BufferMapper &&other)
 {
 	buffer = std::move(other.buffer);
-	device = other.device;
 	data = other.data;
 	other.data = nullptr;
 	return *this;

@@ -145,8 +145,8 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 
 	// Upload vertex/index data into a single contiguous GPU buffer
     {
-		BufferMapper vertMapper(renderer.ctx.dev, posBufferNode.buffers[i]);
-		BufferMapper idxMapper(renderer.ctx.dev, indexBufferNode.buffers[i]);
+		BufferMapper vertMapper(posBufferNode.buffers[i]);
+		BufferMapper idxMapper(indexBufferNode.buffers[i]);
 		ImDrawVert * vtx_dst = (ImDrawVert *)vertMapper.data;
 		ImDrawIdx* idx_dst = (ImDrawIdx*)idxMapper.data;
         for (int n = 0; n < draw_data->CmdListsCount; n++)

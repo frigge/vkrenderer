@@ -18,7 +18,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	StagingBuffer stagingBuffer(VmaVulkanAllocation{allocator}, tx.size());
 
 	{
-		BufferMapper mapper(device, stagingBuffer);
+		BufferMapper mapper(stagingBuffer);
 		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
 	}
 
@@ -106,6 +106,23 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
 		exit(EXIT_FAILURE);
 	}
 	return map[key_];
+}
+
+bool RenderGraph::enable_renderpass(RenderGraph::Graph &graph,
+                                    Renderer &          renderer,
+                                    uint32_t            idx,
+                                    const char *        name,
+                                    bool                enable)
+{
+	auto &   rpNode = graph.getRenderPassNode(name);
+	uint32_t rpIdx  = graph.renderPassNodeMap[name];
+
+	bool was_enabled = rpNode.enabled && renderer.passes[rpIdx].enabled;
+
+	if (enable == was_enabled) return false;
+
+	rpNode.enable(graph, renderer, enable);
+	return true;
 }
 
 void AccelerationStructureNode::createBottomLevel(Graph *   graph,
@@ -251,10 +268,10 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	StagingBuffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 	                            instanceDataBuffer.buffers[0].ref.size);
 	{
-		BufferMapper mapper(renderer->ctx.dev, stagingBuffer);
+		BufferMapper mapper(stagingBuffer);
 		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
 
-		BufferMapper mapper2(renderer->ctx.dev, transformBuffer);
+		BufferMapper mapper2(transformBuffer);
 		auto *       transformData = (glm::mat4 *)mapper2.data;
 
 		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
@@ -682,7 +699,7 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 	                        HostVisible::flags);
 
 	{
-		BufferMapper mapper(renderer->ctx.dev, indirectBuffer);
+		BufferMapper mapper(indirectBuffer);
 		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
 		for (int i = 0; i < objectCount; ++i) {
 			data[i].indexCount = objects.meshData.perObject.triangleCnt[i] * 3;
@@ -1022,7 +1039,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 			                            vk::BufferUsageFlagBits::eRayTracingNV,
 			                            HostVisible::flags);
 
-			BufferMapper mapper(renderer->ctx.dev, shaderBindingTable);
+			BufferMapper mapper(shaderBindingTable);
 			renderer->ctx.dev.getRayTracingShaderGroupHandlesNV(
 			    pipeline->pipeline,
 			    0,

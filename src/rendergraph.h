@@ -25,6 +25,11 @@ uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
                       StringView                       error_message);
 
 struct Graph;
+bool enable_renderpass(Graph &     graph,
+                       Renderer &  renderer,
+                       uint32_t    idx,
+                       const char *name,
+                       bool        enable);
 
 void uploadTexture(Renderer *renderer,
                    Texture & tx,
@@ -160,7 +165,7 @@ struct AssetNode : Node
 		    data.size() * sizeof(T));
 
 		{
-			BufferMapper mapper(renderer->ctx.dev, stagingBuffer);
+			BufferMapper mapper(stagingBuffer);
 			std::memcpy(mapper.data, data.data(), buffer.info.size);
 		}
 
