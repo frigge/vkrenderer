@@ -110,7 +110,6 @@ uint32_t RenderGraph::get_node_idx(const hashmap<String, uint32_t> &map,
 
 bool RenderGraph::enable_renderpass(RenderGraph::Graph &graph,
                                     Renderer &          renderer,
-                                    uint32_t            idx,
                                     const char *        name,
                                     bool                enable)
 {

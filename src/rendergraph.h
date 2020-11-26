@@ -27,7 +27,6 @@ uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
 struct Graph;
 bool enable_renderpass(Graph &     graph,
                        Renderer &  renderer,
-                       uint32_t    idx,
                        const char *name,
                        bool        enable);
 
