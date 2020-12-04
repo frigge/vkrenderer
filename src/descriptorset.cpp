@@ -1,12 +1,12 @@
+#include "renderer.h"
 #include "descriptorset.h"
 
 //@EXERCISE_FN 07
-size_t totalDescriptorSetBindings(const DescriptorSet *set,
-                                  uint32_t             swapchainImageCnt)
+size_t totalDescriptorSetBindings(const DescriptorSet *set)
 {
 	return (set->images.size() + set->buffers.size() +
 	        set->accelerationStructures.size()) /
-	       swapchainImageCnt;
+		Renderer::MAX_FRAMES_IN_FLIGHT;
 }
 
 //@EXERCISE_METHOD 07
@@ -63,7 +63,7 @@ DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
 	//if there are no bindings, there is nothing to do
-	if (totalDescriptorSetBindings(this, device.swapchain.images.size()) == 0)
+	if (totalDescriptorSetBindings(this) == 0)
 		return;
 
 	Array<vk::DescriptorSetLayoutBinding> bindings;
@@ -123,7 +123,8 @@ vk::SamplerCreateInfo defaultSampler()
 void DescriptorSet::updateDescriptorSets(Device &device)
 {
 	Array<vk::WriteDescriptorSet> descriptorWrites;
-	descriptorWrites.reserve(totalDescriptorSetBindings(this, 1));
+	descriptorWrites.reserve(totalDescriptorSetBindings(this) *
+	                         Renderer::MAX_FRAMES_IN_FLIGHT);
 
 	Array<vk::DescriptorImageInfo>  imageInfos;
 	imageInfos.resize(images.size());
@@ -255,7 +256,7 @@ void DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> images_,
                                       vk::ShaderStageFlags shaderStages)
 {
-	auto cnt = images_.size() / device.swapchain.images.size();
+	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.combinedImageSamplerDescriptorCnt += images_.size();
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
@@ -271,7 +272,7 @@ void DescriptorSet::addStorageImageBinding(Device &             device,
                                            Array<vk::ImageView> images_,
                                            vk::ShaderStageFlags shaderStages)
 {
-	auto cnt = images_.size() / device.swapchain.images.size();
+	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.storageImageDescriptorCnt += images_.size();
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
@@ -287,7 +288,7 @@ void DescriptorSet::addUniformBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
 {
-	auto cnt = buffers_.size() / device.swapchain.images.size();
+	auto cnt = buffers_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.uboDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eUniformBuffer,
 	                       shaderStages,
@@ -302,7 +303,7 @@ void DescriptorSet::addStorageBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
 {
-	auto cnt = buffers_.size() / device.swapchain.images.size();
+	auto cnt = buffers_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.storageBufferDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eStorageBuffer,
 	                 shaderStages,
@@ -318,7 +319,7 @@ void DescriptorSet::addAccelerationStructureBinding(
     const std::vector<vk::AccelerationStructureNV> &accelStructs,
     vk::ShaderStageFlags                            shaderStages)
 {
-	auto cnt = accelStructs.size() / device.swapchain.images.size();
+	auto cnt = accelStructs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.accelerationStructureDescriptorCnt += accelStructs.size();
 	descriptors.add({vk::DescriptorType::eAccelerationStructureNV,
 	                 shaderStages,
@@ -338,7 +339,7 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	//want to render one or more frames at the same time. Since they
 	//both have the same layout, we simply make copies of the same
 	//one.
-	for (uint32_t i = 0; i < device.swapchain.images.size(); ++i) {
+	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		layouts.add(*layout);
 	}
 
@@ -351,7 +352,7 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	//the layouts. Store the resulting sets in "descriptorSets".
 	//@EXERCISE
 	allocInfo.setDescriptorPool(device.descriptorPool)
-	    .setDescriptorSetCount(uint32_t(device.swapchain.images.size()))
+	    .setDescriptorSetCount(Renderer::MAX_FRAMES_IN_FLIGHT)
 	    .setPSetLayouts(layouts.begin());
 
 	sets = device.dev.allocateDescriptorSets(allocInfo);
@@ -365,7 +366,7 @@ void DescriptorSet::init(Device &device)
 	//we use just one bilinear sampler for everything
 	samplers.add(device.dev.createSamplerUnique(defaultSampler()));
 
-	if (totalDescriptorSetBindings(this, device.swapchain.images.size()) == 0)
+	if (totalDescriptorSetBindings(this) == 0)
 		return;
 	allocateDescriptorSets(device);
 	updateDescriptorSets(device);
