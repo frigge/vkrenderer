@@ -196,6 +196,17 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				                 get_name(parser, node, kv.value),
 				                 report_parser_error(kv.value_parser, ""));
 			}
+			if (kv.key == "transformations") {
+				auto idx =
+					get_node_idx(graph.bufferNodeMap,
+					             "BufferNode",
+					             get_name(parser, node, kv.value),
+					             report_parser_error(kv.value_parser, ""));
+				
+				graph.bufferNodes[idx].usage |=
+					VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
+				accelerationStructureNode.transformationsIdx = idx;
+			}
 		}
 	}
 }

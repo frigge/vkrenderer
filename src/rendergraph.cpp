@@ -263,7 +263,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
 	auto &assetNode = graph->assetNodes[asset];
 	auto & transformBuffer =
-	    graph->bufferNodes[assetNode.transformationBufferIdx].buffers[0];
+	    graph->bufferNodes[transformationsIdx].buffers[0];
 	StagingBuffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
 	                            instanceDataBuffer.buffers[0].ref.size);
 	{

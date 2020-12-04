@@ -58,7 +58,8 @@ struct AccelerationStructureNode : Node
 
 	// TODO move all buffers to BufferNodes to make it more consistent
 	Buffer   scratchBuffer;
-	uint32_t instanceDataIdx;
+	uint32_t instanceDataIdx = ~0u;
+	uint32_t transformationsIdx = ~0u;
 
 	Array<vk::GeometryNV> geometry;
 
