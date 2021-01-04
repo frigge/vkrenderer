@@ -884,7 +884,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 {
-	renderer->computePipelines.add(ComputePipeline(renderer->ctx.dev));
 	if (idx < ~0u) {
 		renderer->computePipelines[idx] = ComputePipeline(renderer->ctx.dev);
 	} else {

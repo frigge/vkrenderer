@@ -59,14 +59,13 @@ vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 
 //@EXERCISE_METHOD 06
 void Renderer::executeQueue(vk::CommandBuffer         cmd,
-                            const RenderQueueElement &renderQueueElement,
-                            uint32_t                  imageIndex)
+                            const RenderQueueElement &renderQueueElement)
 {
 	const auto *e = &renderQueueElement;
 	do {
 		if (e->enabled) {
 			for (auto &passIdx : e->queue) {
-				passes[passIdx].execute(cmd, imageIndex);
+				passes[passIdx].execute(cmd, currentFrame);
 			}
 		}
 	} while (e = e->next);
@@ -101,10 +100,10 @@ void Renderer::present(uint32_t imageIndex)
 }
 
 //@EXERCISE_METHOD 06
-void Renderer::draw(RenderQueueElement &queue, uint32_t imageIndex)
+void Renderer::draw(RenderQueueElement &queue)
 {
-	auto cmd = beginRecordCommandBuffer(imageIndex);
-	executeQueue(cmd, queue, imageIndex);
+	auto cmd = beginRecordCommandBuffer(currentFrame);
+	executeQueue(cmd, queue);
 	cmd.end();
 
 	auto &element = submissionQueueElements[currentFrame];

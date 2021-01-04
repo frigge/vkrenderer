@@ -23,10 +23,9 @@ struct Renderer
 	void init();
 	void resize();
 
-	void draw(RenderQueueElement &queue, uint32_t imageIndex);
+	void draw(RenderQueueElement &queue);
 	void executeQueue(vk::CommandBuffer         cmd,
-	                  const RenderQueueElement &queue,
-	                  uint32_t                  imageIndex);
+	                  const RenderQueueElement &queue);
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
