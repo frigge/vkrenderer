@@ -106,24 +106,24 @@ private:
 		auto& tangents = impscene.meshData.perVertex.tangents;
 		auto& polygons = impscene.meshData.perTriangle.indices;
 
-		impscene.meshData.perObject.firstIndex.push_back(polygons.size());
-		impscene.meshData.perObject.firstVertex.push_back(offset);
-		impscene.meshData.perObject.vertexCnt.push_back(aim->mNumVertices);
-		impscene.meshData.perObject.triangleCnt.push_back(aim->mNumFaces);
+		impscene.meshData.perMesh.firstIndex.push_back(polygons.size());
+		impscene.meshData.perMesh.firstVertex.push_back(offset);
+		impscene.meshData.perMesh.vertexCnt.push_back(aim->mNumVertices);
+		impscene.meshData.perMesh.triangleCnt.push_back(aim->mNumFaces);
 
-		impscene.meshData.objectMap.insert(
-		    name.c_str(), impscene.meshData.perObject.names.size());
-		impscene.meshData.perObject.names.push_back(name);
+		impscene.meshData.meshMap.insert(
+		    name.c_str(), impscene.meshData.perMesh.names.size());
+		impscene.meshData.perMesh.names.push_back(name);
 
 		verts.resize(offset + aim->mNumVertices);
 		normals.resize(offset + aim->mNumVertices);
 		tangents.resize(offset + aim->mNumVertices);
 
 		if (applyTransformations_) {
-			impscene.meshData.perObject.transformations.push_back(glm::mat4(1));
+			impscene.meshData.perMesh.transformations.push_back(glm::mat4(1));
 		}
 		else {
-			impscene.meshData.perObject.transformations.push_back(trans);
+			impscene.meshData.perMesh.transformations.push_back(trans);
 		}
 
 		glm::vec3 origin(0);
@@ -163,9 +163,9 @@ private:
 			}
 		}
 
-		auto translation = impscene.meshData.perObject.transformations.back()[3].xyz();
+		auto translation = impscene.meshData.perMesh.transformations.back()[3].xyz();
 		translation += (trans * glm::vec4(origin, 1)).xyz();
-		impscene.meshData.perObject.transformations.back()[3] = glm::vec4(translation, 1);
+		impscene.meshData.perMesh.transformations.back()[3] = glm::vec4(translation, 1);
 
 		for (int i = 0; i < aim->mNumFaces; ++i) {
 			auto& face = aim->mFaces[i];

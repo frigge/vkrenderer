@@ -155,9 +155,9 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 		    .setVertexCount(
 		        assetNode.objects.meshData.perVertex.positions.size())
 		    .setVertexStride(sizeof(glm::vec3))
-		    .setIndexOffset(assetNode.objects.meshData.perObject.firstIndex[i] *
+		    .setIndexOffset(assetNode.objects.meshData.perMesh.firstIndex[i] *
 		                    sizeof(uint32_t))
-		    .setIndexCount(assetNode.objects.meshData.perObject.triangleCnt[i] *
+		    .setIndexCount(assetNode.objects.meshData.perMesh.triangleCnt[i] *
 		                   3)
 		    .setIndexData(indexBuffer.vkbuffer)
 		    .setIndexType(vk::IndexType::eUint32);
@@ -295,7 +295,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			instanceData[i].transform  = glm::mat3x4{x.x, y.x, z.x, t[3].x,
                                                     x.y, y.y, z.y, t[3].y,
                                                     x.z, y.z, z.z, t[3].z};
-			instanceData[i].instanceCustomIndex = assetNode.objects.meshData.perObject.firstIndex[i];
+			instanceData[i].instanceCustomIndex = assetNode.objects.meshData.perMesh.firstIndex[i];
 			instanceData[i].mask       = 0xff;
 			instanceData[i].hitGroupId = 0;
 			instanceData[i].flags =
@@ -687,8 +687,8 @@ void AssetNode::bindAttributes(Graph *           graph,
 
 void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 {
-	if (objects.meshData.perObject.firstIndex.size() <= 1) return;
-	objectCount = objects.meshData.perObject.firstIndex.size();
+	if (objects.meshData.perMesh.firstIndex.size() <= 1) return;
+	objectCount = objects.meshData.perMesh.firstIndex.size();
 
 	size_t indirectBufferSize =
 	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
@@ -701,8 +701,8 @@ void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
 		BufferMapper mapper(indirectBuffer);
 		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
 		for (int i = 0; i < objectCount; ++i) {
-			data[i].indexCount = objects.meshData.perObject.triangleCnt[i] * 3;
-			data[i].firstIndex    = objects.meshData.perObject.firstIndex[i];
+			data[i].indexCount = objects.meshData.perMesh.triangleCnt[i] * 3;
+			data[i].firstIndex    = objects.meshData.perMesh.firstIndex[i];
 
 			data[i].instanceCount = 1;
 			data[i].vertexOffset  = 0;
