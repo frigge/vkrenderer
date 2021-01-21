@@ -256,7 +256,9 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 				}
 			} else if (kv.key == "inherit_swapchain_resolution") {
-				imageNode.inherit_swapchain_resolution = parse_bool(kv.value);
+				imageNode.inherit_swapchain_resolution =
+				    parse_bool(kv.value) ? ImageNode::SWAPCHAIN
+				                         : ImageNode::NONE;
 			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.begin());
@@ -707,7 +709,8 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_RenderPass) continue;
-		auto &renderPassNode = graph.getRenderPassNode(node.name.begin());
+		uint32_t renderPassNodeIdx = graph.renderPassNodeMap[node.name.begin()];
+		auto &renderPassNode = graph.renderPassNodes[renderPassNodeIdx];
 		for (auto &kv : node.settings) {
 			if (kv.key == "depth") {
 				renderPassNode.depth = parse_bool(kv.value);
@@ -720,7 +723,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				auto &imageNode =
 				    graph.imageNodes[renderPassNode.depthImageIdx];
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-				imageNode.inherit_swapchain_resolution = true;
+				imageNode.inherit_swapchain_resolution = ImageNode::RENDERPASS;
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};
@@ -777,8 +780,10 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					auto &imageNode = graph.imageNodes[imageNodeIdx];
 					// imageNode.color_attachment = true;
 					imageNode.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-					imageNode.inherit_swapchain_resolution = true;
-					imageNode.per_swapchain_image          = true;
+					imageNode.inherit_swapchain_resolution =
+					    ImageNode::RENDERPASS;
+					imageNode.renderPassIdx       = renderPassNodeIdx;
+					imageNode.per_swapchain_image = true;
 					renderPassNode.outputs.push_back(imageNodeIdx);
 				}
 			}
@@ -800,6 +805,11 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				report_error_and_exit(
 				    report_parser_error(kv.value_parser, msg));
 			}
+		}
+		for (uint32_t imgNodeIdx : renderPassNode.outputs) {
+			auto &imgNode  = graph.imageNodes[imgNodeIdx];
+			imgNode.width  = renderPassNode.width;
+			imgNode.height = renderPassNode.height;
 		}
 	}
 }

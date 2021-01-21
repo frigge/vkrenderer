@@ -500,7 +500,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 	if (name == "swapchain") {
 		format = renderer->ctx.swapchain.getFormat().format;
 		usage  = (VkFlags)renderer->ctx.swapchain.usage;
-		inherit_swapchain_resolution = true;
+		inherit_swapchain_resolution = SWAPCHAIN;
 		per_swapchain_image          = true;
 	}
 	//TODO allow recreating image
@@ -508,9 +508,22 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 	    (width == 0 && !inherit_swapchain_resolution))
 		return;
 
-	if (inherit_swapchain_resolution) {
+	switch (inherit_swapchain_resolution) {
+	case SWAPCHAIN:
 		width  = renderer->ctx.swapchain.width;
 		height = renderer->ctx.swapchain.height;
+		break;
+	case RENDERPASS:
+		if (renderPassIdx < ~0u) {
+			auto &renderPassNode = graph->renderPassNodes[renderPassIdx];
+			if (renderPassNode.inherit_swapchain_resolution) {
+				width  = renderer->ctx.swapchain.width;
+				height = renderer->ctx.swapchain.height;
+			} else {
+				width  = renderPassNode.width;
+				height = renderPassNode.height;
+			}
+		}
 	}
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
