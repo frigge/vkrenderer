@@ -99,6 +99,7 @@ PipelineType parse_pipeline_type(StringView str)
 
 vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 {
+    if (str == "all") return vk::ShaderStageFlagBits::eAll;
 	if (str == "allgraphics") return vk::ShaderStageFlagBits::eAllGraphics;
 	if (str == "vertex") return vk::ShaderStageFlagBits::eVertex;
 	if (str == "fragment") return vk::ShaderStageFlagBits::eFragment;
@@ -107,7 +108,7 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
-	if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
+    if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
 
 	String msg;
 	msg.format("Unknown Shader Stage: %s", String(str).begin());
