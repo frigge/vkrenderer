@@ -3,6 +3,7 @@
 enum class ImageType
 {
 	BYTE,
+	SHORT,
 	FLOAT
 };
 
