@@ -12,6 +12,13 @@ void copyBuffer(vk::CommandBuffer cmd,
                 BufferRef         srcBuffer,
                 BufferRef         dstBuffer);
 
+struct Buffer;
+template<typename Allocator>
+struct set_buffer_allocator_helper
+{
+	static void set(Allocator allocator, Buffer &buffer);
+};
+
 struct Buffer
 {
 	Buffer() = default;
@@ -35,12 +42,8 @@ struct Buffer
 
 		assert(usage);
 		allocator.allocate(info, &ref.vkbuffer, ref.size, memoryProperties);
-		if constexpr (allocator.type == VulkanAllocationType::EXTERN_VISIBLE) {
-			cuda_visible_allocator = std::forward<Allocator>(allocator);
-		}
-		else {
-			vma_allocation = std::forward<Allocator>(allocator);
-		}
+		set_buffer_allocator_helper<Allocator>::set(
+		    std::forward<Allocator>(allocator), *this);
 	}
 
 	Buffer(const Buffer &other) = delete;
@@ -98,7 +101,6 @@ struct BufferMapper
 	Buffer &   buffer;
 	void *     data{nullptr};
 
-	BufferMapper() = default;
 	BufferMapper(Buffer &buffer);
 
 	BufferMapper(const BufferMapper &other) = delete;

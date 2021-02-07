@@ -1,5 +1,33 @@
 #include "buffer.h"
 
+template<>
+void set_buffer_allocator_helper<VmaVulkanAllocation&>::set(
+    VmaVulkanAllocation &allocator, Buffer &buffer)
+{
+	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
+}
+
+template<>
+void set_buffer_allocator_helper<VmaVulkanAllocation>::set(
+    VmaVulkanAllocation allocator, Buffer &buffer)
+{
+	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
+}
+
+template<>
+void set_buffer_allocator_helper<CudaAccessibleAllocation&>::set(
+    CudaAccessibleAllocation &allocator, Buffer &buffer)
+{
+	buffer.cuda_visible_allocator = std::forward<CudaAccessibleAllocation>(allocator);
+}
+
+template<>
+void set_buffer_allocator_helper<CudaAccessibleAllocation>::set(
+    CudaAccessibleAllocation allocator, Buffer &buffer)
+{
+	buffer.cuda_visible_allocator = std::forward<CudaAccessibleAllocation>(allocator);
+}
+
 void copyBuffer(vk::CommandBuffer cmd, BufferRef srcBuffer, BufferRef dstBuffer)
 {
 	assert(srcBuffer.vkbuffer);
