@@ -33,10 +33,10 @@ Pipeline::Pipeline(Pipeline &&other) :
     device(other.device),
     pipelineLayout(std::move(other.pipelineLayout)),
     pipeline(other.pipeline),
+	bindPoint(other.bindPoint),
     shaders(std::move(other.shaders)),
     pushConstants(std::move(other.pushConstants)),
-    shaderStages(std::move(other.shaderStages)),
-	bindPoint(other.bindPoint)
+    shaderStages(std::move(other.shaderStages))
 {
 	other.pipeline = nullptr;
 }
@@ -52,10 +52,11 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
     device = other.device;
     pipelineLayout = std::move(other.pipelineLayout);
     pipeline = other.pipeline;
+	bindPoint = other.bindPoint;
     shaders = std::move(other.shaders);
     pushConstants = std::move(other.pushConstants);
     shaderStages = std::move(other.shaderStages);
-	bindPoint = other.bindPoint;
+
 	other.pipeline = nullptr;
 	return *this;
 }

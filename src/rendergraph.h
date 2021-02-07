@@ -130,13 +130,22 @@ struct ImageNode : Node
 	uint32_t        depth{1};
 	uint32_t        levels{1};
 	uint32_t        array_size{1};
+	uint32_t        renderPassIdx{~0u}; //in case it is used as an output
 	vk::Format      format;
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags         usage;
 	Array<uint32_t> idx;
 
-	bool inherit_swapchain_resolution{false};
-	bool per_swapchain_image{false};
+	enum InheritResolution
+	{
+		NONE = 0,
+		SWAPCHAIN,
+		RENDERPASS
+	};
+
+
+	InheritResolution inherit_swapchain_resolution{NONE};
+	bool              per_swapchain_image{false};
 };
 
 struct RenderPassNode;

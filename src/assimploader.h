@@ -23,7 +23,7 @@ struct TriangleData
 	std::vector<uint32_t>  materials;
 };
 
-struct ObjectData
+struct MeshData
 {
 	std::vector<uint32_t>    firstIndex;
 	std::vector<uint32_t>    firstVertex;
@@ -42,12 +42,12 @@ struct PBRTextureFileNames
 	std::string normal;
 };
 
-struct MeshObject
+struct Meshes
 {
 	VertexData                perVertex;
 	TriangleData              perTriangle;
-	ObjectData                perObject;
-	hashmap<String, uint32_t> objectMap;
+	MeshData                  perMesh;
+	hashmap<String, uint32_t> meshMap;
 };
 
 template<typename T>
@@ -96,10 +96,10 @@ namespace geometryloader
 struct Scene
 {
 	std::vector<Material>            materials;
-	std::vector<PBRTextureFileNames> textures;
-
 	std::vector<std::string> material_names;
-	MeshObject               meshData;
+
+	std::vector<PBRTextureFileNames> textures;
+	Meshes                           meshData;
 };
 
 Scene load(std::string filename,
