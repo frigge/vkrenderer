@@ -31,14 +31,15 @@ set(files
   src/vkallocator.cpp
   )
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  message("Debug Build")
-  add_definitions("-O0 -DDEBUG")
+# This shouldn't be done, what's wrong with CMAKE_CXX_FLAGS_DEBUG?
+# Also not cross-platform compatible
+# if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+#   message("Debug Build")
+#   add_definitions("-O0 -DDEBUG")
   # add_definitions("-DTRACY_ENABLE")
 	# set(tracy_files
 	# libs/tracy/TracyClient.cpp)
-
-endif()
+# endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
 

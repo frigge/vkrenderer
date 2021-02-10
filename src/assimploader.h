@@ -1,9 +1,13 @@
 #pragma once
 
+#if defined(__GNUC__) || defined(__GNUG__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wall"
 #include "glm_include.h"
 #pragma GCC diagnostic pop
+#else
+#include "glm_include.h"
+#endif //__GNUC__
 
 #include <vector>
 #include "hashmap.h"
