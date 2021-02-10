@@ -11,6 +11,8 @@ endif()
 
 find_package(Vulkan REQUIRED)
 
+# add glm packaged version, but don't sweat it if it's not there
+find_package(glm QUIET)
 
 set(files
   src/accelerationstructure.cpp
@@ -49,7 +51,13 @@ endif()
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
-target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+if (${glm_FOUND})
+  # If we have the packaged version of glm
+  target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
+else()
+  # Let's hope it's somewhere in the include path
+  target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+endif()
 
 if (UNIX)
 set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
