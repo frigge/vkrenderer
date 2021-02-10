@@ -297,12 +297,14 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	//TODO configure the scissor and viewport state (scissor,
 	//viewport, viewportState in /lib/vkrenderer/pipeline.h)
 	//@EXERCISE
-	scissor.setExtent({width, height});
-	viewport.setWidth(width).setHeight(height).setMaxDepth(1.f);
+	scissors.resize(1);
+	viewports.resize(1);
+	scissors[0].setExtent({width, height});
+	viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
 	viewportState.setViewportCount(1)
-	    .setPViewports(&viewport)
+	    .setPViewports(viewports.begin())
 	    .setScissorCount(1)
-	    .setPScissors(&scissor);
+	    .setPScissors(scissors.begin());
 	// <==
 }
 

@@ -139,7 +139,7 @@ struct GraphicsPipeline : Pipeline
 	vk::PipelineColorBlendStateCreateInfo              colorBlending;
 	std::vector<vk::PipelineColorBlendAttachmentState> colorBlendAttachments;
 	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
-	vk::Viewport                                       viewport;
-	vk::Rect2D                                         scissor;
+	Array<vk::Viewport>                                viewports;
+	Array<vk::Rect2D>                                  scissors;
 	Array<vk::DynamicState>                            dynamicState;
 };
