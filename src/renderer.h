@@ -17,7 +17,8 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(const char **extensions, const size_t extCount);
+	Renderer(Array<String> const &                  instanceExtensions,
+	         Array<get_device_extensions_fn> const &deviceExtensionsCallbacks);
 	~Renderer();
 	
 	void init();

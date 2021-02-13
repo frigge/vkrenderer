@@ -6,6 +6,9 @@
 #include "swapchain.h"
 #include "str.h"
 
+typedef bool (*get_device_extensions_fn)(VkPhysicalDevice physicalDevice,
+                                         Array<String> &  deviceExtensionsOut);
+
 struct Device;
 
 bool VKR_DLL_EXPORT
@@ -43,7 +46,8 @@ struct Device
 	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
 	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
 	                                         void *                                      pUserData);
-	Device(const char **extensions, const size_t extentionCount);
+	Device(Array<String> const &            instanceExtensions,
+	       Array<get_device_extensions_fn> const &deviceExtensionsCallbacks);
 	~Device();
 
 	void     checkAvailableExtensions();
@@ -54,7 +58,7 @@ struct Device
 
 	vk::PresentModeKHR   getPresentMode();
 
-	void setupDevice();
+	void setupDevice(Array<get_device_extensions_fn> const& deviceExtensionCallbacks);
 	void reset();
 	void resize();
 

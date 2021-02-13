@@ -5,8 +5,10 @@
 #include "vulkan_include.h"
 #include "renderer.h"
 
-Renderer::Renderer(const char **extensions, const size_t extCount) : 
-	ctx(extensions, extCount) 
+Renderer::Renderer(
+    Array<String> const &                  instanceExtensions,
+    Array<get_device_extensions_fn> const &deviceExtensionsCallbacks) :
+    ctx(instanceExtensions, deviceExtensionsCallbacks)
 {
 }
 
