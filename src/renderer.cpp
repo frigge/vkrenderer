@@ -5,6 +5,22 @@
 #include "vulkan_include.h"
 #include "renderer.h"
 
+Array<String> make_extension_array(const char **extensions,
+                                   const size_t extCount)
+{
+	Array<String> instanceExtensions;
+	for (size_t i = 0; i < extCount; i++) {
+		instanceExtensions.add(extensions[i]);
+	}
+	return instanceExtensions;
+}
+
+Renderer::Renderer(const char **extensions, const size_t extCount) :
+    ctx(make_extension_array(extensions, extCount),
+        Array<get_device_extensions_fn>())
+{
+}
+
 Renderer::Renderer(
     Array<String> const &                  instanceExtensions,
     Array<get_device_extensions_fn> const &deviceExtensionsCallbacks) :
