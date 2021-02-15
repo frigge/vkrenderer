@@ -440,6 +440,8 @@ void Device::setupDevice()
 	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
+	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
+	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
 	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);

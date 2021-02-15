@@ -9,6 +9,8 @@
 
 bool isFloat(const char *filename) { return stbi_is_hdr(filename); }
 
+bool is16Bit(const char *filename) { return stbi_is_16_bit(filename); }
+
 namespace {
 void loadFloat(const char *filename,
                int *       w,
@@ -36,12 +38,26 @@ void loadByte(const char *filename,
               int         nchannels,
               void **     data)
 {
-	*data = stbi_load(filename, w, h, channels, nchannels);
-	if (!*channels || !*data || !*w || !*h) {
-		printf("Failed to load image %s\n", filename);
-		assert(false);
-		exit(EXIT_FAILURE);
-	}
+    *data = stbi_load(filename, w, h, channels, nchannels);
+    if (!*channels || !*data || !*w || !*h) {
+        printf("Failed to load image %s\n", filename);
+        assert(false);
+        exit(EXIT_FAILURE);
+    }
+}
+void loadShort(const char *filename,
+              int *       w,
+              int *       h,
+              int *       channels,
+              int         nchannels,
+              void **     data)
+{
+    *data = stbi_load_16(filename, w, h, channels, nchannels);
+    if (!*channels || !*data || !*w || !*h) {
+        printf("Failed to load image %s\n", filename);
+        assert(false);
+        exit(EXIT_FAILURE);
+    }
 }
 }  // namespace
 
@@ -55,6 +71,10 @@ ImageType loadImage(const char *filename,
 	if (isFloat(filename)) {
 		loadFloat(filename, w, h, channels, nchannels, data);
 		return ImageType::FLOAT;
+	}
+	else if(is16Bit(filename)) {
+        loadShort(filename, w, h, channels, nchannels, data);
+        return ImageType::SHORT;
 	} else {
 		loadByte(filename, w, h, channels, nchannels, data);
 		return ImageType::BYTE;

@@ -103,7 +103,8 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 	if (str == "allgraphics") return vk::ShaderStageFlagBits::eAllGraphics;
 	if (str == "vertex") return vk::ShaderStageFlagBits::eVertex;
 	if (str == "fragment") return vk::ShaderStageFlagBits::eFragment;
-	if (str == "compute") return vk::ShaderStageFlagBits::eCompute;
+    if (str == "compute") return vk::ShaderStageFlagBits::eCompute;
+    if (str == "geometry") return vk::ShaderStageFlagBits::eGeometry;
 	if (str == "raygen") return vk::ShaderStageFlagBits::eRaygenNV;
 	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
