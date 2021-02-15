@@ -322,6 +322,16 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				                 "BufferNode",
 				                 get_name(parser, node, kv.value),
 				                 report_parser_error(kv.value_parser, ""));
+			} else if (kv.key == "indirect_buffer") {
+				asset.indirectBufferIdx =
+				    get_node_idx(graph.bufferNodeMap,
+				                 "BufferNode",
+				                 get_name(parser, node, kv.value),
+				                 report_parser_error(kv.value_parser, ""));
+
+				auto &indirectBufferNode =
+				    graph.bufferNodes[asset.indirectBufferIdx];
+				indirectBufferNode.usage |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 			} else if (kv.key == "index_buffer") {
 				asset.indexBufferIdx = get_node_idx(
 				    graph.bufferNodeMap,
@@ -726,6 +736,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				    graph.imageNodes[renderPassNode.depthImageIdx];
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 				imageNode.inherit_swapchain_resolution = ImageNode::RENDERPASS;
+				imageNode.renderPassIdx                = renderPassNodeIdx;
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};
@@ -734,8 +745,8 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					col[j++] = std::atof(
 					    String(parse_next_token(kv.value_parser).str).begin());
 				}
-				renderPassNode.clearSettings.color = col;
-				renderPassNode.clearSettings.clear = true;
+				renderPassNode.clearSettings.color       = col;
+				renderPassNode.clearSettings.clear_color = true;
 			}
 
 			else if (kv.key == "dependencies") {
@@ -752,9 +763,20 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "cleardepth") {
-				renderPassNode.clearSettings.depth =
-				    std::atof(String(kv.value).begin());
-				renderPassNode.clearSettings.clear = true;
+				kv.value_parser.str = kv.value;
+				auto token = parse_next_token(kv.value_parser);
+				if (token.type == Token::Type::Number) {
+					renderPassNode.clearSettings.depth =
+					    std::atof(String(token.str).begin());
+				} else if (token.type == Token::Type::Name) {
+					if (token.str == "load") {
+						renderPassNode.clearSettings.clear_depth =
+						    ClearValueType::Load;
+					}
+				}
+
+				renderPassNode.clearSettings.clear_depth =
+				    ClearValueType::Clear;
 			}
 
 			else if (kv.key == "enabled") {

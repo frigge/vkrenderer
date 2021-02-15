@@ -137,8 +137,8 @@ void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 {
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-	    .setLoadOp(clearSettings.clear ? vk::AttachmentLoadOp::eClear
-	                                   : vk::AttachmentLoadOp::eDontCare)
+	    .setLoadOp(clearSettings.clear_color ? vk::AttachmentLoadOp::eClear
+	                                         : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 	    .setFinalLayout(postLayout)
 	    .setFormat(format);
@@ -148,7 +148,7 @@ void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 	    .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
 
 	attachments.push_back(attachment);
-	if (clearSettings.clear) clearValues.emplace_back();
+	if (clearSettings.clear_color) clearValues.emplace_back();
 	attachmentRefs.push_back(attachmentRef);
 }
 
@@ -157,13 +157,23 @@ void RenderPass::setDepthAttachment()
 {
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
-	    .setLoadOp(clearSettings.clear ? vk::AttachmentLoadOp::eClear
-	                                   : vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
 	    .setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
-		//TODO pass depth image format
+	    // TODO pass depth image format
 	    .setFormat(vk::Format::eD32Sfloat)
 	    .setStoreOp(vk::AttachmentStoreOp::eDontCare);
+
+	switch (clearSettings.clear_depth) {
+	case ClearValueType::DontCare:
+	    attachment.setLoadOp(vk::AttachmentLoadOp::eDontCare);
+		break;
+	case ClearValueType::Load:
+	    attachment.setLoadOp(vk::AttachmentLoadOp::eLoad);
+		break;
+	case ClearValueType::Clear:
+	    attachment.setLoadOp(vk::AttachmentLoadOp::eClear);
+		break;
+	}
 
 	vk::AttachmentReference attachmentRef;
 	depthAttachmentIdx = attachments.size();
@@ -171,7 +181,7 @@ void RenderPass::setDepthAttachment()
 	    .setLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal);
 
 	attachments.push_back(attachment);
-	if (clearSettings.clear) clearValues.emplace_back();
+	clearValues.emplace_back();
 	depthAttachmentRef = attachmentRef;
 }
 

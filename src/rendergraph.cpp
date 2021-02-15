@@ -524,6 +524,8 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 				height = renderPassNode.height;
 			}
 		}
+	case NONE:
+		break;
 	}
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
@@ -696,37 +698,6 @@ void AssetNode::bindAttributes(Graph *           graph,
 		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
 		cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
 	}
-}
-
-void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
-{
-	if (objects.meshData.perMesh.firstIndex.size() <= 1) return;
-	objectCount = objects.meshData.perMesh.firstIndex.size();
-
-	size_t indirectBufferSize =
-	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
-	indirectBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-	                        indirectBufferSize,
-	                        vk::BufferUsageFlagBits::eIndirectBuffer,
-	                        HostVisible::flags);
-
-	{
-		BufferMapper mapper(indirectBuffer);
-		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
-		for (int i = 0; i < objectCount; ++i) {
-			data[i].indexCount = objects.meshData.perMesh.triangleCnt[i] * 3;
-			data[i].firstIndex    = objects.meshData.perMesh.firstIndex[i];
-
-			data[i].instanceCount = 1;
-			data[i].vertexOffset  = 0;
-			data[i].firstInstance = 0;
-		}
-	}
-}
-
-void AssetNode::init(Graph *graph, Renderer *renderer)
-{
-	initGeometry(graph, renderer);
 }
 
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
@@ -1146,8 +1117,10 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		auto & indexBufferNode = graph->bufferNodes[assetNode.indexBufferIdx];
 		auto &indexBuffer = indexBufferNode.buffers[0];
 
-		if (assetNode.indirectBuffer.ref.vkbuffer) {
-			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
+		auto &indirectBuffer = graph->bufferNodes[assetNode.indirectBufferIdx];
+
+		if (indirectBuffer.bufferRefs[i].vkbuffer) {
+			cmd.drawIndexedIndirect(indirectBuffer.bufferRefs[i].vkbuffer,
 			                        0,
 			                        assetNode.objectCount,
 			                        sizeof(VkDrawIndexedIndirectCommand));
@@ -1877,7 +1850,6 @@ void Graph::configureRenderer(Renderer *renderer)
 	auto & swpExtent = renderer->ctx.swapchain.details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
-	for (auto &node : assetNodes) { node.init(this, renderer); }
 	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }
 	for (auto &node : shaderNodes) { node.init(renderer); }
 	for (auto &node : renderPassNodes) { node.init(this, renderer); }
