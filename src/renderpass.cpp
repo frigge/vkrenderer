@@ -84,6 +84,7 @@ vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
 		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
 	}
 	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
+	commandBuffers[i].cmd.reset(vk::CommandBufferResetFlagBits::eReleaseResources);
 	commandBuffers[i].begin(beginInfo);
 	return commandBuffers[i].cmd;
 }

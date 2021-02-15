@@ -4,10 +4,7 @@
 struct AccelerationStructureAllocator
 {
 	AccelerationStructureAllocator() = default;
-	AccelerationStructureAllocator(SimpleVulkanAllocator *allocator) :
-	    allocator(allocator)
-	{
-	}
+	AccelerationStructureAllocator(SimpleVulkanAllocator *allocator);
 
 	void allocate(vk::AccelerationStructureCreateInfoNV &info,
 	              vk::AccelerationStructureNV *          accelerationStructure,
@@ -21,70 +18,19 @@ struct AccelerationStructureAllocator
 
 struct AccelerationStructure
 {
-	AccelerationStructure() {}
-	AccelerationStructure(AccelerationStructureAllocator allocator) :
-	    allocator(allocator)
-	{
-	}
+	AccelerationStructure();
+	AccelerationStructure(AccelerationStructure &&other) noexcept;
 
 	AccelerationStructure(const AccelerationStructure &other) = delete;
-	AccelerationStructure(AccelerationStructure &&other) noexcept :
-	    allocator(other.allocator),
-	    structure(other.structure),
-		info(other.info)
-	{
-		other.structure = nullptr;
-	}
+	AccelerationStructure(AccelerationStructureAllocator allocator);
 
-	~AccelerationStructure()
-	{
-		if (structure) allocator.destroy(structure);
-	}
-
-	void create()
-	{
-		vk::AccelerationStructureCreateInfoNV createInfo(0, info);
-		VkFlags memoryProperties = GPUVisible::flags;
-		allocator.allocate(createInfo, &structure, memoryProperties);
-	}
-
-	size_t getScratchMemorySize()
-	{
-		vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
-		accMemInfo.setAccelerationStructure(structure);
-		accMemInfo.setType(
-		    vk::AccelerationStructureMemoryRequirementsTypeNV::eBuildScratch);
-
-		size_t size =
-		    allocator.allocator->device.getAccelerationStructureMemoryRequirementsNV(
-		        accMemInfo, allocator.allocator->dldi).memoryRequirements.size;
-
-		if (info.flags &
-		    vk::BuildAccelerationStructureFlagBitsNV::eAllowUpdate) {
-			accMemInfo.setType(
-			    vk::AccelerationStructureMemoryRequirementsTypeNV::
-			        eUpdateScratch);
-
-			size = std::max(size,
-			                allocator.allocator->device
-			                    .getAccelerationStructureMemoryRequirementsNV(
-			                        accMemInfo, allocator.allocator->dldi)
-			                    .memoryRequirements.size);
-		}
-
-		return size;
-	}
-
+	~AccelerationStructure();
 	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
 
-	AccelerationStructure &operator=(AccelerationStructure &&other)
-	{
-		allocator       = other.allocator;
-		structure       = other.structure;
-		info            = other.info;
-		other.structure = nullptr;
-		return *this;
-	}
+	AccelerationStructure &operator=(AccelerationStructure &&other);
+
+	void   create();
+	size_t getScratchMemorySize();
 
 	AccelerationStructureAllocator  allocator;
 	vk::AccelerationStructureNV     structure;
