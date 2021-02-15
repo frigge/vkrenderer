@@ -152,9 +152,6 @@ struct RenderPassNode;
 
 struct AssetNode : Node
 {
-	void initGeometry(Graph *graph, Renderer *renderer);
-	void init(Graph *graph, Renderer *renderer);
-
 	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -194,7 +191,7 @@ struct AssetNode : Node
 	vk::IndexType         indexType{vk::IndexType::eUint32};
 
 	// TODO move all Buffers to BufferNodes to make it more consistent
-	Buffer   indirectBuffer;
+	uint32_t indirectBufferIdx;
 	uint32_t objectCount{1};
 };
 

@@ -11,12 +11,20 @@ struct Attachment
 	vk::AttachmentReference   ref;
 };
 
+enum class ClearValueType
+{
+	DontCare,
+	Load,
+	Clear
+};
+
 struct ClearValues
 {
-	glm::vec4 color{0};
-	float     depth{1};
-	uint32_t  stencil{0};
-	bool      clear{false};
+	glm::vec4      color{0};
+	float          depth{1};
+	uint32_t       stencil{0};
+	bool           clear_color{false};
+	ClearValueType clear_depth{ClearValueType::DontCare};
 };
 
 struct Framebuffer
