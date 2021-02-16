@@ -262,11 +262,13 @@ private:
 	bool renormalizeOrigins_;
 };
 
-geometryloader::Scene geometryloader::load(std::string filename,
+namespace geometryloader
+{
+Scene load(std::string filename,
                                            bool        applyTransformations,
                                            bool        renormalizeOrigins)
 {
-	AssimpImporter importer(
-	    filename, applyTransformations, renormalizeOrigins);
+	AssimpImporter importer(filename, applyTransformations, renormalizeOrigins);
 	return importer.import();
+}
 }
