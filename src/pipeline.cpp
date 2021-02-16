@@ -297,10 +297,12 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	//TODO configure the scissor and viewport state (scissor,
 	//viewport, viewportState in /lib/vkrenderer/pipeline.h)
 	//@EXERCISE
-	scissors.resize(1);
-	viewports.resize(1);
-	scissors[0].setExtent({width, height});
-	viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
+	if(scissors.empty() || viewports.empty()) {
+		scissors.resize(1);
+		viewports.resize(1);
+		scissors[0].setExtent({width, height});
+		viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
+	}
 	viewportState.setViewportCount(1)
 	    .setPViewports(viewports.begin())
 	    .setScissorCount(1)
@@ -318,13 +320,16 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	cmd.bindPipeline(bindPoint, pipeline);
 	// <==
 
-	//TODO set the viewport and the scissor
+	// TODO Update ViewportState to match current set
+    viewportState.setPViewports(viewports.begin());
+    viewportState.setViewportCount(viewports.size());
+    viewportState.setPScissors(scissors.begin());
+    viewportState.setScissorCount(scissors.size());
+
+	//TODO set the viewport and the scissor for this command buffer
 	//@EXERCISE
-	vk::Rect2D scissor;
-	scissor.setExtent({width, height});
-	vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};
-	cmd.setViewport(0, {viewport});
-	cmd.setScissor(0, {scissor});
+    cmd.setViewport(0,  viewports.size(), viewports.begin());
+    cmd.setScissor(0, viewports.size(), scissors.begin());
 	// <==
 }
 
