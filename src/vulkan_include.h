@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef linux
+#if defined(linux) || defined(__APPLE__)
 #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)
 #include <Windows.h>

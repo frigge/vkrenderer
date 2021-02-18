@@ -99,7 +99,7 @@ namespace geometryloader
 {
 struct Scene
 {
-	std::vector<Material>            materials;
+	std::vector<Material>    materials;
 	std::vector<std::string> material_names;
 
 	std::vector<PBRTextureFileNames> textures;

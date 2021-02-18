@@ -9,10 +9,20 @@ if (WIN32)
 	add_definitions(-DNOMINMAX -DWIN32_LEAN_AND_MEAN /MP)
 endif()
 
-find_package(Vulkan REQUIRED)
+if (APPLE)
+  set(MOLTENVK_REPO_DIR $ENV{MOLTENVK_REPO_DIR} CACHE PATH "MoltenVK Directory")
+  set(Vulkan_INCLUDE_DIR ${MOLTENVK_REPO_DIR}/MoltenVK/include/)
 
-# add glm packaged version, but don't sweat it if it's not there
-find_package(glm QUIET)
+  find_library(Vulkan_LIBRARY libvulkan.1.dylib PATHS $ENV{VULKAN_SDK}/lib REQUIRED)
+  set(Vulkan_LIBRARIES ${Vulkan_LIBRARY})
+
+  message("MoltenVK repo dir: " ${MOLTENVK_REPO_DIR})
+  message("Vulkan include dir: " ${Vulkan_INCLUDE_DIR})
+  message("Vulkan library: " ${Vulkan_LIBRARIES})
+else ()
+  find_package(Vulkan REQUIRED )
+  find_package(glm QUIET)
+endif()
 
 set(files
   src/accelerationstructure.cpp
@@ -63,9 +73,6 @@ endif()
 if (UNIX)
 set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
 endif()
-
-
-message("Vulkan_LIBRARIES = ${Vulkan_LIBRARIES}")
 
 target_include_directories(vkr PUBLIC
   libs/include

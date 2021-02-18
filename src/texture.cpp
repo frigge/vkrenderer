@@ -95,6 +95,26 @@ struct TextureUncompressed : public Texture
 				exit(EXIT_FAILURE);
 			}
 			}
+		} else if (type == ImageType::SHORT) {
+            size = w * h * channels * 2;
+            switch (channels) {
+            case 3: {
+                format = VK_FORMAT_R16G16B16_UNORM;
+                break;
+            }
+            case 4: {
+                format = VK_FORMAT_R16G16B16A16_UNORM;
+                break;
+            }
+            default: {
+                fprintf(stderr,
+                        "ERROR: other numbers of channels are not yet "
+                        "supported for 16bit images(%i)\n",
+                        channels);
+                assert(false);
+                exit(EXIT_FAILURE);
+            }
+            }
 		} else if (type == ImageType::BYTE) {
 			size = w * h * channels;
 			switch (channels) {
@@ -116,8 +136,12 @@ struct TextureUncompressed : public Texture
 			}
 			}
 		}
+		//needs to be copied over because windows needs aligned_free
+		//for aligned_alloc memory
+		tx.resize(size);
+		memcpy(tx.begin(), data, size);
+        free(data);
 
-		tx.take(data, size);
 		mipmapSizes.add(uint32_t(size));
 		mipmapWidth.add(w);
 		mipmapHeight.add(h);
