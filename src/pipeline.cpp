@@ -83,11 +83,14 @@ void Pipeline::init(Device &                             device,
 	//necessary info is present in the 'shaders' vector.
 	//@EXERCISE
 	for (auto &shader : shaders) {
-		shaderStages.emplace_back();
-		shaderStages.back()
-		    .setStage(shader.stages)
-		    .setModule(shader.module)
-		    .setPName(shader.entry.data());
+		shaderStages.add(
+		    vk::PipelineShaderStageCreateInfo()
+		        .setStage(shader.stages)
+		        .setModule(shader.module)
+		        .setPName(shader.entry.data())
+		        .setPSpecializationInfo(shader.specializationInfo.dataSize > 0
+		                                    ? &shader.specializationInfo
+		                                    : nullptr));
 	}
 	//<==
 }
@@ -203,7 +206,7 @@ void RaytracingPipeline::init(
 	}
 	vk::RayTracingPipelineCreateInfoNV createInfo;
 	createInfo.setStageCount(shaderStages.size())
-	    .setPStages(shaderStages.data())
+	    .setPStages(shaderStages.begin())
 		.setMaxRecursionDepth(maxRecursionDepth)
 		.setGroupCount(shaderGroups.size())
 		.setPGroups(shaderGroups.data())
@@ -404,7 +407,7 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	//TODO fill the createInfo structure and create the graphics pipeline
 	//@EXERCISE
 	createInfo.setStageCount(shaderStages.size())
-	    .setPStages(shaderStages.data())
+	    .setPStages(shaderStages.begin())
 	    .setPVertexInputState(&vertexInputInfo)
 	    .setPInputAssemblyState(&inputAssembly)
 	    .setPViewportState(&viewportState)

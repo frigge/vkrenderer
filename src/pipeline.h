@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -34,6 +35,7 @@ struct Pipeline
 		vk::ShaderModule        module;
 		vk::ShaderStageFlagBits stages;
 		std::string             entry;
+		vk::SpecializationInfo  specializationInfo;
 	};
 
 	Pipeline& operator=(Pipeline &&other);
@@ -45,13 +47,13 @@ struct Pipeline
 
 	void addConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
-	vk::Device                                     device;
-	vk::UniquePipelineLayout                       pipelineLayout;
-	vk::Pipeline                                   pipeline;
-	vk::PipelineBindPoint                          bindPoint;
-	Array<ShaderInfo>                              shaders;
-	Array<vk::PushConstantRange>                   pushConstants;
-	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
+	vk::Device                               device;
+	vk::UniquePipelineLayout                 pipelineLayout;
+	vk::Pipeline                             pipeline;
+	vk::PipelineBindPoint                    bindPoint;
+	Array<ShaderInfo>                        shaders;
+	Array<vk::PushConstantRange>             pushConstants;
+	Array<vk::PipelineShaderStageCreateInfo> shaderStages;
 };
 
 struct ComputePipeline : Pipeline
