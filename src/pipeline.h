@@ -32,10 +32,11 @@ struct Pipeline
 
 	struct ShaderInfo
 	{
-		vk::ShaderModule        module;
-		vk::ShaderStageFlagBits stages;
-		std::string             entry;
-		vk::SpecializationInfo  specializationInfo;
+		vk::ShaderModule                  module;
+		vk::ShaderStageFlagBits           stages;
+		std::string                       entry;
+		vk::SpecializationInfo            specializationInfo;
+		Array<vk::SpecializationMapEntry> specializationMap;
 	};
 
 	Pipeline& operator=(Pipeline &&other);
@@ -45,7 +46,7 @@ struct Pipeline
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 
-	void addConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
+	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
 	vk::Device                               device;
 	vk::UniquePipelineLayout                 pipelineLayout;

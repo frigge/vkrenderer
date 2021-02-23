@@ -954,11 +954,15 @@ void PipelineNode::init(Graph *   graph,
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
 
-		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry.begin()});
+		p->shaders.add({*module.module,
+		                shaderInfo.stage,
+		                shaderInfo.entry.begin(),
+		                shaderInfo.specializationInfo,
+		                shaderInfo.specializationMap});
 	}
 
 	for (auto pc : pushConstants)
-		p->addConstant(pc.size, pc.shaderStages);
+		p->addPushConstant(pc.size, pc.shaderStages);
 }
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)

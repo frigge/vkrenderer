@@ -293,9 +293,11 @@ struct PipelineNode : Node
 
 	struct ShaderInfo
 	{
-		uint32_t                idx;
-		vk::ShaderStageFlagBits stage;
-		String                  entry;
+		uint32_t                          idx;
+		vk::ShaderStageFlagBits           stage;
+		String                            entry;
+		vk::SpecializationInfo            specializationInfo;
+		Array<vk::SpecializationMapEntry> specializationMap;
 	};
 	Array<ShaderInfo> shaders;
 	BlendFactors      colorBlendFactors;

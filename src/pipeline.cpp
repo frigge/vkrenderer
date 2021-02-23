@@ -83,14 +83,17 @@ void Pipeline::init(Device &                             device,
 	//necessary info is present in the 'shaders' vector.
 	//@EXERCISE
 	for (auto &shader : shaders) {
-		shaderStages.add(
-		    vk::PipelineShaderStageCreateInfo()
-		        .setStage(shader.stages)
-		        .setModule(shader.module)
-		        .setPName(shader.entry.data())
-		        .setPSpecializationInfo(shader.specializationInfo.dataSize > 0
-		                                    ? &shader.specializationInfo
-		                                    : nullptr));
+		shaderStages.add(vk::PipelineShaderStageCreateInfo()
+		                     .setStage(shader.stages)
+		                     .setModule(shader.module)
+		                     .setPName(shader.entry.data()));
+		if (!shader.specializationMap.empty()) {
+			shader.specializationInfo
+			    .setMapEntryCount(shader.specializationMap.size())
+			    .setPMapEntries(shader.specializationMap.begin());
+			shaderStages.last().setPSpecializationInfo(
+			    &shader.specializationInfo);
+		}
 	}
 	//<==
 }
@@ -114,7 +117,7 @@ void Pipeline::bind(vk::CommandBuffer cmd)
 //of ~256 bytes !!. To use it, you have to specify the offset and size
 //into this range for each shader stage you want to use a push
 //constant in.
-void Pipeline::addConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
+void Pipeline::addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 {
 	uint32_t offset{0};
 	//TODO if there are elements in the pushConstants Array, compute
