@@ -161,9 +161,9 @@ struct AssetNode : Node
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer *            renderer,
-	                       const std::vector<T> &data,
-	                       Buffer &              buffer)
+	static void uploadData(Renderer *      renderer,
+	                       const Array<T> &data,
+	                       Buffer &        buffer)
 	{
 		if (!data.size()) return;
 		StagingBuffer stagingBuffer(
@@ -172,7 +172,7 @@ struct AssetNode : Node
 
 		{
 			BufferMapper mapper(stagingBuffer);
-			std::memcpy(mapper.data, data.data(), buffer.info.size);
+			std::memcpy(mapper.data, data.begin(), buffer.info.size);
 		}
 
 		{
