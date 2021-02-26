@@ -161,7 +161,7 @@ void RenderPass::setDepthAttachment()
 	    .setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
 	    // TODO pass depth image format
 	    .setFormat(vk::Format::eD32Sfloat)
-	    .setStoreOp(vk::AttachmentStoreOp::eDontCare);
+	    .setStoreOp(vk::AttachmentStoreOp::eStore);
 
 	switch (clearSettings.clear_depth) {
 	case ClearValueType::DontCare:

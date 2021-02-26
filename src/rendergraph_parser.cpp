@@ -764,19 +764,20 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 
 			else if (kv.key == "cleardepth") {
 				kv.value_parser.str = kv.value;
+				renderPassNode.clearSettings.clear_depth =
+				    ClearValueType::DontCare;
 				auto token = parse_next_token(kv.value_parser);
 				if (token.type == Token::Type::Number) {
 					renderPassNode.clearSettings.depth =
 					    std::atof(String(token.str).begin());
+					renderPassNode.clearSettings.clear_depth =
+					    ClearValueType::Clear;
 				} else if (token.type == Token::Type::Name) {
 					if (token.str == "load") {
 						renderPassNode.clearSettings.clear_depth =
 						    ClearValueType::Load;
 					}
 				}
-
-				renderPassNode.clearSettings.clear_depth =
-				    ClearValueType::Clear;
 			}
 
 			else if (kv.key == "enabled") {
