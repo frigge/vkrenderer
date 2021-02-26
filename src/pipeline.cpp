@@ -327,15 +327,18 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	// <==
 
 	// TODO Update ViewportState to match current set
-    viewportState.setPViewports(viewports.begin());
-    viewportState.setViewportCount(viewports.size());
-    viewportState.setPScissors(scissors.begin());
-    viewportState.setScissorCount(scissors.size());
+	uint32_t viewportCount = numViewports ? numViewports : viewports.size() - viewportOffset;
+	uint32_t scissorCount = numScissors ? numScissors : scissors.size() - scissorOffset;
+
+    viewportState.setPViewports(viewports.begin() + viewportOffset);
+    viewportState.setViewportCount(viewportCount);
+    viewportState.setPScissors(scissors.begin() + scissorOffset);
+    viewportState.setScissorCount(scissorCount);
 
 	//TODO set the viewport and the scissor for this command buffer
 	//@EXERCISE
-    cmd.setViewport(0,  viewports.size(), viewports.begin());
-    cmd.setScissor(0, viewports.size(), scissors.begin());
+    cmd.setViewport(0,  viewportCount, viewports.begin() + viewportOffset);
+    cmd.setScissor(0, viewportCount, scissors.begin() + scissorOffset);
 	// <==
 }
 

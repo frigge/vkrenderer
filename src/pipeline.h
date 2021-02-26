@@ -144,5 +144,9 @@ struct GraphicsPipeline : Pipeline
 	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
 	Array<vk::Viewport>                                viewports;
 	Array<vk::Rect2D>                                  scissors;
+	uint32_t                                           viewportOffset   = 0;
+	uint32_t                                           numViewports     = 0;
+	uint32_t                                           scissorOffset    = 0;
+	uint32_t                                           numScissors      = 0;
 	Array<vk::DynamicState>                            dynamicState;
 };
