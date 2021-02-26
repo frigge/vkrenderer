@@ -2,9 +2,6 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 
-#include <stdexcept>
-#include <string>
-
 #include "debug_helper.h"
 
 #include "assimploader.h"
@@ -12,9 +9,9 @@
 class AssimpImporter
 {
 public:
-	AssimpImporter(std::string filename,
-	               bool        applyTransformations,
-	               bool        renormalizeOrigins) :
+	AssimpImporter(String filename,
+	               bool   applyTransformations,
+	               bool   renormalizeOrigins) :
 	    filename_(filename),
 	    applyTransformations_(applyTransformations),
 	    renormalizeOrigins_(renormalizeOrigins)
@@ -29,9 +26,11 @@ public:
 		             aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
 		             aiProcess_Triangulate | aiProcess_FixInfacingNormals;
 
-		scene = importer.ReadFile(filename_, flags);
-		if (!scene)
-			throw std::runtime_error("could not open file " + filename_);
+		scene = importer.ReadFile(filename_.begin(), flags);
+		if (!scene) {
+			fprintf(stderr, "could not open file %s\n", filename_.begin());
+			exit(EXIT_FAILURE);
+		}
 
 		impscene.materials.resize(scene->mNumMaterials);
 		impscene.textures.resize(scene->mNumMaterials);
@@ -67,7 +66,7 @@ private:
 	{
 		for (int i = 0; i < n->mNumMeshes; ++i) {
 			auto*       mesh = scene->mMeshes[n->mMeshes[i]];
-			std::string name;
+			String name;
 			if (n->mNumMeshes > 1) {
 				String strname;
 				strname.format("%s_mesh%i", n->mName.C_Str(), i);
@@ -84,7 +83,7 @@ private:
 		}
 	}
 
-	void parseMesh(aiMesh* aim, glm::mat4 trans, std::string name)
+	void parseMesh(aiMesh* aim, glm::mat4 trans, String name)
 	{
 		auto& uvs    = impscene.meshData.perVertex.uvs;
 		auto& verts  = impscene.meshData.perVertex.positions;
@@ -106,24 +105,24 @@ private:
 		auto& tangents = impscene.meshData.perVertex.tangents;
 		auto& polygons = impscene.meshData.perTriangle.indices;
 
-		impscene.meshData.perMesh.firstIndex.push_back(polygons.size());
-		impscene.meshData.perMesh.firstVertex.push_back(offset);
-		impscene.meshData.perMesh.vertexCnt.push_back(aim->mNumVertices);
-		impscene.meshData.perMesh.triangleCnt.push_back(aim->mNumFaces);
+		impscene.meshData.perMesh.firstIndex.add(polygons.size());
+		impscene.meshData.perMesh.firstVertex.add(offset);
+		impscene.meshData.perMesh.vertexCnt.add(aim->mNumVertices);
+		impscene.meshData.perMesh.triangleCnt.add(aim->mNumFaces);
 
 		impscene.meshData.meshMap.insert(
-		    name.c_str(), impscene.meshData.perMesh.names.size());
-		impscene.meshData.perMesh.names.push_back(name);
+		    name.begin(), impscene.meshData.perMesh.names.size());
+		impscene.meshData.perMesh.names.add(name);
 
 		verts.resize(offset + aim->mNumVertices);
 		normals.resize(offset + aim->mNumVertices);
 		tangents.resize(offset + aim->mNumVertices);
 
 		if (applyTransformations_) {
-			impscene.meshData.perMesh.transformations.push_back(glm::mat4(1));
+			impscene.meshData.perMesh.transformations.add(glm::mat4(1));
 		}
 		else {
-			impscene.meshData.perMesh.transformations.push_back(trans);
+			impscene.meshData.perMesh.transformations.add(trans);
 		}
 
 		glm::vec3 origin(0);
@@ -163,58 +162,64 @@ private:
 			}
 		}
 
-		auto translation = impscene.meshData.perMesh.transformations.back()[3].xyz();
+		auto translation = impscene.meshData.perMesh.transformations.last()[3].xyz();
 		translation += (trans * glm::vec4(origin, 1)).xyz();
-		impscene.meshData.perMesh.transformations.back()[3] = glm::vec4(translation, 1);
+		impscene.meshData.perMesh.transformations.last()[3] = glm::vec4(translation, 1);
 
 		for (int i = 0; i < aim->mNumFaces; ++i) {
 			auto& face = aim->mFaces[i];
 			if (face.mNumIndices != 3) continue;
-			polygons.push_back(offset + face.mIndices[0]);
-			polygons.push_back(offset + face.mIndices[1]);
-			polygons.push_back(offset + face.mIndices[2]);
-			impscene.meshData.perTriangle.materials.push_back(aim->mMaterialIndex);
+			polygons.add(offset + face.mIndices[0]);
+			polygons.add(offset + face.mIndices[1]);
+			polygons.add(offset + face.mIndices[2]);
+			impscene.meshData.perTriangle.materials.add(aim->mMaterialIndex);
 		}
 	}
 
-	std::string getTexture(aiMaterial* aim, aiTextureType t)
+	String getTexture(aiMaterial* aim, aiTextureType t)
 	{
 		if (aim->GetTextureCount(t)) {
 			aiString path;
 			if (aim->GetTexture(t, 0, &path) == AI_SUCCESS) {
-				std::string ret = path.C_Str();
+				String ret = path.C_Str();
 				return ret;
 			}
 		}
 		return "";
 	}
 
-	std::string cleanFilename(std::string filename)
+	String cleanFilename(String filename)
 	{
-		auto pos = filename.find("\\");
-		while (pos != std::string::npos) {
-			filename.replace(pos, 1, "/");
-			pos = filename.find("\\");
+		size_t pos;
+		while ((pos = StringView(filename).find("\\")) < filename.size()) {
+			filename.replace("\\", "/");
 		}
 		return filename;
 	}
 
 	PBRTextureFileNames parseTextures(aiMaterial *aim)
 	{
-		std::string path = filename_.substr(0, filename_.find_last_of('/') + 1);
+		StringView path = StringView(filename_);
+		size_t end = 0;
+		while (
+		    (end =
+		         StringView(path.begin() + end, path.size() - end).find("/")) <
+		    filename_.size()) {
+			path = StringView(path.begin(), end);
+		}
 		PBRTextureFileNames  textures;
 		auto        albedo    = getTexture(aim, aiTextureType_DIFFUSE);
 		auto        emit      = getTexture(aim, aiTextureType_EMISSIVE);
 		auto        specular  = getTexture(aim, aiTextureType_SPECULAR);
 		auto        normal    = getTexture(aim, aiTextureType_NORMALS);
 		auto        roughness = getTexture(aim, aiTextureType_SHININESS);
-		if (!albedo.empty()) textures.albedo = cleanFilename(path + albedo);
-		if (!emit.empty()) textures.emit = cleanFilename(path + emit);
+		if (!albedo.empty()) textures.albedo = cleanFilename((path + albedo).build());
+		if (!emit.empty()) textures.emit = cleanFilename((path + emit).build());
 		if (!specular.empty())
-			textures.specular = cleanFilename(path + specular);
-		if (!normal.empty()) textures.normal = cleanFilename(path + normal);
+			textures.specular = cleanFilename((path + specular).build());
+		if (!normal.empty()) textures.normal = cleanFilename((path + normal).build());
 		if (!roughness.empty())
-			textures.roughness = cleanFilename(path + roughness);
+			textures.roughness = cleanFilename((path + roughness).build());
 		return textures;
 	}
 
@@ -235,7 +240,7 @@ private:
 
 		aiString ainame;
 		aim->Get(AI_MATKEY_NAME, ainame);
-		std::string name(ainame.C_Str());
+		String name(ainame.C_Str());
 		// fmt::printf("material name: %s, size: %i, aiString struct size: %i\n",
 		//             name,
 		//             ainame.length,
@@ -255,18 +260,16 @@ private:
 		impscene.textures[idx] = parseTextures(aim);
 	}
 
-	std::string           filename_;
+	String                filename_;
 	geometryloader::Scene impscene;
 	const aiScene *       scene{nullptr};
-	bool applyTransformations_;
-	bool renormalizeOrigins_;
+	bool                  applyTransformations_;
+	bool                  renormalizeOrigins_;
 };
 
 namespace geometryloader
 {
-Scene load(std::string filename,
-                                           bool        applyTransformations,
-                                           bool        renormalizeOrigins)
+Scene load(String filename, bool applyTransformations, bool renormalizeOrigins)
 {
 	AssimpImporter importer(filename, applyTransformations, renormalizeOrigins);
 	return importer.import();

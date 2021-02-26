@@ -451,7 +451,9 @@ void Device::setupDevice()
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
+	#ifndef __APPLE__
 	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
+	#endif
 	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
