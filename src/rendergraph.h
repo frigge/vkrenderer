@@ -387,15 +387,15 @@ struct Graph
 
 	void buildDependencyList();
 
-	VertexAttributeNode &      getVertexAttributeNode(const char *name);
-	AssetNode &                getAssetNode(const char *name);
-	RenderPassNode &           getRenderPassNode(const char *name);
-	BufferNode &               getBufferNode(const char *name);
-	ShaderNode &               getShaderNode(const char *name);
-	ImageNode &                getImageNode(const char *name);
-	PipelineNode &             getPipelineNode(const char *name);
-	DescriptorSetNode &        getDescriptorSetNode(const char *name);
-	AccelerationStructureNode &getAccelerationStructureNode(const char *name);
+	VertexAttributeNode &      getVertexAttributeNode(const String &name);
+	AssetNode &                getAssetNode(const String &name);
+	RenderPassNode &           getRenderPassNode(const String &name);
+	BufferNode &               getBufferNode(const String &name);
+	ShaderNode &               getShaderNode(const String &name);
+	ImageNode &                getImageNode(const String &name);
+	PipelineNode &             getPipelineNode(const String &name);
+	DescriptorSetNode &        getDescriptorSetNode(const String &name);
+	AccelerationStructureNode &getAccelerationStructureNode(const String &name);
 
 	//TODO replace hashmaps and Arrays with ordered_hashmap, which
 	//combines both
