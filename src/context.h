@@ -6,8 +6,9 @@
 #include "swapchain.h"
 #include "str.h"
 
-typedef bool (*get_device_extensions_fn)(VkPhysicalDevice physicalDevice,
-                                         Array<String> &  deviceExtensionsOut);
+typedef bool (*get_device_extensions_fn)(
+    vk::PhysicalDevice          physicalDevice,
+    Array<String> &             deviceExtensionsOut);
 
 struct Device;
 
@@ -42,23 +43,30 @@ struct SubmissionQueueElement
 struct Device
 {
 	static VKAPI_ATTR VkBool32 VKAPI_CALL
-	                           debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
-	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
-	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
-	                                         void *                                      pUserData);
-	Device(Array<String> const &            instanceExtensions,
-	       Array<get_device_extensions_fn> const &deviceExtensionsCallbacks);
+	debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
+	              VkDebugUtilsMessageTypeFlagsEXT             messageType,
+	              const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
+	              void *                                      pUserData);
+	Device(Array<String> const &       instanceExtensions,
+	       vk::PhysicalDeviceFeatures &deviceFeatures);
 	~Device();
 
-	void     checkAvailableExtensions();
-	void     initAllocator();
-	void     setupDebugCallback();
+	// second stage to call after physical device extensions have been queried
+	void finishLogicalCreation(
+	    Array<String> const &             deviceExtensions,
+	    vk::PhysicalDeviceFeatures const &deviceFeatures);
+
+	void checkAvailableExtensions();
+	void initAllocator();
+	void setupDebugCallback();
 
 	void submit(const SubmissionQueueElement &element);
 
-	vk::PresentModeKHR   getPresentMode();
+	vk::PresentModeKHR getPresentMode();
 
-	void setupDevice(Array<get_device_extensions_fn> const& deviceExtensionCallbacks);
+	void setupPhysicalDevice(vk::PhysicalDeviceFeatures &deviceFeatures);
+	void setupDevice(Array<String> const &             deviceExtension,
+	                 vk::PhysicalDeviceFeatures const &deviceFeatures);
 	void reset();
 	void resize();
 
@@ -69,19 +77,19 @@ struct Device
 
 	void setupCommandPool();
 
-	//private methods
+	// private methods
 	void setupDescriptorPool();
 
 	VulkanFunctions functions;
 
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
-	//member data
+	// member data
 	Array<const char *> layers;
 
 	vk::Instance instance;
 
-	vk::DispatchLoaderDynamic dldi;
+	vk::DispatchLoaderDynamic  dldi;
 	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	vk::SurfaceKHR surface;
@@ -106,13 +114,13 @@ struct Device
 	vk::Queue graphicsQueue;
 	vk::Queue presentQueue;
 
-	SimpleVulkanAllocator  simple_allocator;
-	VmaAllocator           vma_allocator;
+	SimpleVulkanAllocator simple_allocator;
+	VmaAllocator          vma_allocator;
 
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
 
-	hashset<String>     supportedDeviceExtensions;
+	hashset<String> supportedDeviceExtensions;
 #ifdef DEBUG
 	hashmap<String, hashset<String>> validation_errors;
 #endif

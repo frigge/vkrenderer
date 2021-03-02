@@ -380,9 +380,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 	return VK_FALSE;
 }
 
-Device::Device(
-    Array<String> const &                  instanceExtensions,
-    Array<get_device_extensions_fn> const &deviceExtensionsCallbacks) :
+Device::Device(Array<String> const &       instanceExtensions,
+               vk::PhysicalDeviceFeatures &deviceFeatures) :
     defaultDeviceIdx(0)
 {
 	appInfo.setPApplicationName("mtstudio")
@@ -390,15 +389,7 @@ Device::Device(
 	    .setApiVersion(VK_API_VERSION_1_2);
 	instance = create_instance(appInfo, layers, instanceExtensions);
 
-	setupDevice(deviceExtensionsCallbacks);
-	dldi.init(instance, dev);
-
-#ifdef DEBUG
-	setupDebugCallback();
-#endif
-
-	initAllocator();
-	setupCommandPool();
+	setupPhysicalDevice(deviceFeatures);
 }
 
 Device::~Device()
@@ -424,18 +415,28 @@ Device::~Device()
 	// instance.destroy();
 }
 
-//@EXERCISE_METHOD 03
-void Device::setupDevice(Array<get_device_extensions_fn> const& deviceExtensionCallbacks)
-{
-	vk::PhysicalDeviceFeatures wantedDeviceFeatures = {};
+void Device::finishLogicalCreation(Array<String> const& deviceExtensions, vk::PhysicalDeviceFeatures const& deviceFeatures) {
+	setupDevice(deviceExtensions, deviceFeatures);
+	dldi.init(instance, dev);
 
-	//TODO enable the multiDrawIndirect (remember
-	//vkCmdDrawIndexedIndirect? doesn't work if the feature is not
-	//enabled). The validation layers (DEBUG mode !!) might tell you
-	//about other features you need to enable here as well.
+#ifdef DEBUG
+	setupDebugCallback();
+#endif
+
+	initAllocator();
+	setupCommandPool();
+}
+
+void Device::setupPhysicalDevice(
+    vk::PhysicalDeviceFeatures &wantedDeviceFeatures)
+{
+	// TODO enable the multiDrawIndirect (remember
+	// vkCmdDrawIndexedIndirect? doesn't work if the feature is not
+	// enabled). The validation layers (DEBUG mode !!) might tell you
+	// about other features you need to enable here as well.
 
 	//@EXERCISE
-	//delete this ==>
+	// delete this ==>
 	wantedDeviceFeatures.multiDrawIndirect              = VK_TRUE;
 	wantedDeviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
 	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
@@ -447,6 +448,11 @@ void Device::setupDevice(Array<get_device_extensions_fn> const& deviceExtensionC
 	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
+}
+
+//@EXERCISE_METHOD 03
+void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::PhysicalDeviceFeatures const& wantedDeviceFeatures)
+{
 	queueFamily    = findSuitableQueueFamily(physicalDevice);
 
 	formatProperties.insert(
@@ -515,15 +521,10 @@ void Device::setupDevice(Array<get_device_extensions_fn> const& deviceExtensionC
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_memory_requirements2");
-	Array<String> tmpExtensions;
-	for (auto f: deviceExtensionCallbacks) {
-		if (f && f(physicalDevice, tmpExtensions)) {
-			for (String const &ext : tmpExtensions) {
-				enableDeviceExtension(supportedDeviceExtensions,
-				                      enabledDeviceExtensions,
-				                      ext.begin());
-			}
-		}
+	
+	for (auto curExt : wantedDeviceExtensions) {
+		enableDeviceExtension(
+		    supportedDeviceExtensions, enabledDeviceExtensions, curExt.begin());
 	}
 	// until here <==
 
