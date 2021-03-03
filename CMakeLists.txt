@@ -21,6 +21,7 @@ if (APPLE)
   message("Vulkan library: " ${Vulkan_LIBRARIES})
 else ()
   find_package(Vulkan REQUIRED )
+  find_package(glm QUIET)
 endif()
 
 set(files
@@ -40,14 +41,15 @@ set(files
   src/vkallocator.cpp
   )
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-  message("Debug Build")
-  add_definitions("-O0 -DDEBUG")
+# This shouldn't be done, what's wrong with CMAKE_CXX_FLAGS_DEBUG?
+# Also not cross-platform compatible
+# if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+#   message("Debug Build")
+#   add_definitions("-O0 -DDEBUG")
   # add_definitions("-DTRACY_ENABLE")
 	# set(tracy_files
 	# libs/tracy/TracyClient.cpp)
-
-endif()
+# endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
 
@@ -60,7 +62,13 @@ endif()
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 
-target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+if (${glm_FOUND})
+  # If we have the packaged version of glm
+  target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
+else()
+  # Let's hope it's somewhere in the include path
+  target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+endif()
 
 if (UNIX)
 set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
