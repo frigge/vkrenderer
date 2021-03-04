@@ -201,12 +201,11 @@ private:
 	{
 		StringView path = StringView(filename_);
 		size_t end = 0;
-		while (
-		    (end =
-		         StringView(path.begin() + end, path.size() - end).find("/")) <
-		    filename_.size()) {
-			path = StringView(path.begin(), end);
+		size_t next = 0;
+		while ((next = StringView(filename_.begin() + end, filename_.size() - end).find("/")) < filename_.size()) {
+			end += next + 1;
 		}
+		path = StringView(filename_.begin(), end);
 		PBRTextureFileNames  textures;
 		auto        albedo    = getTexture(aim, aiTextureType_DIFFUSE);
 		auto        emit      = getTexture(aim, aiTextureType_EMISSIVE);
