@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -31,9 +32,11 @@ struct Pipeline
 
 	struct ShaderInfo
 	{
-		vk::ShaderModule        module;
-		vk::ShaderStageFlagBits stages;
-		std::string             entry;
+		vk::ShaderModule                  module;
+		vk::ShaderStageFlagBits           stages;
+		std::string                       entry;
+		vk::SpecializationInfo            specializationInfo;
+		Array<vk::SpecializationMapEntry> specializationMap;
 	};
 
 	Pipeline& operator=(Pipeline &&other);
@@ -43,15 +46,15 @@ struct Pipeline
 	void init(Device &                             device,
 	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
 
-	void addConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
+	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
-	vk::Device                                     device;
-	vk::UniquePipelineLayout                       pipelineLayout;
-	vk::Pipeline                                   pipeline;
-	vk::PipelineBindPoint                          bindPoint;
-	Array<ShaderInfo>                              shaders;
-	Array<vk::PushConstantRange>                   pushConstants;
-	std::vector<vk::PipelineShaderStageCreateInfo> shaderStages;
+	vk::Device                               device;
+	vk::UniquePipelineLayout                 pipelineLayout;
+	vk::Pipeline                             pipeline;
+	vk::PipelineBindPoint                    bindPoint;
+	Array<ShaderInfo>                        shaders;
+	Array<vk::PushConstantRange>             pushConstants;
+	Array<vk::PipelineShaderStageCreateInfo> shaderStages;
 };
 
 struct ComputePipeline : Pipeline
@@ -141,5 +144,9 @@ struct GraphicsPipeline : Pipeline
 	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
 	Array<vk::Viewport>                                viewports;
 	Array<vk::Rect2D>                                  scissors;
+	uint32_t                                           viewportOffset   = 0;
+	uint32_t                                           numViewports     = 0;
+	uint32_t                                           scissorOffset    = 0;
+	uint32_t                                           numScissors      = 0;
 	Array<vk::DynamicState>                            dynamicState;
 };

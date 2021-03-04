@@ -83,11 +83,17 @@ void Pipeline::init(Device &                             device,
 	//necessary info is present in the 'shaders' vector.
 	//@EXERCISE
 	for (auto &shader : shaders) {
-		shaderStages.emplace_back();
-		shaderStages.back()
-		    .setStage(shader.stages)
-		    .setModule(shader.module)
-		    .setPName(shader.entry.data());
+		shaderStages.add(vk::PipelineShaderStageCreateInfo()
+		                     .setStage(shader.stages)
+		                     .setModule(shader.module)
+		                     .setPName(shader.entry.data()));
+		if (!shader.specializationMap.empty()) {
+			shader.specializationInfo
+			    .setMapEntryCount(shader.specializationMap.size())
+			    .setPMapEntries(shader.specializationMap.begin());
+			shaderStages.last().setPSpecializationInfo(
+			    &shader.specializationInfo);
+		}
 	}
 	//<==
 }
@@ -111,7 +117,7 @@ void Pipeline::bind(vk::CommandBuffer cmd)
 //of ~256 bytes !!. To use it, you have to specify the offset and size
 //into this range for each shader stage you want to use a push
 //constant in.
-void Pipeline::addConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
+void Pipeline::addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 {
 	uint32_t offset{0};
 	//TODO if there are elements in the pushConstants Array, compute
@@ -203,7 +209,7 @@ void RaytracingPipeline::init(
 	}
 	vk::RayTracingPipelineCreateInfoNV createInfo;
 	createInfo.setStageCount(shaderStages.size())
-	    .setPStages(shaderStages.data())
+	    .setPStages(shaderStages.begin())
 		.setMaxRecursionDepth(maxRecursionDepth)
 		.setGroupCount(shaderGroups.size())
 		.setPGroups(shaderGroups.data())
@@ -297,10 +303,12 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	//TODO configure the scissor and viewport state (scissor,
 	//viewport, viewportState in /lib/vkrenderer/pipeline.h)
 	//@EXERCISE
-	scissors.resize(1);
-	viewports.resize(1);
-	scissors[0].setExtent({width, height});
-	viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
+	if(scissors.empty() || viewports.empty()) {
+		scissors.resize(1);
+		viewports.resize(1);
+		scissors[0].setExtent({width, height});
+		viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
+	}
 	viewportState.setViewportCount(1)
 	    .setPViewports(viewports.begin())
 	    .setScissorCount(1)
@@ -318,13 +326,19 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 	cmd.bindPipeline(bindPoint, pipeline);
 	// <==
 
-	//TODO set the viewport and the scissor
+	// TODO Update ViewportState to match current set
+	uint32_t viewportCount = numViewports ? numViewports : viewports.size() - viewportOffset;
+	uint32_t scissorCount = numScissors ? numScissors : scissors.size() - scissorOffset;
+
+    viewportState.setPViewports(viewports.begin() + viewportOffset);
+    viewportState.setViewportCount(viewportCount);
+    viewportState.setPScissors(scissors.begin() + scissorOffset);
+    viewportState.setScissorCount(scissorCount);
+
+	//TODO set the viewport and the scissor for this command buffer
 	//@EXERCISE
-	vk::Rect2D scissor;
-	scissor.setExtent({width, height});
-	vk::Viewport viewport{0, 0, float(width), float(height), 0.0f, 1.f};
-	cmd.setViewport(0, {viewport});
-	cmd.setScissor(0, {scissor});
+    cmd.setViewport(0,  viewportCount, viewports.begin() + viewportOffset);
+    cmd.setScissor(0, viewportCount, scissors.begin() + scissorOffset);
 	// <==
 }
 
@@ -404,7 +418,7 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	//TODO fill the createInfo structure and create the graphics pipeline
 	//@EXERCISE
 	createInfo.setStageCount(shaderStages.size())
-	    .setPStages(shaderStages.data())
+	    .setPStages(shaderStages.begin())
 	    .setPVertexInputState(&vertexInputInfo)
 	    .setPInputAssemblyState(&inputAssembly)
 	    .setPViewportState(&viewportState)

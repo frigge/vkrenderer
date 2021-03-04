@@ -152,9 +152,6 @@ struct RenderPassNode;
 
 struct AssetNode : Node
 {
-	void initGeometry(Graph *graph, Renderer *renderer);
-	void init(Graph *graph, Renderer *renderer);
-
 	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
@@ -164,9 +161,9 @@ struct AssetNode : Node
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer *            renderer,
-	                       const std::vector<T> &data,
-	                       Buffer &              buffer)
+	static void uploadData(Renderer *      renderer,
+	                       const Array<T> &data,
+	                       Buffer &        buffer)
 	{
 		if (!data.size()) return;
 		StagingBuffer stagingBuffer(
@@ -175,7 +172,7 @@ struct AssetNode : Node
 
 		{
 			BufferMapper mapper(stagingBuffer);
-			std::memcpy(mapper.data, data.data(), buffer.info.size);
+			std::memcpy(mapper.data, data.begin(), buffer.info.size);
 		}
 
 		{
@@ -194,7 +191,7 @@ struct AssetNode : Node
 	vk::IndexType         indexType{vk::IndexType::eUint32};
 
 	// TODO move all Buffers to BufferNodes to make it more consistent
-	Buffer   indirectBuffer;
+	uint32_t indirectBufferIdx;
 	uint32_t objectCount{1};
 };
 
@@ -296,9 +293,11 @@ struct PipelineNode : Node
 
 	struct ShaderInfo
 	{
-		uint32_t                idx;
-		vk::ShaderStageFlagBits stage;
-		String                  entry;
+		uint32_t                          idx;
+		vk::ShaderStageFlagBits           stage;
+		String                            entry;
+		vk::SpecializationInfo            specializationInfo;
+		Array<vk::SpecializationMapEntry> specializationMap;
 	};
 	Array<ShaderInfo> shaders;
 	BlendFactors      colorBlendFactors;
@@ -388,15 +387,15 @@ struct Graph
 
 	void buildDependencyList();
 
-	VertexAttributeNode &      getVertexAttributeNode(const char *name);
-	AssetNode &                getAssetNode(const char *name);
-	RenderPassNode &           getRenderPassNode(const char *name);
-	BufferNode &               getBufferNode(const char *name);
-	ShaderNode &               getShaderNode(const char *name);
-	ImageNode &                getImageNode(const char *name);
-	PipelineNode &             getPipelineNode(const char *name);
-	DescriptorSetNode &        getDescriptorSetNode(const char *name);
-	AccelerationStructureNode &getAccelerationStructureNode(const char *name);
+	VertexAttributeNode &      getVertexAttributeNode(const String &name);
+	AssetNode &                getAssetNode(const String &name);
+	RenderPassNode &           getRenderPassNode(const String &name);
+	BufferNode &               getBufferNode(const String &name);
+	ShaderNode &               getShaderNode(const String &name);
+	ImageNode &                getImageNode(const String &name);
+	PipelineNode &             getPipelineNode(const String &name);
+	DescriptorSetNode &        getDescriptorSetNode(const String &name);
+	AccelerationStructureNode &getAccelerationStructureNode(const String &name);
 
 	//TODO replace hashmaps and Arrays with ordered_hashmap, which
 	//combines both

@@ -11,35 +11,35 @@
 
 struct VertexData
 {
-	std::vector<glm::vec3> positions;
-	std::vector<glm::vec3> normals;
-	std::vector<glm::vec3> tangents;
-	std::vector<glm::vec2> uvs;
+	Array<glm::vec3> positions;
+	Array<glm::vec3> normals;
+	Array<glm::vec3> tangents;
+	Array<glm::vec2> uvs;
 };
 
 struct TriangleData
 {
-	std::vector<uint32_t>  indices;
-	std::vector<uint32_t>  materials;
+	Array<uint32_t> indices;
+	Array<uint32_t> materials;
 };
 
 struct MeshData
 {
-	std::vector<uint32_t>    firstIndex;
-	std::vector<uint32_t>    firstVertex;
-	std::vector<uint32_t>    vertexCnt;
-	std::vector<uint32_t>    triangleCnt;
-	std::vector<std::string> names;
-	std::vector<glm::mat4>   transformations;
+	Array<uint32_t>  firstIndex;
+	Array<uint32_t>  firstVertex;
+	Array<uint32_t>  vertexCnt;
+	Array<uint32_t>  triangleCnt;
+	Array<String>    names;
+	Array<glm::mat4> transformations;
 };
 
 struct PBRTextureFileNames
 {
-	std::string albedo;
-	std::string specular;
-	std::string roughness;
-	std::string emit;
-	std::string normal;
+	String albedo;
+	String specular;
+	String roughness;
+	String emit;
+	String normal;
 };
 
 struct Meshes
@@ -95,14 +95,14 @@ namespace geometryloader
 {
 struct Scene
 {
-	std::vector<Material>            materials;
-	std::vector<std::string> material_names;
+	Array<Material> materials;
+	Array<String>   material_names;
 
-	std::vector<PBRTextureFileNames> textures;
-	Meshes                           meshData;
+	Array<PBRTextureFileNames> textures;
+	Meshes                     meshData;
 };
 
-Scene load(std::string filename,
-           bool        applyTransformations = true,
-           bool        renormalizeOrigins   = false);
+Scene load(String filename,
+           bool   applyTransformations = true,
+           bool   renormalizeOrigins   = false);
 }  // namespace geometryloader

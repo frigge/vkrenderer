@@ -1,8 +1,6 @@
 #include <string>
 #include <fstream>
 
-#define VMA_IMPLEMENTATION
-#include <vk_mem_alloc.h>
 #include "glm_include.h"
 
 #define DEFINE_DBNL
@@ -10,7 +8,16 @@
 
 #define DEBUG_LEVEL VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
 
+#ifdef __APPLE__
+#define VKAPIVERSION VK_API_VERSION_1_0
+#else
+#define VKAPIVERSION VK_API_VERSION_1_2
+#endif
+
 #include "context.h"
+
+#define VMA_IMPLEMENTATION
+#include <vk_mem_alloc.h>
 
 //@EXERCISE_FN 03
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
@@ -141,7 +148,10 @@ vk::Instance create_instance(vk::ApplicationInfo &appInfo,
 	    enabledInstanceExtensions
 	        .begin(),  // const char* const* ppEnabledExtensionNames;
 	};
-	return vk::createInstance(instanceCreateInfo);
+	// return vk::createInstance(instanceCreateInfo);
+	VkInstance instance;
+	vkCreateInstance((VkInstanceCreateInfo*)&instanceCreateInfo, nullptr, &instance);
+	return (vk::Instance)instance;
 }
 }  // namespace
 
@@ -386,7 +396,7 @@ Device::Device(Array<String> const &       instanceExtensions,
 {
 	appInfo.setPApplicationName("mtstudio")
 	    .setPEngineName("mtstudio")
-	    .setApiVersion(VK_API_VERSION_1_2);
+	    .setApiVersion(VKAPIVERSION);
 	instance = create_instance(appInfo, layers, instanceExtensions);
 
 	setupPhysicalDevice(deviceFeatures);
@@ -439,12 +449,14 @@ void Device::setupPhysicalDevice(
 	// delete this ==>
 	wantedDeviceFeatures.multiDrawIndirect              = VK_TRUE;
 	wantedDeviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
-	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
+	//wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
+	#ifndef __APPLE__
 	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
+	#endif
 	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
@@ -566,7 +578,7 @@ void Device::initAllocator()
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
 	allocatorInfo.device                 = dev;
-	allocatorInfo.vulkanApiVersion       = VK_API_VERSION_1_2;
+	allocatorInfo.vulkanApiVersion       = VKAPIVERSION;
 	allocatorInfo.instance               = instance;
 	allocatorInfo.frameInUseCount        = 2;
 	allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
@@ -579,6 +591,7 @@ void Device::initAllocator()
 
 void Device::setupDebugCallback()
 {
+	printf("validation layers enabled, setting up debug callback\n");
 	vk::DebugUtilsMessengerCreateInfoEXT createInfo;
 	createInfo
 	    .setMessageSeverity(vk::DebugUtilsMessageSeverityFlagBitsEXT::eVerbose |

@@ -136,7 +136,7 @@ struct TextureUncompressed : public Texture
 			}
 			}
 		}
-        auto* tmp = (uint8_t*) aligned_alloc(8, size);
+        auto* tmp = (uint8_t*) frg::aligned_alloc(8, size);
 		memcpy(tmp, data, size);
 		tx.take(tmp, size);
         free(data);

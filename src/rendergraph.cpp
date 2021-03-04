@@ -524,6 +524,8 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 				height = renderPassNode.height;
 			}
 		}
+	case NONE:
+		break;
 	}
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
@@ -696,37 +698,6 @@ void AssetNode::bindAttributes(Graph *           graph,
 		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
 		cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
 	}
-}
-
-void AssetNode::initGeometry(Graph *graph, Renderer *renderer)
-{
-	if (objects.meshData.perMesh.firstIndex.size() <= 1) return;
-	objectCount = objects.meshData.perMesh.firstIndex.size();
-
-	size_t indirectBufferSize =
-	    objectCount * sizeof(VkDrawIndexedIndirectCommand);
-	indirectBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-	                        indirectBufferSize,
-	                        vk::BufferUsageFlagBits::eIndirectBuffer,
-	                        HostVisible::flags);
-
-	{
-		BufferMapper mapper(indirectBuffer);
-		auto *data = (VkDrawIndexedIndirectCommand*) mapper.data;
-		for (int i = 0; i < objectCount; ++i) {
-			data[i].indexCount = objects.meshData.perMesh.triangleCnt[i] * 3;
-			data[i].firstIndex    = objects.meshData.perMesh.firstIndex[i];
-
-			data[i].instanceCount = 1;
-			data[i].vertexOffset  = 0;
-			data[i].firstInstance = 0;
-		}
-	}
-}
-
-void AssetNode::init(Graph *graph, Renderer *renderer)
-{
-	initGeometry(graph, renderer);
 }
 
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
@@ -983,11 +954,15 @@ void PipelineNode::init(Graph *   graph,
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
 
-		p->shaders.add({*module.module, shaderInfo.stage, shaderInfo.entry.begin()});
+		p->shaders.add({*module.module,
+		                shaderInfo.stage,
+		                shaderInfo.entry.begin(),
+		                shaderInfo.specializationInfo,
+		                shaderInfo.specializationMap});
 	}
 
 	for (auto pc : pushConstants)
-		p->addConstant(pc.size, pc.shaderStages);
+		p->addPushConstant(pc.size, pc.shaderStages);
 }
 
 void PipelineNode::create(Graph *graph, Renderer *renderer)
@@ -1146,8 +1121,10 @@ void PipelineNode::executeGraphics(Graph *           graph,
 		auto & indexBufferNode = graph->bufferNodes[assetNode.indexBufferIdx];
 		auto &indexBuffer = indexBufferNode.buffers[0];
 
-		if (assetNode.indirectBuffer.ref.vkbuffer) {
-			cmd.drawIndexedIndirect(assetNode.indirectBuffer.ref.vkbuffer,
+		auto &indirectBuffer = graph->bufferNodes[assetNode.indirectBufferIdx];
+
+		if (indirectBuffer.bufferRefs[i].vkbuffer) {
+			cmd.drawIndexedIndirect(indirectBuffer.bufferRefs[i].vkbuffer,
 			                        0,
 			                        assetNode.objectCount,
 			                        sizeof(VkDrawIndexedIndirectCommand));
@@ -1481,90 +1458,90 @@ void RenderPassNode::defaultDraw(Graph *graph, Renderer *renderer, uint32_t i)
 	cmd.end();
 }
 
-VertexAttributeNode& Graph::getVertexAttributeNode(const char *name)
+VertexAttributeNode& Graph::getVertexAttributeNode(const String &name)
 {
 	if (!vertexAttributeNodes.contains(name)) {
-		printf("ERROR: No VertexAttributeNode named %s found\n", name);
+		printf("ERROR: No VertexAttributeNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return vertexAttributeNodes.get(name);
 }
 
-AssetNode& Graph::getAssetNode(const char *name)
+AssetNode& Graph::getAssetNode(const String &name)
 {
 	if (!assetNodeMap.contains(name)) {
-		printf("ERROR: No AssetNode named %s found\n", name);
+		printf("ERROR: No AssetNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return assetNodes[assetNodeMap[name]];
 }
 
-RenderPassNode& Graph::getRenderPassNode(const char *name)
+RenderPassNode& Graph::getRenderPassNode(const String &name)
 {
 	if (!renderPassNodeMap.contains(name)) {
-		printf("ERROR: No RenderPassNode named %s found\n", name);
+		printf("ERROR: No RenderPassNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return renderPassNodes[renderPassNodeMap[name]];
 }
 
-BufferNode& Graph::getBufferNode(const char *name)
+BufferNode& Graph::getBufferNode(const String &name)
 {
 	if (!bufferNodeMap.contains(name)) {
-		printf("ERROR: No BufferNode named %s found\n", name);
+		printf("ERROR: No BufferNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return bufferNodes[bufferNodeMap[name]];
 }
 
-ShaderNode& Graph::getShaderNode(const char *name)
+ShaderNode& Graph::getShaderNode(const String &name)
 {
 	if (!shaderNodeMap.contains(name)) {
-		printf("ERROR: No ShaderNode named %s found\n", name);
+		printf("ERROR: No ShaderNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return shaderNodes[shaderNodeMap[name]];
 }
 
-ImageNode& Graph::getImageNode(const char *name)
+ImageNode& Graph::getImageNode(const String &name)
 {
 	if (!imageNodeMap.contains(name)) {
-		printf("ERROR: No ImageNode named %s found\n", name);
+		printf("ERROR: No ImageNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return imageNodes[imageNodeMap[name]];
 }
 
-PipelineNode &Graph::getPipelineNode(const char *name)
+PipelineNode &Graph::getPipelineNode(const String &name)
 {
 	if (!pipelineNodeMap.contains(name)) {
-		printf("ERROR: No PipelineNode named %s found\n", name);
+		printf("ERROR: No PipelineNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return pipelineNodes[pipelineNodeMap[name]];
 }
 
-DescriptorSetNode& Graph::getDescriptorSetNode(const char *name)
+DescriptorSetNode& Graph::getDescriptorSetNode(const String &name)
 {
 	if (!descriptorSetNodeMap.contains(name)) {
-		printf("ERROR: No DescriptorSetNode named %s found\n", name);
+		printf("ERROR: No DescriptorSetNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 	return descriptorSetNodes[descriptorSetNodeMap[name]];
 }
 
-AccelerationStructureNode& Graph::getAccelerationStructureNode(const char *name)
+AccelerationStructureNode& Graph::getAccelerationStructureNode(const String &name)
 {
 	if (!accelerationStructureNodeMap.contains(name)) {
-		printf("ERROR: No AccelerationStructureNode named %s found\n", name);
+		printf("ERROR: No AccelerationStructureNode named %s found\n", name.begin());
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
@@ -1877,7 +1854,6 @@ void Graph::configureRenderer(Renderer *renderer)
 	auto & swpExtent = renderer->ctx.swapchain.details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
-	for (auto &node : assetNodes) { node.init(this, renderer); }
 	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }
 	for (auto &node : shaderNodes) { node.init(renderer); }
 	for (auto &node : renderPassNodes) { node.init(this, renderer); }
