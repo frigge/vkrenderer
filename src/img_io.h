@@ -7,7 +7,7 @@ enum class ImageType
 	FLOAT
 };
 
-void writeImage(const char *filename, const float *img, uint32_t w, uint32_t h);
+void writeImage(const char *filename, const float *img, uint32_t w, uint32_t h, uint32_t channels = 4);
 void writeImage(const char *    filename,
                 const uint32_t *img,
                 uint32_t        w,
