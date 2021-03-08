@@ -39,7 +39,7 @@ void initImGui(GLFWwindow *        window,
 	                                             // Renderer side (optional)
 
 	// Upload Fonts
-	ImGui::GetIO().Fonts->AddFontFromFileTTF("../lib/imgui/misc/fonts/Roboto-Medium.ttf", 16);
+	ImGui::GetIO().Fonts->AddFontFromFileTTF("../lib/imgui/misc/fonts/Roboto-Medium.ttf", 32);
 
 	unsigned char* pixels;
     int width, height;
