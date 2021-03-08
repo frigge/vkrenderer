@@ -83,9 +83,9 @@ ImageType loadImage(const char *filename,
 
 void writeImage(const char *filename, const float* img, uint32_t w, uint32_t h, uint32_t channels)
 {
-	int err = stbi_write_hdr(filename, w, h, channels, img);
-	if(err) {
-        printf("Failed to save image %s: %i\n", filename, err);
+	int success = stbi_write_hdr(filename, w, h, channels, img);
+	if(!success) {
+        printf("Failed to save image %s: %i\n", filename, success);
         assert(false);
         exit(EXIT_FAILURE);
 	}
