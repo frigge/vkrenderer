@@ -27,12 +27,6 @@ void initImGui(GLFWwindow *        window,
 	if (docking)
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
 
-    ImGui::StyleColorsDark();
-
-	ImGuiStyle &style = ImGui::GetStyle();
-	style.WindowRounding = 0.0f;
-	style.Colors[ImGuiCol_WindowBg].w = 1.0f;
-
 	// Setup Platform/Renderer bindings
 	// Setup back-end capabilities flags
 	io.BackendRendererName = "imgui_impl_vulkan";
@@ -45,6 +39,8 @@ void initImGui(GLFWwindow *        window,
 	                                             // Renderer side (optional)
 
 	// Upload Fonts
+	ImGui::GetIO().Fonts->AddFontFromFileTTF("../lib/imgui/misc/fonts/Roboto-Medium.ttf", 32);
+
 	unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
