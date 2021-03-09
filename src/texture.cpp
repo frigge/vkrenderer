@@ -9,7 +9,7 @@ struct Texture
 {
 	Texture() { }
 	virtual ~Texture() {}
-	virtual uint32_t size(int level) const        = 0;
+	virtual size_t   size(int level) const        = 0;
 	virtual uint32_t width(int level) const       = 0;
 	virtual uint32_t height(int level) const      = 0;
 	virtual void *   data()                       = 0;
@@ -26,15 +26,15 @@ struct TextureCompressed : public Texture
 	{
 		tx = gli::texture2d(gli::load(filename.begin()));
 		format   = tx.format();
-		levels   =  uint32_t(tx.levels());
+		levels   =  tx.levels();
 	}
 
-	uint32_t size(int level) const override
+	size_t size(int level) const override
 	{
 		if (level == -1)
-			return uint32_t(tx.size());
+			return tx.size();
 		else
-			return uint32_t(tx[level].size());
+			return tx[level].size();
 	}
 
 	uint32_t width(int level) const override
@@ -136,13 +136,11 @@ struct TextureUncompressed : public Texture
 			}
 			}
 		}
-		//needs to be copied over because windows needs aligned_free
-		//for aligned_alloc memory
-		tx.resize(size);
-		memcpy(tx.begin(), data, size);
+        auto* tmp = (uint8_t*) frg::aligned_alloc(8, size);
+		memcpy(tmp, data, size);
+		tx.take(tmp, size);
         free(data);
-
-		mipmapSizes.add(uint32_t(size));
+		mipmapSizes.add(size);
 		mipmapWidth.add(w);
 		mipmapHeight.add(h);
 		levels = 1;
@@ -174,17 +172,17 @@ struct TextureUncompressed : public Texture
 		default:
 			throw std::runtime_error("texture format not supported");
 		}
-		mipmapSizes.add(uint32_t(s));
+		mipmapSizes.add(s);
 		mipmapWidth.add(width);
 		mipmapHeight.add(height);
 		tx.resize(s);
 		levels = 1;
 	}
 
-	uint32_t size(int level) const override
+	size_t size(int level) const override
 	{
 		if (level == -1)
-			return uint32_t(tx.size());
+			return tx.size();
 		return mipmapSizes[level];
 	}
 
@@ -243,7 +241,7 @@ uint32_t Texture::height(int level) const
 }
 
 //-1 is total size
-uint32_t Texture::size(int level) const
+size_t Texture::size(int level) const
 {
 	return m_pimpl->size(level);
 }

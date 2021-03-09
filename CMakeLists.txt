@@ -41,15 +41,15 @@ set(files
   src/vkallocator.cpp
   )
 
-# This shouldn't be done, what's wrong with CMAKE_CXX_FLAGS_DEBUG?
-# Also not cross-platform compatible
-# if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-#   message("Debug Build")
-#   add_definitions("-O0 -DDEBUG")
-  # add_definitions("-DTRACY_ENABLE")
-	# set(tracy_files
-	# libs/tracy/TracyClient.cpp)
-# endif()
+option(WITH_TRACY "with tracy cpu profiler" OFF)
+
+if (WITH_TRACY)
+  set(CMAKE_CXX_FLAGS_DEBUG  "-O0 -DDEBUG -DTRACY_ENABLE")
+  set(tracy_files
+	libs/tracy/TracyClient.cpp)
+else ()
+  set(CMAKE_CXX_FLAGS_DEBUG  "-O0 -DDEBUG")
+endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
 
