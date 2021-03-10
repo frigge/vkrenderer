@@ -55,7 +55,7 @@ void Buffer::destroy()
 {
 	if (ref.vkbuffer)
 		{
-			if (cuda_visible_allocator.allocator)
+			if (cuda_visible_allocator.pAllocator)
 				cuda_visible_allocator.destroy(ref.vkbuffer);
 			else
 				vma_allocation.destroy(ref.vkbuffer);

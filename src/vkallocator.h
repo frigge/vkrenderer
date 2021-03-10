@@ -1,6 +1,10 @@
 #pragma once
 
 #include "vulkan_include.h"
+#include "cuda_runtime_api.h"
+#if defined(WIN32)
+#include "vulkan/vulkan_win32.h"
+#endif
 #include <vk_mem_alloc.h>
 #include <list.h>
 
@@ -30,11 +34,11 @@ enum class VulkanAllocationType
 struct SimpleVulkanAllocator
 {
 	VkAllocatorAllocation allocate(vk::MemoryRequirements memoryRequirements,
-	                               VkFlags                memoryProperties);
+	                               VkFlags                memoryProperties,
+	                               void *                 pNext = nullptr);
 
 	virtual void createBuffer(vk::BufferCreateInfo &info,
 	                          vk::Buffer *          buffer,
-	                          size_t                size,
 	                          VkFlags               memoryProperties);
 
 	virtual void free(VkAllocatorAllocation allocation);
@@ -49,30 +53,29 @@ struct SimpleVulkanAllocator
 
 struct CudaAccessibleAllocation
 {
-	void allocate(vk::BufferCreateInfo &info,
-	              vk::Buffer *          buffer,
-	              size_t                size,
-	              VkFlags               memoryProperties)
+	CudaAccessibleAllocation(SimpleVulkanAllocator *pAllocator) :
+	    pAllocator(pAllocator)
 	{
-		allocator->createBuffer(info, buffer, size, memoryProperties);
 	}
 
-	void destroy(vk::Buffer buffer)
-	{
-		vkDestroyBuffer((VkDevice)allocator->device, (VkBuffer)buffer, nullptr);
-		/* allocator->device.destroyBuffer(buffer); */
-		allocator->free(allocation);
-	}
+	VkAllocatorAllocation allocate(
+	    vk::MemoryRequirements const &     memoryRequirements,
+	    VkMemoryPropertyFlags              memoryProperties,
+	    VkExternalMemoryHandleTypeFlagsKHR extMemHandleType);
 
-	void map(void *data)
-	{
-		allocator->device.mapMemory(allocation.memory, 0, allocation.size);
-	}
+	void createBuffer(vk::BufferCreateInfo &info,
+	                  vk::Buffer &          buffer,
+	                  VkMemoryPropertyFlags memoryProperties);
 
-	void unmap() { allocator->device.unmapMemory(allocation.memory); }
+	void destroy(vk::Buffer buffer);
 
-	SimpleVulkanAllocator *               allocator;
-	VkAllocatorAllocation                 allocation;
+	void map(void *data);
+	void unmap();
+
+	SimpleVulkanAllocator *pAllocator{nullptr};
+	VkAllocatorAllocation  vulkanAllocation;
+	cudaExternalMemory_t   cudaMemory;
+	void *                 cudaAccessibleBuffer = nullptr;
 
 	static constexpr VulkanAllocationType type =
 	    VulkanAllocationType::EXTERN_VISIBLE;
