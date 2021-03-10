@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if (WIN32)
 	add_definitions(-DNOMINMAX -DWIN32_LEAN_AND_MEAN /MP)
+	find_package(glm QUIET)
 endif()
 
 if (APPLE)
@@ -20,8 +21,7 @@ if (APPLE)
   message("Vulkan include dir: " ${Vulkan_INCLUDE_DIR})
   message("Vulkan library: " ${Vulkan_LIBRARIES})
 else ()
-  find_package(Vulkan REQUIRED )
-  find_package(glm QUIET)
+  find_package(Vulkan REQUIRED)
 endif()
 
 set(files
@@ -60,18 +60,21 @@ else()
   set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
-set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
-
-if (${glm_FOUND})
-  # If we have the packaged version of glm
-  target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
-else()
-  # Let's hope it's somewhere in the include path
-  target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+if (WIN32)
+  if (${glm_FOUND})
+	# If we have the packaged version of glm
+	# GLM is header only
+	# you don't link against header
+	# I have a serious problem with the fact that CMake allows this
+	# ... i hate CMake
+	target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
+  endif()
 endif()
 
+target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
+
 if (UNIX)
-set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
+  set_target_properties(vkr PROPERTIES COMPILE_FLAGS -pthread LINK_FLAGS -pthread)
 endif()
 
 target_include_directories(vkr PUBLIC
