@@ -5,8 +5,16 @@ project(vkrenderer)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# /MP option only makes sense if compiler is msvc
+# Thus https://stackoverflow.com/a/33859728
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/MP>)
+# should actually be std library query, but oh well
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:-DNOMINMAX>)
+add_compile_options($<$<CXX_COMPILER_ID:MSVC>:-DWIN32_LEAN_AND_MEAN>)
+# https://stackoverflow.com/a/51190178
+add_compile_options($<$<CONFIG:DEBUG>:-DDEBUG>)
+
 if (WIN32)
-	add_definitions(-DNOMINMAX -DWIN32_LEAN_AND_MEAN /MP)
 	find_package(glm QUIET)
 endif()
 
@@ -43,12 +51,16 @@ set(files
 
 option(WITH_TRACY "with tracy cpu profiler" OFF)
 
+# Will this override the definitions added above?
 if (WITH_TRACY)
-  set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0 -DDEBUG -DTRACY_ENABLE")
-  set(tracy_files
-	libs/tracy/TracyClient.cpp)
+  if(UNIX)
+    set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0 -DTRACY_ENABLE")
+  endif()
+  set(tracy_files libs/tracy/TracyClient.cpp)
 else ()
-  set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0 -DDEBUG")
+  if(UNIX)
+    set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0")
+  endif()
 endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
@@ -67,6 +79,13 @@ if (WIN32)
 	# you don't link against header
 	# I have a serious problem with the fact that CMake allows this
 	# ... i hate CMake
+  # link_libraries is not an alias for -l option
+  # It's also linking an imported target, that can have libraries, includes 
+  # and even compile options like c++ standards attached to it - it just doesn't use all of them
+  # and it's better since it populates Cache variables in case glm is not in the
+  # 'standard' package directories, whatever that is for the compiling system anyways
+  # Otherwise this whole project would have no explicit dependency and no possibility 
+  # to locate glm. It would just fail to find the include, which is way worse imho
 	target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
   endif()
 endif()
