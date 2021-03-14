@@ -1,12 +1,9 @@
 #pragma once
 
 #include "vulkan_include.h"
-#include "cuda_runtime_api.h"
-#if defined(WIN32)
-#include "vulkan/vulkan_win32.h"
-#endif
 #include <vk_mem_alloc.h>
 #include <list.h>
+
 
 struct HostVisible
 {
@@ -19,26 +16,63 @@ struct GPUVisible
 	static const VkFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 };
 
-struct VkAllocatorAllocation
-{
-	vk::DeviceMemory memory;
-	size_t           size;
-};
-
 enum class VulkanAllocationType
 {
 	DEFAULT,
 	EXTERN_VISIBLE
 };
 
+
+struct CudaAccessibleAllocator;
+struct CudaAccessibleAllocation
+{
+	void allocate(vk::BufferCreateInfo &info,
+	              VkFlags               memoryProperties,
+	              vk::Buffer *          pBufferOut);
+
+	void destroy(vk::Buffer buffer);
+
+	void map(void **data);
+	void unmap();
+
+	CudaAccessibleAllocator *pAllocator = nullptr;
+	vk::DeviceMemory         vkDeviceMemory;
+	size_t                   size               = 0;
+	void *                   cudaMemory         = nullptr;
+	void *                   cudaAccessibleData = nullptr;
+
+	static constexpr VulkanAllocationType type =
+	    VulkanAllocationType::EXTERN_VISIBLE;
+};
+
+struct CudaAccessibleAllocator
+{
+	void allocate(vk::MemoryRequirements const &memoryRequirements,
+	              vk::MemoryPropertyFlags       memoryProperties,
+	              vk::DeviceMemory &            vkDeviceMemOut,
+	              void**        pCudaMemOut);
+
+	void free(CudaAccessibleAllocation *pAllocation);
+
+	vk::Device                device;
+	vk::PhysicalDevice        physicalDevice;
+	vk::DispatchLoaderDynamic dldi;
+};
+
+struct VkAllocatorAllocation
+{
+	vk::DeviceMemory memory;
+	size_t           size;
+};
+
 struct SimpleVulkanAllocator
 {
 	VkAllocatorAllocation allocate(vk::MemoryRequirements memoryRequirements,
-	                               VkFlags                memoryProperties,
-	                               void *                 pNext = nullptr);
+	                               VkFlags                memoryProperties);
 
 	virtual void createBuffer(vk::BufferCreateInfo &info,
 	                          vk::Buffer *          buffer,
+	                          size_t                size,
 	                          VkFlags               memoryProperties);
 
 	virtual void free(VkAllocatorAllocation allocation);
@@ -51,70 +85,18 @@ struct SimpleVulkanAllocator
 	vk::DispatchLoaderDynamic dldi;
 };
 
-struct CudaAccessibleAllocation
-{
-	CudaAccessibleAllocation(SimpleVulkanAllocator *pAllocator) :
-	    pAllocator(pAllocator)
-	{
-	}
-
-	VkAllocatorAllocation allocate(
-	    vk::MemoryRequirements const &     memoryRequirements,
-	    VkMemoryPropertyFlags              memoryProperties,
-	    VkExternalMemoryHandleTypeFlagsKHR extMemHandleType);
-
-	void createBuffer(vk::BufferCreateInfo &info,
-	                  vk::Buffer &          buffer,
-	                  VkMemoryPropertyFlags memoryProperties);
-
-	void destroy(vk::Buffer buffer);
-
-	void map(void *data);
-	void unmap();
-
-	SimpleVulkanAllocator *pAllocator{nullptr};
-	VkAllocatorAllocation  vulkanAllocation;
-	cudaExternalMemory_t   cudaMemory;
-	void *                 cudaAccessibleBuffer = nullptr;
-
-	static constexpr VulkanAllocationType type =
-	    VulkanAllocationType::EXTERN_VISIBLE;
-};
-
 struct VmaVulkanAllocation
 {
 	void allocate(vk::BufferCreateInfo &info,
-	              vk::Buffer *          buffer,
-	              size_t                size,
-	              VkFlags               memoryProperties)
-	{
-		allocCreateInfo.requiredFlags           = memoryProperties;
-		VmaAllocationInfo allocInfo             = {};
-		vmaCreateBuffer(allocator,
-		                reinterpret_cast<VkBufferCreateInfo *>(&info),
-		                &allocCreateInfo,
-		                reinterpret_cast<VkBuffer *>(buffer),
-		                &allocation,
-		                &allocInfo);
-	}
+	              VkFlags               memoryProperties,
+	              vk::Buffer *          pBufferOut);
 
-	void destroy(vk::Buffer buffer)
-	{
-		vmaDestroyBuffer(allocator, buffer, allocation);
-	}
+	void destroy(vk::Buffer buffer);
 
-	void map(void **data) { vmaMapMemory(allocator, allocation, data); }
+	void map(void **data);
+	void unmap();
 
-	void unmap() { vmaUnmapMemory(allocator, allocation); }
-
-	void resize(vk::Buffer &buffer, size_t newsize)
-	{
-		vmaFreeMemory(allocator, allocation);
-		VmaAllocationInfo allocInfo = {};
-		vmaAllocateMemoryForBuffer(
-		    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
-		vmaBindBufferMemory(allocator, allocation, buffer);
-	}
+	void resize(vk::Buffer &buffer, size_t newsize);
 
 	VmaAllocator            allocator       = nullptr;
 	VmaAllocation           allocation      = nullptr;

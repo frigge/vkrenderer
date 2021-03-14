@@ -1,10 +1,21 @@
 #include "vkallocator.h"
 
-#if defined(WIN32)
-#include <VersionHelpers.h>
-#include <accctrl.h>
-#include <aclapi.h>
+#if defined(MT_WITH_CUDA)
+# include "cuda_runtime_api.h"
 #endif
+
+#if defined(WIN32)
+//# include <dxgi1_2.h>
+# include <VersionHelpers.h>
+# include <vulkan/vulkan_win32.h>
+# include <accctrl.h>
+# include <aclapi.h>
+#endif
+
+inline void cuda_missing() {
+	throw std::runtime_error(
+	    "Called cuda only operation, but wasn't compiled with cuda!");
+}
 
 #if defined(WIN32)
 struct WindowsSecurityDescriptor
@@ -13,6 +24,7 @@ struct WindowsSecurityDescriptor
 	PSID                     pEveryoneSID = nullptr;
 	PACL                     pACL         = nullptr;
 	SID_IDENTIFIER_AUTHORITY SIDAuthWorld = SECURITY_WORLD_SID_AUTHORITY;
+	SECURITY_ATTRIBUTES      securityAttributes;
 
 	WindowsSecurityDescriptor()
 	{
@@ -70,6 +82,10 @@ struct WindowsSecurityDescriptor
 			throw std::runtime_error(
 			    "Failed to add ACL to security descriptor!");
 		}
+
+		securityAttributes.nLength              = sizeof(SECURITY_ATTRIBUTES);
+		securityAttributes.lpSecurityDescriptor = pSD;
+		securityAttributes.bInheritHandle       = true;
 	}
 
 	~WindowsSecurityDescriptor()
@@ -81,45 +97,48 @@ struct WindowsSecurityDescriptor
 };
 #endif
 
-VkExternalMemoryHandleTypeFlagBits memory_handle_type()
+inline vk::ExternalMemoryHandleTypeFlagBits memory_handle_type()
 {
 #if defined(WIN32)
 	return (IsWindows8OrGreater())
-	           ? VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT
-	           : VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT;
+	           ? vk::ExternalMemoryHandleTypeFlagBits::eOpaqueWin32
+	           : vk::ExternalMemoryHandleTypeFlagBits::eOpaqueWin32Kmt;
 #else
-	return VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+	return vk::ExternalMemoryHandleTypeFlagBits::eOpaqueFd;
 #endif
 }
 
-cudaExternalMemoryHandleType vk_to_cuda_memory_handle_type(
-    VkExternalMemoryHandleTypeFlagBits vk)
+#if defined(MT_WITH_CUDA)
+inline cudaExternalMemoryHandleType vk_to_cuda_memory_handle_type(
+    vk::ExternalMemoryHandleTypeFlagBits vk)
 {
 	switch (vk) {
-	case VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT:
+	case vk::ExternalMemoryHandleTypeFlagBits::eOpaqueWin32:
 		return cudaExternalMemoryHandleTypeOpaqueWin32;
-	case VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT:
+	case vk::ExternalMemoryHandleTypeFlagBits::eOpaqueWin32Kmt:
 		return cudaExternalMemoryHandleTypeOpaqueWin32Kmt;
-	case VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT:
+	case vk::ExternalMemoryHandleTypeFlagBits::eOpaqueFd:
 		return cudaExternalMemoryHandleTypeOpaqueFd;
 	default:
 		throw std::runtime_error(
-		    "Unknown vulkan external memory handle type to convert from!");
+		    "Unknown/Invalid vulkan external memory handle type to convert from!");
 	}
 }
+#endif
 
 
-void *get_mem_handle(vk::Device                         device,
-                     vk::DeviceMemory                   memory,
-                     VkExternalMemoryHandleTypeFlagBits handleType)
+inline void *get_mem_handle(vk::Device                           device,
+                            vk::DeviceMemory                     memory,
+                            vk::ExternalMemoryHandleTypeFlagBits handleType)
 {
 #if defined(WIN32)
 	VkMemoryGetWin32HandleInfoKHR vkMemoryGetWin32HandleInfoKHR{};
 	vkMemoryGetWin32HandleInfoKHR.sType =
 	    VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR;
-	vkMemoryGetWin32HandleInfoKHR.pNext      = nullptr;
-	vkMemoryGetWin32HandleInfoKHR.memory     = memory;
-	vkMemoryGetWin32HandleInfoKHR.handleType = handleType;
+	vkMemoryGetWin32HandleInfoKHR.pNext  = nullptr;
+	vkMemoryGetWin32HandleInfoKHR.memory = memory;
+	vkMemoryGetWin32HandleInfoKHR.handleType =
+	    (VkExternalMemoryHandleTypeFlagBits)handleType;
 
 	HANDLE                        handle{0};
 	PFN_vkGetMemoryWin32HandleKHR fpGetMemoryWin32HandleKHR =
@@ -139,10 +158,11 @@ void *get_mem_handle(vk::Device                         device,
 
 	int                  fd = -1;
 	VkMemoryGetFdInfoKHR vkMemoryGetFdInfoKHR{};
-	vkMemoryGetFdInfoKHR.sType      = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
-	vkMemoryGetFdInfoKHR.pNext      = nullptr;
-	vkMemoryGetFdInfoKHR.memory     = memory;
-	vkMemoryGetFdInfoKHR.handleType = handleType;
+	vkMemoryGetFdInfoKHR.sType  = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
+	vkMemoryGetFdInfoKHR.pNext  = nullptr;
+	vkMemoryGetFdInfoKHR.memory = memory;
+	vkMemoryGetFdInfoKHR.handleType =
+	    (VkExternalMemoryHandleTypeFlagBits)handleType;
 
 	PFN_vkGetMemoryFdKHR fpGetMemoryFdKHR =
 	    (PFN_vkGetMemoryFdKHR)device.getProcAddr("vkGetMemoryFdKHR");
@@ -159,10 +179,185 @@ void *get_mem_handle(vk::Device                         device,
 #endif
 }
 
+inline uint32_t find_memory_type(
+    vk::PhysicalDevice const &physicalDevice,
+    vk::MemoryRequirements const &            memoryRequirements,
+    vk::MemoryPropertyFlags                   memoryProperties)
+{
+	vk::PhysicalDeviceMemoryProperties supportedMemProperties =
+	    physicalDevice.getMemoryProperties();
+	uint32_t memoryTypeIdx{~0u};
+	for (uint32_t i = 0; i < supportedMemProperties.memoryTypeCount; i++) {
+		if (memoryRequirements.memoryTypeBits & (1 << i) &&
+		    (supportedMemProperties.memoryTypes[i].propertyFlags &
+		     memoryProperties) == memoryProperties) {
+			memoryTypeIdx = i;
+			break;
+		}
+	}
+	assert(memoryTypeIdx != ~0u);
+	return memoryTypeIdx;
+}
+
+void CudaAccessibleAllocator::allocate(
+    vk::MemoryRequirements const &memoryRequirements,
+    vk::MemoryPropertyFlags       memoryProperties,
+    vk::DeviceMemory &            vkDeviceMemOut,
+    void **                       pCudaMemOut)
+{
+#if defined(MT_WITH_CUDA)
+	vk::ExternalMemoryHandleTypeFlagBits extMemHandleType =
+	    memory_handle_type();
+
+	// 1. allocate externally visible memory with
+	// platform dependent external memory infos
+	{
+		uint32_t memoryTypeIdx = find_memory_type(
+		    physicalDevice, memoryRequirements, memoryProperties);
+
+#if defined(WIN32)
+		WindowsSecurityDescriptor        winSecurityDescriptor;
+		VkExportMemoryWin32HandleInfoKHR exportMemoryWin32HandleInfoKHR;
+		exportMemoryWin32HandleInfoKHR.sType =
+		    VK_STRUCTURE_TYPE_EXPORT_MEMORY_WIN32_HANDLE_INFO_KHR;
+		exportMemoryWin32HandleInfoKHR.pNext = nullptr;
+		exportMemoryWin32HandleInfoKHR.pAttributes =
+		    &winSecurityDescriptor.securityAttributes;
+		exportMemoryWin32HandleInfoKHR.dwAccess =
+		    0x80000000L | 1;
+		exportMemoryWin32HandleInfoKHR.name = (LPCWSTR) nullptr;
+#endif
+
+		vk::ExportMemoryAllocateInfoKHR exportMemoryAllocateInfoKHR{};
+		exportMemoryAllocateInfoKHR.handleTypes = extMemHandleType;
+#if defined(WIN32)
+		exportMemoryAllocateInfoKHR.pNext =
+		    extMemHandleType &
+		            vk::ExternalMemoryHandleTypeFlagBits::eOpaqueWin32
+		        ? &exportMemoryWin32HandleInfoKHR
+		        : nullptr;
+#endif
+
+		vk::MemoryAllocateInfo allocInfo;
+		allocInfo.setAllocationSize(memoryRequirements.size)
+		    .setMemoryTypeIndex(memoryTypeIdx)
+		    .setPNext(&exportMemoryAllocateInfoKHR);
+		vkDeviceMemOut = device.allocateMemory(allocInfo, nullptr, dldi);
+	}
+
+	// 2. acquire cuda external memory handle (importing it)
+	{
+		cudaExternalMemoryHandleDesc externalMemoryHandleDesc{};
+		externalMemoryHandleDesc.type =
+		    vk_to_cuda_memory_handle_type(extMemHandleType);
+		externalMemoryHandleDesc.size = memoryRequirements.size;
+#if defined(WIN32)
+		externalMemoryHandleDesc.handle.win32.handle =
+		    (HANDLE)get_mem_handle(device, vkDeviceMemOut, extMemHandleType);
+#else
+		externalMemoryHandleDesc.handle.fd = (int)(uintptr_t)get_mem_handle(
+		    device, vkDeviceMemOut, extMemHandleType);
+#endif
+
+		if (cudaSuccess !=
+		    cudaImportExternalMemory((cudaExternalMemory_t *)&pCudaMemOut,
+		                             &externalMemoryHandleDesc)) {
+			fprintf(
+			    stderr,
+			    "ERROR: Cuda failed to import vulkan as external memory!\n");
+			throw std::runtime_error(
+			    "Cuda failed to import vulkan as external memory!");
+		}
+	}
+#else
+	cuda_missing();
+#endif
+}
+
+void CudaAccessibleAllocator::free(CudaAccessibleAllocation *pAllocation)
+{
+#if defined(MT_WITH_CUDA)
+	device.freeMemory(pAllocation->vkDeviceMemory, nullptr, dldi);
+	if (pAllocation->cudaAccessibleData) {
+		cudaFree(pAllocation->cudaAccessibleData);
+		pAllocation->cudaAccessibleData = nullptr;
+		cudaDestroyExternalMemory(
+		    (cudaExternalMemory_t)pAllocation->cudaMemory);
+	}
+#else
+	cuda_missing();
+#endif
+}
+
+
+
+void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
+                                        VkFlags               memoryProperties,
+                                        vk::Buffer *          pBufferOut)
+{
+#if defined(MT_WITH_CUDA)
+	// 1. create buffer
+	*pBufferOut =
+	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi);
+	vk::MemoryRequirements memoryRequirements =
+	    pAllocator->device.getBufferMemoryRequirements(*pBufferOut,
+	                                                   pAllocator->dldi);
+	size = memoryRequirements.size;
+
+	// 2. allocate externally visible memory
+	pAllocator->allocate(memoryRequirements,
+	                     vk::MemoryPropertyFlags(memoryProperties),
+	                     vkDeviceMemory,
+	                     &cudaMemory);
+
+	// 3. bind the buffer to the externally visible memory
+	pAllocator->device.bindBufferMemory(
+	    *pBufferOut, vkDeviceMemory, 0, pAllocator->dldi);
+
+	// 4. get mapped cuda accessible buffer pointer
+	// apparently this buffer stays valid for the lifetime
+	// of the buffer
+	cudaExternalMemoryBufferDesc externalMemBufferDesc{};
+	externalMemBufferDesc.offset = 0;
+	externalMemBufferDesc.size   = size;
+	externalMemBufferDesc.flags  = 0;
+	assert(cudaSuccess ==
+	       cudaExternalMemoryGetMappedBuffer(
+	           &cudaAccessibleData, (cudaExternalMemory_t)cudaMemory, &externalMemBufferDesc));
+#else
+	cuda_missing();
+#endif
+}
+
+
+void CudaAccessibleAllocation::destroy(vk::Buffer buffer)
+{
+#if defined(MT_WITH_CUDA)
+	// we only do buffer representation around here
+	// rest is allocators responsibility
+	pAllocator->device.destroyBuffer(buffer, nullptr, pAllocator->dldi);
+	pAllocator->free(this);
+#else
+	cuda_missing();
+#endif
+}
+
+void CudaAccessibleAllocation::map(void **data)
+{
+#if defined(MT_WITH_CUDA)
+	*data = cudaAccessibleData;
+#else
+	cuda_missing();
+#endif
+}
+
+void CudaAccessibleAllocation::unmap()
+{
+	// apparently a noop
+}
+
 VkAllocatorAllocation SimpleVulkanAllocator::allocate(
-    vk::MemoryRequirements memoryRequirements,
-    VkFlags                memoryProperties,
-    void *                 pNext)
+    vk::MemoryRequirements memoryRequirements, VkFlags memoryProperties)
 {
 	auto memProperties = physicalDevice.getMemoryProperties();
 
@@ -180,8 +375,7 @@ VkAllocatorAllocation SimpleVulkanAllocator::allocate(
 
 	vk::MemoryAllocateInfo allocInfo;
 	allocInfo.setAllocationSize(memoryRequirements.size)
-	    .setMemoryTypeIndex(memoryTypeIdx)
-	    .setPNext(pNext);
+	    .setMemoryTypeIndex(memoryTypeIdx);
 
 	VkAllocatorAllocation allocation;
 	allocation.memory = device.allocateMemory(allocInfo);
@@ -191,14 +385,15 @@ VkAllocatorAllocation SimpleVulkanAllocator::allocate(
 
 void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
                                          vk::Buffer *          buffer,
+                                         size_t                size,
                                          VkFlags               memoryProperties)
 {
 	*buffer = device.createBuffer(info);
 	vk::MemoryRequirements memoryRequirements =
 	    device.getBufferMemoryRequirements(*buffer);
-
 	VkAllocatorAllocation allocation =
 	    allocate(memoryRequirements, memoryProperties);
+
 	device.bindBufferMemory(*buffer, allocation.memory, 0);
 }
 
@@ -208,115 +403,37 @@ void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 	// device.freeMemory(allocation.memory);
 }
 
-
-VkAllocatorAllocation CudaAccessibleAllocation::allocate(
-    vk::MemoryRequirements const &     memoryRequirements,
-    VkMemoryPropertyFlags              memoryProperties,
-    VkExternalMemoryHandleTypeFlagsKHR extMemHandleType)
+void VmaVulkanAllocation::allocate(vk::BufferCreateInfo &info,
+              VkFlags               memoryProperties,
+              vk::Buffer *          pBufferOut)
 {
-	VkExportMemoryAllocateInfoKHR vulkanExportMemoryAllocateInfoKHR{};
-	vulkanExportMemoryAllocateInfoKHR.sType =
-	    VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO_KHR;
-#if defined(WIN32)
-	// TODO: the lifetime of the security descriptor
-	// may need to exceed this scope
-	WindowsSecurityDescriptor descriptor;
-	SECURITY_ATTRIBUTES       winSecurityAttributes;
-	winSecurityAttributes.nLength              = sizeof(SECURITY_ATTRIBUTES);
-	winSecurityAttributes.lpSecurityDescriptor = descriptor.pSD;
-	winSecurityAttributes.bInheritHandle       = true;
-
-	VkExportMemoryWin32HandleInfoKHR vulkanExportMemoryWin32HandleInfoKHR{};
-	vulkanExportMemoryWin32HandleInfoKHR.sType =
-	    VK_STRUCTURE_TYPE_EXPORT_MEMORY_WIN32_HANDLE_INFO_KHR;
-	vulkanExportMemoryWin32HandleInfoKHR.pNext       = nullptr;
-	vulkanExportMemoryWin32HandleInfoKHR.pAttributes = &winSecurityAttributes;
-	// TODO weird unspecified dword; in sample
-	// DXGI_SHARED_RESOURCE_WRITE and _READ were used,
-	// which are equivalent to the used values here
-	vulkanExportMemoryWin32HandleInfoKHR.dwAccess = 0x80000000L | 1;
-	vulkanExportMemoryWin32HandleInfoKHR.name     = (LPCWSTR) nullptr;
-	vulkanExportMemoryAllocateInfoKHR.pNext =
-	    (extMemHandleType & VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_KHR)
-	        ? &vulkanExportMemoryWin32HandleInfoKHR
-	        : nullptr;
-	;
-	vulkanExportMemoryAllocateInfoKHR.handleTypes = extMemHandleType;
-#else
-	vulkanExportMemoryAllocateInfoKHR.pNext = nullptr;
-	vulkanExportMemoryAllocateInfoKHR.handleTypes =
-	    VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-#endif
-
-	return pAllocator->allocate(memoryRequirements,
-	                            memoryProperties,
-	                            &vulkanExportMemoryAllocateInfoKHR);
+	allocCreateInfo.requiredFlags = memoryProperties;
+	VmaAllocationInfo allocInfo   = {};
+	vmaCreateBuffer(allocator,
+	                reinterpret_cast<VkBufferCreateInfo *>(&info),
+	                &allocCreateInfo,
+	                reinterpret_cast<VkBuffer *>(pBufferOut),
+	                &allocation,
+	                &allocInfo);
 }
 
-void CudaAccessibleAllocation::createBuffer(
-    vk::BufferCreateInfo &info,
-    vk::Buffer &          buffer,
-    VkMemoryPropertyFlags memoryProperties)
+void VmaVulkanAllocation::destroy(vk::Buffer buffer)
 {
-	// create vulkan buffer
-	buffer = pAllocator->device.createBuffer(info);
-	vk::MemoryRequirements memRequirements =
-	    pAllocator->device.getBufferMemoryRequirements(buffer);
-
-	// allocate vulkan memory for buffer
-	VkExternalMemoryHandleTypeFlagBits handleType = memory_handle_type();
-	vulkanAllocation =
-	    this->allocate(memRequirements, memoryProperties, handleType);
-	pAllocator->device.bindBufferMemory(buffer, vulkanAllocation.memory, 0);
-
-	// cuda "allocation" / more of a "get the reference"
-	cudaExternalMemoryHandleDesc externalMemoryHandleDesc{};
-	externalMemoryHandleDesc.type = vk_to_cuda_memory_handle_type(handleType);
-	externalMemoryHandleDesc.size = vulkanAllocation.size;
-
-#if defined(WIN32)
-	externalMemoryHandleDesc.handle.win32.handle = (HANDLE)get_mem_handle(
-	    pAllocator->device, vulkanAllocation.memory, handleType);
-#else
-	externalMemoryHandleDesc.handle.fd = (int)(uintptr_t)get_mem_handle(
-	    pAllocator->device, vulkanAllocation.memory, handleType);
-#endif
-
-	if (cudaImportExternalMemory(&cudaMemory, &externalMemoryHandleDesc) !=
-	    cudaSuccess) {
-		fprintf(stderr, "ERROR: Failed to import external memory to cuda!\n");
-		throw std::runtime_error("Failed to import external memory to cuda!");
-	}
-
-	//TODO mapping permanent?
-	cudaExternalMemoryBufferDesc externalMemBufferDesc{};
-	externalMemBufferDesc.offset = 0;
-	externalMemBufferDesc.size   = vulkanAllocation.size;
-	externalMemBufferDesc.flags  = 0;
-	if (cudaExternalMemoryGetMappedBuffer(
-		&cudaAccessibleBuffer, cudaMemory, &externalMemBufferDesc) !=
-		cudaSuccess) {
-		fprintf(stderr, "ERROR: Failed to map cuda accessible buffer!\n");
-		throw std::runtime_error("Failed to map cuda accessible buffer!");
-	}
+	vmaDestroyBuffer(allocator, buffer, allocation);
 }
 
-
-void CudaAccessibleAllocation::destroy(vk::Buffer buffer)
+void VmaVulkanAllocation::map(void **data)
 {
-	vkDestroyBuffer((VkDevice)pAllocator->device, (VkBuffer)buffer, nullptr);
-	/* allocator->device.destroyBuffer(buffer); */
-	pAllocator->free(vulkanAllocation);
-	cudaDestroyExternalMemory(cudaMemory);
+	vmaMapMemory(allocator, allocation, data);
 }
 
-void CudaAccessibleAllocation::map(void *data)
-{
-	pAllocator->device.mapMemory(
-	    vulkanAllocation.memory, 0, vulkanAllocation.size);
-}
+void VmaVulkanAllocation::unmap() { vmaUnmapMemory(allocator, allocation); }
 
-void CudaAccessibleAllocation::unmap()
+void VmaVulkanAllocation::resize(vk::Buffer &buffer, size_t newsize)
 {
-	pAllocator->device.unmapMemory(vulkanAllocation.memory);
+	vmaFreeMemory(allocator, allocation);
+	VmaAllocationInfo allocInfo = {};
+	vmaAllocateMemoryForBuffer(
+	    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
+	vmaBindBufferMemory(allocator, allocation, buffer);
 }
