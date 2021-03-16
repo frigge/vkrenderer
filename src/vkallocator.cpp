@@ -260,7 +260,7 @@ void CudaAccessibleAllocator::allocate(
 #endif
 
 		if (cudaSuccess !=
-		    cudaImportExternalMemory((cudaExternalMemory_t *)&pCudaMemOut,
+		    cudaImportExternalMemory((cudaExternalMemory_t *)pCudaMemOut,
 		                             &externalMemoryHandleDesc)) {
 			fprintf(
 			    stderr,
