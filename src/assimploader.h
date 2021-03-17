@@ -104,5 +104,6 @@ struct Scene
 
 Scene load(String filename,
            bool   applyTransformations = true,
-           bool   renormalizeOrigins   = false);
+           bool   renormalizeOrigins   = false,
+           float  scale                = 1.0);
 }  // namespace geometryloader

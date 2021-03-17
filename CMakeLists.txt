@@ -59,6 +59,10 @@ else()
 endif()
 
 set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
+if (WITH_CUDA)
+  set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ON)
+  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
+endif ()
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
 

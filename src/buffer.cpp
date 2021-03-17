@@ -1,31 +1,31 @@
 #include "buffer.h"
 
 template<>
-void set_buffer_allocator_helper<VmaVulkanAllocation&>::set(
+void set_buffer_allocation_helper<VmaVulkanAllocation&>::set(
     VmaVulkanAllocation &allocator, Buffer &buffer)
 {
 	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocator_helper<VmaVulkanAllocation>::set(
+void set_buffer_allocation_helper<VmaVulkanAllocation>::set(
     VmaVulkanAllocation allocator, Buffer &buffer)
 {
 	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocator_helper<CudaAccessibleAllocation&>::set(
+void set_buffer_allocation_helper<CudaAccessibleAllocation &>::set(
     CudaAccessibleAllocation &allocator, Buffer &buffer)
 {
-	buffer.cuda_visible_allocator = std::forward<CudaAccessibleAllocation>(allocator);
+	buffer.cuda_visible_allocation = std::forward<CudaAccessibleAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocator_helper<CudaAccessibleAllocation>::set(
+void set_buffer_allocation_helper<CudaAccessibleAllocation>::set(
     CudaAccessibleAllocation allocator, Buffer &buffer)
 {
-	buffer.cuda_visible_allocator = std::forward<CudaAccessibleAllocation>(allocator);
+	buffer.cuda_visible_allocation = std::forward<CudaAccessibleAllocation>(allocator);
 }
 
 void copyBuffer(vk::CommandBuffer cmd, BufferRef srcBuffer, BufferRef dstBuffer)
@@ -40,7 +40,7 @@ void copyBuffer(vk::CommandBuffer cmd, BufferRef srcBuffer, BufferRef dstBuffer)
 Buffer::Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),
-	    cuda_visible_allocator(other.cuda_visible_allocator),
+	    cuda_visible_allocation(other.cuda_visible_allocation),
 	    vma_allocation(other.vma_allocation)
 {
 	other.ref.vkbuffer = nullptr;
@@ -55,8 +55,8 @@ void Buffer::destroy()
 {
 	if (ref.vkbuffer)
 		{
-			if (cuda_visible_allocator.allocator)
-				cuda_visible_allocator.destroy(ref.vkbuffer);
+			if (cuda_visible_allocation.pAllocator)
+			cuda_visible_allocation.destroy(ref.vkbuffer);
 			else
 				vma_allocation.destroy(ref.vkbuffer);
 		}
@@ -70,7 +70,7 @@ Buffer &Buffer::operator=(Buffer &&other)
 	ref                    = other.ref;
 	other.ref.vkbuffer     = nullptr;
 	info                   = other.info;
-	cuda_visible_allocator = other.cuda_visible_allocator;
+	cuda_visible_allocation = other.cuda_visible_allocation;
 	vma_allocation          = other.vma_allocation;
 
 	return *this;
@@ -83,7 +83,7 @@ void* Buffer::map()
 	if (vma_allocation.allocator)
 		vma_allocation.map(&data);
 	else
-		cuda_visible_allocator.map(&data);
+		cuda_visible_allocation.map(&data);
 	return data;
 }
 
@@ -92,7 +92,7 @@ void Buffer::unmap()
 	if (vma_allocation.allocator)
 		vma_allocation.unmap();
 	else
-		cuda_visible_allocator.unmap();
+		cuda_visible_allocation.unmap();
 }
 
 void Buffer::memoryBarrier(vk::CommandBuffer      cmd,

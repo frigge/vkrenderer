@@ -709,7 +709,7 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 			memoryProperties = HostVisible::flags;
 		if (cuda_visible) {
 			buffers.add(Buffer(
-			    CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
+			    CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
 			    size,
 			    vk::BufferUsageFlags(usage),
 			    memoryProperties,
@@ -748,7 +748,7 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 		memoryProperties = HostVisible::flags;
 	if (cuda_visible) {
 		buffers.add(
-		    Buffer(CudaAccessibleAllocation{&renderer->ctx.simple_allocator},
+		    Buffer(CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
 		           size,
 		           vk::BufferUsageFlags(usage),
 		           memoryProperties,

@@ -11,10 +11,12 @@ class AssimpImporter
 public:
 	AssimpImporter(String filename,
 	               bool   applyTransformations,
-	               bool   renormalizeOrigins) :
+	               bool   renormalizeOrigins,
+	               float scale = 1) :
 	    filename_(filename),
 	    applyTransformations_(applyTransformations),
-	    renormalizeOrigins_(renormalizeOrigins)
+	    renormalizeOrigins_(renormalizeOrigins),
+	    scale_(scale)
 	{
 	}
 
@@ -25,6 +27,10 @@ public:
 		auto flags = aiProcess_JoinIdenticalVertices |
 		             aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
 		             aiProcess_Triangulate | aiProcess_FixInfacingNormals;
+        if(scale_ != 1.0) {
+		    flags |= aiProcess_GlobalScale;
+			importer.SetPropertyFloat("GLOBAL_SCALE_FACTOR", scale_);
+		}
 
 		scene = importer.ReadFile(filename_.begin(), flags);
 		if (!scene) {
@@ -265,13 +271,14 @@ private:
 	const aiScene *       scene{nullptr};
 	bool                  applyTransformations_;
 	bool                  renormalizeOrigins_;
+	float                 scale_;
 };
 
 namespace geometryloader
 {
-Scene load(String filename, bool applyTransformations, bool renormalizeOrigins)
+Scene load(String filename, bool applyTransformations, bool renormalizeOrigins, float scale)
 {
-	AssimpImporter importer(filename, applyTransformations, renormalizeOrigins);
+	AssimpImporter importer(filename, applyTransformations, renormalizeOrigins, scale);
 	return importer.import();
 }
 }

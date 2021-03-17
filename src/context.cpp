@@ -587,6 +587,10 @@ void Device::initAllocator()
 	simple_allocator.device         = dev;
 	simple_allocator.physicalDevice = physicalDevice;
 	simple_allocator.dldi           = dldi;
+
+	cuda_accessible_allocator.device         = dev;
+	cuda_accessible_allocator.physicalDevice = physicalDevice;
+	cuda_accessible_allocator.dldi           = dldi;
 }
 
 void Device::setupDebugCallback()
