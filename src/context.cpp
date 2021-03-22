@@ -542,14 +542,17 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::Physic
 
 	vk::DeviceCreateInfo createInfo = {};
 	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?
-	auto features =
-	    physicalDevice
-	        .getFeatures2<vk::PhysicalDeviceFeatures2,
-	                      vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
+	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
+						  vk::PhysicalDeviceDescriptorIndexingFeatures>();
 
-	auto daFeatures =
-	    features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	diFeatures.runtimeDescriptorArray = VK_TRUE;
+
+	auto daFeatures = features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
 	daFeatures.bufferDeviceAddress = VK_TRUE;
+	daFeatures.setPNext(&diFeatures);
+
 	createInfo.setPNext(&daFeatures);
 
 	//TODO fill the createInfo struct with all necessary information

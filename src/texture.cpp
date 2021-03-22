@@ -9,7 +9,7 @@ struct Texture
 {
 	Texture() { }
 	virtual ~Texture() {}
-	virtual uint32_t size(int level) const        = 0;
+	virtual size_t   size(int level) const        = 0;
 	virtual uint32_t width(int level) const       = 0;
 	virtual uint32_t height(int level) const      = 0;
 	virtual void *   data()                       = 0;
@@ -29,7 +29,7 @@ struct TextureCompressed : public Texture
 		levels   =  tx.levels();
 	}
 
-	uint32_t size(int level) const override
+	size_t size(int level) const override
 	{
 		if (level == -1)
 			return tx.size();
@@ -179,7 +179,7 @@ struct TextureUncompressed : public Texture
 		levels = 1;
 	}
 
-	uint32_t size(int level) const override
+	size_t size(int level) const override
 	{
 		if (level == -1)
 			return tx.size();
@@ -241,7 +241,7 @@ uint32_t Texture::height(int level) const
 }
 
 //-1 is total size
-uint32_t Texture::size(int level) const
+size_t Texture::size(int level) const
 {
 	return m_pimpl->size(level);
 }

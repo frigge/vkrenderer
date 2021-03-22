@@ -1,25 +1,25 @@
 #pragma once
 
 #if defined(linux) || defined(__APPLE__)
-#define VKR_DLL_EXPORT /**/
+    #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)
-#include <Windows.h>
-#undef near
-#undef far
+    #include <Windows.h>
+    #undef near
+    #undef far
 
-#ifndef NDEBUG
-#define DEBUG
-#endif
+    #if !defined(NDEBUG) && !defined(DEBUG)
+        #define DEBUG
+    #endif
 
-#ifdef EXCLUSIVE_EXPERIMENT
-#define VKR_DLL_EXPORT /**/
-#else
-#ifdef VKR_LIB
-#define VKR_DLL_EXPORT __declspec(dllexport)
-#else
-#define VKR_DLL_EXPORT __declspec(dllimport)
-#endif
-#endif // EXCLUSIVE_EXPERIMENT
-#endif
+    #ifdef EXCLUSIVE_EXPERIMENT
+        #define VKR_DLL_EXPORT /**/
+        #else
+        #ifdef VKR_LIB
+        #define VKR_DLL_EXPORT __declspec(dllexport)
+        #else
+        #define VKR_DLL_EXPORT __declspec(dllimport)
+        #endif
+    #endif // EXCLUSIVE_EXPERIMENT
+#endif // WIN32
 
 #include "vulkan/vulkan.hpp"

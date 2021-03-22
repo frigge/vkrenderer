@@ -68,6 +68,7 @@ struct Image
 	void createMipmaps(vk::CommandBuffer &cmd,
 	                   vk::Filter         filter,
 	                   uint32_t           numLevels);
+	void blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const;
 
 	vk::Image     image;
 	vk::Device    device;
