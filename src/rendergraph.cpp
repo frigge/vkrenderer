@@ -492,7 +492,7 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 
 uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth)
 {
-	return std::log2(std::max(std::max(width, height), depth));
+	return 1 + std::log2(std::max(std::max(width, height), depth));
 }
 
 void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
