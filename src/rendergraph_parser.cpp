@@ -23,7 +23,8 @@ enum NodeType
 
 NodeType parse_node_type(const Node &node)
 {
-	if (node.type_string.empty()) return NODETYPE_Ignore;
+	if (node.type_string == "Module" || node.type_string.empty()) return NODETYPE_Ignore;
+	
 	if (node.type_string == "VertexAttribute") return NODETYPE_VertexAttribute;
 	if (node.type_string == "Asset") return NODETYPE_Asset;
 	if (node.type_string == "RenderPass") return NODETYPE_RenderPass;
