@@ -463,9 +463,10 @@ void Device::setupPhysicalDevice(
 }
 
 //@EXERCISE_METHOD 03
-void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::PhysicalDeviceFeatures const& wantedDeviceFeatures)
+void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
+                         vk::PhysicalDeviceFeatures const &wantedDeviceFeatures)
 {
-	queueFamily    = findSuitableQueueFamily(physicalDevice);
+	queueFamily = findSuitableQueueFamily(physicalDevice);
 
 	formatProperties.insert(
 	    VK_FORMAT_R8G8B8A8_UNORM,
@@ -510,7 +511,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::Physic
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
 	float                     queuePriority   = 1.0f;
 
-	//TODO fill the queueCreateInfo with our found queueFamily
+	// TODO fill the queueCreateInfo with our found queueFamily
 	//@EXERCISE delete this ==>
 	queueCreateInfo.setQueueFamilyIndex(queueFamily)
 	    .setQueueCount(1)
@@ -519,21 +520,39 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::Physic
 
 	findSupportedDeviceExtensions(supportedDeviceExtensions, physicalDevice);
 	Array<const char *> enabledDeviceExtensions;
-	//TODO enable the device extension for swapchains (look at the api
-	//specification to find the correct name) using the familiar
-	//enableExtension function
+	// TODO enable the device extension for swapchains (look at the api
+	// specification to find the correct name) using the familiar
+	// enableExtension function
 	//@EXERCISE delete this ==>
 	enableDeviceExtension(
 	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
-	enableDeviceExtension(
-	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_ray_tracing");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_NV_ray_tracing");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_shader_draw_parameters");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_memory_requirements2");
-	
+
+#if defined(MT_WITH_CUDA)
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_get_physical_device_properties2");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_external_memory_capabilities");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_external_memory");
+#if defined(_WIN32)
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_external_memory_win32");
+#endif
+#endif
+
 	for (auto curExt : wantedDeviceExtensions) {
 		enableDeviceExtension(
 		    supportedDeviceExtensions, enabledDeviceExtensions, curExt.begin());
@@ -541,28 +560,33 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::Physic
 	// until here <==
 
 	vk::DeviceCreateInfo createInfo = {};
-	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?
-	auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
+	// TODO find a cleaner way to enable feature extensions, possibly expand
+	// isDeviceSuitable() ?
+	auto features =
+	    physicalDevice
+	        .getFeatures2<vk::PhysicalDeviceFeatures2,
 	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
-						  vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	                      vk::PhysicalDeviceDescriptorIndexingFeatures>();
 
-	auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	auto diFeatures =
+	    features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
 	diFeatures.runtimeDescriptorArray = VK_TRUE;
 
-	auto daFeatures = features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	auto daFeatures =
+	    features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
 	daFeatures.bufferDeviceAddress = VK_TRUE;
 	daFeatures.setPNext(&diFeatures);
 
 	createInfo.setPNext(&daFeatures);
 
-	//TODO fill the createInfo struct with all necessary information
+	// TODO fill the createInfo struct with all necessary information
 	//@EXERCISE delete this ==>
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
 	createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
 
-	createInfo.enabledExtensionCount   = uint32_t(enabledDeviceExtensions.size());
+	createInfo.enabledExtensionCount = uint32_t(enabledDeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
 
 	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
@@ -571,7 +595,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions, vk::Physic
 
 	dev = physicalDevice.createDevice(createInfo);
 
-	//we will use one queue for everything
+	// we will use one queue for everything
 	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
 	presentQueue  = graphicsQueue;
 }

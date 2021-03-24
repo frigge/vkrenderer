@@ -92,7 +92,7 @@ endif()
 
 if (WITH_CUDA)
   set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ${MT_CUDA_USE_SEPARABLE_COMPILATION})
-  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
+  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES} cudart.lib)
 endif ()
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})

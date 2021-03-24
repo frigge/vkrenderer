@@ -75,7 +75,7 @@ struct WindowsSecurityDescriptor
 			    "Failed to initialize security descriptor!");
 		}
 
-		if (!SetSecurityDescriptorDacl(&pSD, true, pACL, false)) {
+		if (!SetSecurityDescriptorDacl(pSD, true, pACL, false)) {
 			fprintf(stderr,
 			        "ERROR: Failed to add ACL to security descriptor: %u\n",
 			        GetLastError());
@@ -345,15 +345,17 @@ void CudaAccessibleAllocation::destroy(vk::Buffer buffer)
 void CudaAccessibleAllocation::map(void **data)
 {
 #if defined(MT_WITH_CUDA)
-	*data = cudaAccessibleData;
+	vkMapMemory(pAllocator->device, vkDeviceMemory, 0, size, 0, data);
 #else
 	cuda_missing();
 #endif
 }
 
 void CudaAccessibleAllocation::unmap()
-{
-	// apparently a noop
+{ 
+#if defined(MT_WITH_CUDA)
+	vkUnmapMemory(pAllocator->device, vkDeviceMemory);
+#endif
 }
 
 VkAllocatorAllocation SimpleVulkanAllocator::allocate(
