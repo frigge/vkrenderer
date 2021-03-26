@@ -281,8 +281,11 @@ void CudaAccessibleAllocator::free(CudaAccessibleAllocation *pAllocation)
 	if (pAllocation->cudaAccessibleData) {
 		cudaFree(pAllocation->cudaAccessibleData);
 		pAllocation->cudaAccessibleData = nullptr;
-		cudaDestroyExternalMemory(
+		// this crash here may be due to a kernel still writing
+		// into the memory associated with that handle
+		cudaError_t err = cudaDestroyExternalMemory(
 		    (cudaExternalMemory_t)pAllocation->cudaMemory);
+		(void)err; //TODO just for debugging purposes
 	}
 #else
 	cuda_missing();
@@ -321,9 +324,12 @@ void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
 	externalMemBufferDesc.offset = 0;
 	externalMemBufferDesc.size   = size;
 	externalMemBufferDesc.flags  = 0;
-	assert(cudaSuccess ==
-	       cudaExternalMemoryGetMappedBuffer(
-	           &cudaAccessibleData, (cudaExternalMemory_t)cudaMemory, &externalMemBufferDesc));
+	cudaError_t err =
+	    cudaExternalMemoryGetMappedBuffer(&cudaAccessibleData,
+	                                      (cudaExternalMemory_t)cudaMemory,
+	                                      &externalMemBufferDesc);
+	assert(err == cudaSuccess);
+
 #else
 	cuda_missing();
 #endif
