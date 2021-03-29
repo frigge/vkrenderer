@@ -446,12 +446,12 @@ void Device::setupDevice()
 	//delete this ==>
 	wantedDeviceFeatures.multiDrawIndirect              = VK_TRUE;
 	wantedDeviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
-	//wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
 	#ifndef __APPLE__
+	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
 	#endif
 	// until here <==
