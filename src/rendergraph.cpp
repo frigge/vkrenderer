@@ -801,6 +801,8 @@ void ShaderNode::init(Renderer *renderer)
 {
 	if (byteCodeFileName.empty()) return;
 
+	printf("Init Shader Module: %s\n", name.begin());
+
 	if (idx < ~0u) {
 		renderer->shaderModules[idx] = ShaderModule();
 	} else {
