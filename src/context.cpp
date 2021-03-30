@@ -623,7 +623,7 @@ void Device::reset()
 
 void Device::resize()
 {
-	reset();
+	dev.waitIdle();
 	swapchain.reset();
 	swapchain.setup(*this);
 }

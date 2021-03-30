@@ -71,8 +71,13 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	} while (e = e->next);
 }
 
+void resize(Renderer *renderer)
+{
+	renderer->ctx.resize();
+}
+
 //@EXERCISE_METHOD 06
-void Renderer::present(uint32_t imageIndex)
+bool Renderer::present(uint32_t imageIndex)
 {
 	vk::PresentInfoKHR presentInfo;
 	SubmissionQueueElement &queueElement = submissionQueueElements[currentFrame];
@@ -92,15 +97,17 @@ void Renderer::present(uint32_t imageIndex)
 	try {
 		ctx.presentQueue.presentKHR(presentInfo);
 	} catch (vk::OutOfDateKHRError &e) {
-		ctx.resize();
+		resize(this);
+		return false;
 	}
 	//<==
 
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+	return true;
 }
 
 //@EXERCISE_METHOD 06
-void Renderer::draw(RenderQueueElement &queue)
+bool Renderer::draw(RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
 	executeQueue(cmd, queue);
@@ -110,8 +117,10 @@ void Renderer::draw(RenderQueueElement &queue)
 	try {
 		ctx.submit(element);
 	} catch (vk::OutOfDateKHRError &) {
-		ctx.resize();
+		resize(this);
+		return false;
 	}
+	return true;
 }
 
 //@EXERCISE_METHOD 06
