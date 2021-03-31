@@ -2,6 +2,7 @@
 #include "vulkan_include.h"
 #include "vkallocator.h"
 
+//TODO we should introduce a BufferRange struct as well with (Buffer(Ref?), offset, size)
 struct BufferRef
 {
 	vk::Buffer vkbuffer;
@@ -19,6 +20,7 @@ struct set_buffer_allocator_helper
 	static void set(Allocator allocator, Buffer &buffer);
 };
 
+//TODO inherit from BufferRef to make accessing the vkbuffer a little less awkward
 struct Buffer
 {
 	Buffer() = default;
@@ -66,6 +68,7 @@ struct Buffer
 		vma_allocation.resize(ref.vkbuffer, newsize);
 	}
 
+	//TODO map, unmap and memoryBarrier should be members of BufferRef
 	void *map();
 	void  unmap();
 
