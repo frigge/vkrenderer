@@ -43,6 +43,7 @@ Pipeline::Pipeline(Pipeline &&other) :
 
 Pipeline::~Pipeline()
 {
+	printf("destroyed pipeline\n");
 	vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
 	// device.destroyPipeline(pipeline);
 }
@@ -83,17 +84,19 @@ void Pipeline::init(Device &                             device,
 	//necessary info is present in the 'shaders' vector.
 	//@EXERCISE
 	for (auto &shader : shaders) {
-		shaderStages.add(vk::PipelineShaderStageCreateInfo()
-		                     .setStage(shader.stages)
-		                     .setModule(shader.module)
-		                     .setPName(shader.entry.data()));
+		vk::PipelineShaderStageCreateInfo info;
+		info.setStage(shader.stages)
+		    .setModule(shader.module)
+		    .setPName(shader.entry.data());
 		if (!shader.specializationMap.empty()) {
 			shader.specializationInfo
 			    .setMapEntryCount(shader.specializationMap.size())
 			    .setPMapEntries(shader.specializationMap.begin());
-			shaderStages.last().setPSpecializationInfo(
+
+			info.setPSpecializationInfo(
 			    &shader.specializationInfo);
 		}
+		shaderStages.add(info);
 	}
 	//<==
 }
