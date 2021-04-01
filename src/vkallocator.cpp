@@ -1,5 +1,7 @@
 #include "vkallocator.h"
 
+#include "debug_helper.h"
+
 #if defined(MT_WITH_CUDA)
 # include "cuda_runtime_api.h"
 #endif
@@ -12,10 +14,6 @@
 # include <aclapi.h>
 #endif
 
-inline void cuda_missing() {
-	throw std::runtime_error(
-	    "Called cuda only operation, but wasn't compiled with cuda!");
-}
 
 #if defined(WIN32)
 struct WindowsSecurityDescriptor
@@ -200,14 +198,14 @@ inline uint32_t find_memory_type(
 }
 
 void CudaAccessibleAllocator::allocate(
-    vk::MemoryRequirements const &memoryRequirements,
-    vk::MemoryPropertyFlags       memoryProperties,
-    vk::DeviceMemory &            vkDeviceMemOut,
-    void **                       pCudaMemOut)
+    vk::MemoryRequirements const &       memoryRequirements,
+    vk::MemoryPropertyFlags              memoryProperties,
+    VkFlags extMemHandleType_,
+    vk::DeviceMemory &                   vkDeviceMemOut,
+    void **                              pCudaMemOut)
 {
 #if defined(MT_WITH_CUDA)
-	vk::ExternalMemoryHandleTypeFlagBits extMemHandleType =
-	    memory_handle_type();
+	vk::ExternalMemoryHandleTypeFlagBits extMemHandleType{extMemHandleType_};
 
 	// 1. allocate externally visible memory with
 	// platform dependent external memory infos
@@ -224,7 +222,8 @@ void CudaAccessibleAllocator::allocate(
 		exportMemoryWin32HandleInfoKHR.pAttributes =
 		    &winSecurityDescriptor.securityAttributes;
 		exportMemoryWin32HandleInfoKHR.dwAccess =
-		    0x80000000L | 1;
+		    0x80000000L |
+		    1;  // DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE
 		exportMemoryWin32HandleInfoKHR.name = (LPCWSTR) nullptr;
 #endif
 
@@ -274,31 +273,18 @@ void CudaAccessibleAllocator::allocate(
 #endif
 }
 
-void CudaAccessibleAllocator::free(CudaAccessibleAllocation *pAllocation)
-{
-#if defined(MT_WITH_CUDA)
-	device.freeMemory(pAllocation->vkDeviceMemory, nullptr, dldi);
-	if (pAllocation->cudaAccessibleData) {
-		cudaFree(pAllocation->cudaAccessibleData);
-		pAllocation->cudaAccessibleData = nullptr;
-		// this crash here may be due to a kernel still writing
-		// into the memory associated with that handle
-		cudaError_t err = cudaDestroyExternalMemory(
-		    (cudaExternalMemory_t)pAllocation->cudaMemory);
-		(void)err; //TODO just for debugging purposes
-	}
-#else
-	cuda_missing();
-#endif
-}
 
 
-
-void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
+void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
                                         VkFlags               memoryProperties,
                                         vk::Buffer *          pBufferOut)
 {
 #if defined(MT_WITH_CUDA)
+	vk::ExternalMemoryHandleTypeFlagBits const handleType =
+	    memory_handle_type();
+	vk::ExternalMemoryBufferCreateInfo externalMemBufferCInfo{};
+	externalMemBufferCInfo.setHandleTypes(handleType);
+	info.setPNext(&externalMemBufferCInfo);
 	// 1. create buffer
 	*pBufferOut =
 	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi);
@@ -310,6 +296,7 @@ void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
 	// 2. allocate externally visible memory
 	pAllocator->allocate(memoryRequirements,
 	                     vk::MemoryPropertyFlags(memoryProperties),
+	                     (VkFlags)handleType,
 	                     vkDeviceMemory,
 	                     &cudaMemory);
 
@@ -331,12 +318,12 @@ void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
 	assert(err == cudaSuccess);
 
 #else
-	cuda_missing();
+	CUDA_MISSING();
 #endif
 }
 
 
-void CudaAccessibleAllocation::destroy(vk::Buffer buffer)
+void CudaAccessibleBufferAllocation::destroy(vk::Buffer buffer)
 {
 #if defined(MT_WITH_CUDA)
 	// we only do buffer representation around here
@@ -344,25 +331,81 @@ void CudaAccessibleAllocation::destroy(vk::Buffer buffer)
 	pAllocator->device.destroyBuffer(buffer, nullptr, pAllocator->dldi);
 	pAllocator->free(this);
 #else
-	cuda_missing();
+	CUDA_MISSING();
 #endif
 }
 
-void CudaAccessibleAllocation::map(void **data)
+void CudaAccessibleBufferAllocation::map(void **data)
 {
 #if defined(MT_WITH_CUDA)
 	vkMapMemory(pAllocator->device, vkDeviceMemory, 0, size, 0, data);
 #else
-	cuda_missing();
+	CUDA_MISSING();
 #endif
 }
 
-void CudaAccessibleAllocation::unmap()
+void CudaAccessibleBufferAllocation::unmap()
 { 
 #if defined(MT_WITH_CUDA)
 	vkUnmapMemory(pAllocator->device, vkDeviceMemory);
 #endif
 }
+
+void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
+                                             VkFlags    memoryProperties,
+                                             vk::Image *pImageOut)
+{
+#if defined(MT_WITH_CUDA)
+	// 1. create image
+	vk::ExternalMemoryHandleTypeFlagBits extMemHandleType{memory_handle_type()};
+	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
+	externalMemImageCInfo.setHandleTypes(extMemHandleType);
+	info.setPNext(&externalMemImageCInfo);
+	*pImageOut =
+	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi);
+	vk::MemoryRequirements memReqs =
+	    pAllocator->device.getImageMemoryRequirements(*pImageOut,
+	                                                  pAllocator->dldi);
+
+	size = memReqs.size;
+
+	// 2. allocate externally visible memory
+	pAllocator->allocate(memReqs,
+	                     vk::MemoryPropertyFlags(memoryProperties),
+	                     (VkFlags)extMemHandleType,
+	                     vkDeviceMemory,
+	                     &cudaMemory);
+
+	// 3. bind the image to its externally visible memory
+	pAllocator->device.bindImageMemory(
+	    *pImageOut, vkDeviceMemory, 0, pAllocator->dldi);
+
+	// 4. get mapped cuda accesible buffer
+	cudaExternalMemoryBufferDesc externalMemBufferDesc{};
+	externalMemBufferDesc.offset = 0;
+	externalMemBufferDesc.size   = size;
+	externalMemBufferDesc.flags  = 0;
+	cudaError_t err =
+	    cudaExternalMemoryGetMappedBuffer(&cudaAccessibleData,
+	                                      (cudaExternalMemory_t)cudaMemory,
+	                                      &externalMemBufferDesc);
+	assert(err == cudaSuccess);
+
+#else
+	CUDA_MISSING();
+#endif
+}
+
+void CudaAccessibleImageAllocation::destroy(vk::Image img)
+{
+#if defined(MT_WITH_CUDA)
+	pAllocator->device.destroyImage(img, nullptr, pAllocator->dldi);
+	pAllocator->free(this);
+#else
+	CUDA_MISSING();
+#endif
+}
+
 
 VkAllocatorAllocation SimpleVulkanAllocator::allocate(
     vk::MemoryRequirements memoryRequirements, VkFlags memoryProperties)
@@ -411,7 +454,7 @@ void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 	// device.freeMemory(allocation.memory);
 }
 
-void VmaVulkanAllocation::allocate(vk::BufferCreateInfo &info,
+void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
               VkFlags               memoryProperties,
               vk::Buffer *          pBufferOut)
 {
@@ -425,19 +468,19 @@ void VmaVulkanAllocation::allocate(vk::BufferCreateInfo &info,
 	                &allocInfo);
 }
 
-void VmaVulkanAllocation::destroy(vk::Buffer buffer)
+void VmaBufferAllocation::destroy(vk::Buffer buffer)
 {
 	vmaDestroyBuffer(allocator, buffer, allocation);
 }
 
-void VmaVulkanAllocation::map(void **data)
+void VmaBufferAllocation::map(void **data)
 {
 	vmaMapMemory(allocator, allocation, data);
 }
 
-void VmaVulkanAllocation::unmap() { vmaUnmapMemory(allocator, allocation); }
+void VmaBufferAllocation::unmap() { vmaUnmapMemory(allocator, allocation); }
 
-void VmaVulkanAllocation::resize(vk::Buffer &buffer, size_t newsize)
+void VmaBufferAllocation::resize(vk::Buffer &buffer, size_t newsize)
 {
 	vmaFreeMemory(allocator, allocation);
 	VmaAllocationInfo allocInfo = {};
@@ -445,3 +488,26 @@ void VmaVulkanAllocation::resize(vk::Buffer &buffer, size_t newsize)
 	    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
 	vmaBindBufferMemory(allocator, allocation, buffer);
 }
+
+void VmaImageAllocation::allocate(vk::ImageCreateInfo &info,
+                                  VkFlags              memoryProperties,
+                                  vk::Image *          pImageOut)
+{
+	allocCreateInfo.requiredFlags = memoryProperties;
+	VmaAllocationInfo allocInfo   = {};
+	auto res = vmaCreateImage(allocator,
+	                          reinterpret_cast<VkImageCreateInfo *>(&info),
+	                          &allocCreateInfo,
+	                          reinterpret_cast<VkImage *>(pImageOut),
+	                          &allocation,
+	                          &allocInfo);
+
+	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
+}
+
+void VmaImageAllocation::destroy(vk::Image img)
+{
+	vmaDestroyImage(allocator, img, allocation);
+}
+
+

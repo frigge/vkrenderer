@@ -15,7 +15,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 
-	StagingBuffer stagingBuffer(VmaVulkanAllocation{allocator}, tx.size());
+	StagingBuffer stagingBuffer(VmaBufferAllocation{allocator}, tx.size());
 
 	{
 		BufferMapper mapper(stagingBuffer);
@@ -264,7 +264,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &assetNode = graph->assetNodes[asset];
 	auto & transformBuffer =
 	    graph->bufferNodes[transformationsIdx].buffers[0];
-	StagingBuffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+	StagingBuffer stagingBuffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 	                            instanceDataBuffer.buffers[0].ref.size);
 	{
 		BufferMapper mapper(stagingBuffer);
@@ -303,7 +303,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			instanceData[i].accelerationStructureHandle = accelHandle;
 		}
 	}
-	scratchBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+	scratchBuffer = Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 	                       totalScratchBufferSize,
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
@@ -547,15 +547,30 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 	}
 
 	for (int i = 0; i < array_size; ++i) {
-		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
-		                            renderer->ctx.dev,
-		                            width,
-		                            height,
-		                            depth,
-		                            levels,
-		                            vk::Format(format),
-		                            vk::ImageUsageFlags(usage),
-		                            imageAspect));
+		if (cuda_visible) {
+			graph->imageStore.add(Image(
+			    CudaAccessibleImageAllocation{
+			        &renderer->ctx.cuda_accessible_allocator},
+			    renderer->ctx.dev,
+			    width,
+			    height,
+			    depth,
+			    levels,
+			    vk::Format(format),
+			    vk::ImageUsageFlags(usage),
+			    imageAspect));
+		} else {
+			graph->imageStore.add(
+			    Image(VmaImageAllocation{renderer->ctx.vma_allocator},
+			          renderer->ctx.dev,
+			          width,
+			          height,
+			          depth,
+			          levels,
+			          vk::Format(format),
+			          vk::ImageUsageFlags(usage),
+			          imageAspect));
+		}
 
 #ifdef DEBUG
 		String objName = name;
@@ -620,16 +635,29 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 			dbgImageHandle = (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
 		} else {
 			idx.add(graph->imageStore.size());
-			graph->imageStore.add(
-			    Image(renderer->ctx.vma_allocator,
-			          renderer->ctx.dev,
-			          width,
-			          height,
-			          depth,
-			          std::min(levels, max_mip_levels(width, height, depth)),
-			          vk::Format(format),
-			          vk::ImageUsageFlags(usage),
-			          imageAspect));
+			if (cuda_visible) {
+				graph->imageStore.add(Image(
+				    CudaAccessibleImageAllocation{&renderer->ctx.cuda_accessible_allocator},
+				    renderer->ctx.dev,
+				    width,
+				    height,
+				    depth,
+				    std::min(levels, max_mip_levels(width, height, depth)),
+				    vk::Format(format),
+				    vk::ImageUsageFlags(usage),
+				    imageAspect));
+			} else {
+				graph->imageStore.add(Image(
+				    VmaImageAllocation{renderer->ctx.vma_allocator},
+				    renderer->ctx.dev,
+				    width,
+				    height,
+				    depth,
+				    std::min(levels, max_mip_levels(width, height, depth)),
+				    vk::Format(format),
+				    vk::ImageUsageFlags(usage),
+				    imageAspect));
+			}
 
 #ifdef DEBUG
 			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -709,13 +737,13 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 			memoryProperties = HostVisible::flags;
 		if (cuda_visible) {
 			buffers.add(Buffer(
-			    CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
+			    CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 			    size,
 			    vk::BufferUsageFlags(usage),
 			    memoryProperties,
 			    true));
 		} else {
-			buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 			                   size,
 			                   vk::BufferUsageFlags(usage),
 			                   memoryProperties,
@@ -748,13 +776,13 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 		memoryProperties = HostVisible::flags;
 	if (cuda_visible) {
 		buffers.add(
-		    Buffer(CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
+		    Buffer(CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 		           size,
 		           vk::BufferUsageFlags(usage),
 		           memoryProperties,
 		           true));
 	} else {
-		buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 		                   size,
 		                   vk::BufferUsageFlags(usage),
 		                   memoryProperties,
@@ -1020,7 +1048,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			shaderBindingTable = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			shaderBindingTable = Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 			                            shaders.size() * raytracingProperties.shaderGroupHandleSize,
 			                            vk::BufferUsageFlagBits::eRayTracingNV,
 			                            HostVisible::flags);
@@ -1330,7 +1358,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		                         renderer->ctx.graphicsQueue};
 		for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 			graph->imageStore.add(
-			    Image(renderer->ctx.vma_allocator,
+			    Image(VmaImageAllocation{renderer->ctx.vma_allocator},
 			          renderer->ctx.dev,
 			          width,
 			          height,

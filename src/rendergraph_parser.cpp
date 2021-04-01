@@ -253,6 +253,8 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			} else if (kv.key == "per_swapchain_image") {
 				imageNode.per_swapchain_image = parse_bool(kv.value);
+			} else if (kv.key == "cuda_visible") {
+				imageNode.cuda_visible = parse_bool(kv.value);
 			} else if (kv.key == "sampled") {
 				if (parse_bool(kv.value)) {
 					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;

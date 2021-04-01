@@ -146,6 +146,7 @@ struct ImageNode : Node
 
 	InheritResolution inherit_swapchain_resolution{NONE};
 	bool              per_swapchain_image{false};
+	bool              cuda_visible{false};
 };
 
 struct RenderPassNode;
@@ -167,7 +168,7 @@ struct AssetNode : Node
 	{
 		if (!data.size()) return;
 		StagingBuffer stagingBuffer(
-		    VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		    VmaBufferAllocation{renderer->ctx.vma_allocator},
 		    data.size() * sizeof(T));
 
 		{

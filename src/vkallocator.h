@@ -4,6 +4,9 @@
 #include <vk_mem_alloc.h>
 #include <list.h>
 
+#define CUDA_MISSING()\
+throw std::runtime_error(\
+        "Called cuda only operation, but wasn't compiled with cuda!");
 
 struct HostVisible
 {
@@ -24,7 +27,7 @@ enum class VulkanAllocationType
 
 
 struct CudaAccessibleAllocator;
-struct CudaAccessibleAllocation
+struct CudaAccessibleBufferAllocation
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              VkFlags               memoryProperties,
@@ -45,14 +48,46 @@ struct CudaAccessibleAllocation
 	    VulkanAllocationType::EXTERN_VISIBLE;
 };
 
+struct CudaAccessibleImageAllocation
+{
+	void allocate(vk::ImageCreateInfo &info,
+	              VkFlags              memoryProperties,
+	              vk::Image *          pImageOut);
+	void destroy(vk::Image img);
+
+	CudaAccessibleAllocator *pAllocator = nullptr;
+	vk::DeviceMemory         vkDeviceMemory;
+	size_t                   size = 0;
+	void *                   cudaMemory = nullptr;
+	void *                   cudaAccessibleData = nullptr;
+};
+
 struct CudaAccessibleAllocator
 {
-	void allocate(vk::MemoryRequirements const &memoryRequirements,
-	              vk::MemoryPropertyFlags       memoryProperties,
-	              vk::DeviceMemory &            vkDeviceMemOut,
-	              void**        pCudaMemOut);
+	void allocate(vk::MemoryRequirements const &       memoryRequirements,
+	              vk::MemoryPropertyFlags              memoryProperties,
+	              VkFlags															 extMemHandleType,
+	              vk::DeviceMemory &                   vkDeviceMemOut,
+	              void **                              pCudaMemOut);
 
-	void free(CudaAccessibleAllocation *pAllocation);
+	template<typename Allocation>
+	void free(Allocation *pAllocation)
+	{
+#if defined(MT_WITH_CUDA)
+		device.freeMemory(pAllocation->vkDeviceMemory, nullptr, dldi);
+		if (pAllocation->cudaAccessibleData) {
+			cudaFree(pAllocation->cudaAccessibleData);
+			pAllocation->cudaAccessibleData = nullptr;
+			// this crash here may be due to a kernel still writing
+			// into the memory associated with that handle
+			// cudaError_t err = cudaDestroyExternalMemory(
+			//    (cudaExternalMemory_t)pAllocation->cudaMemory);
+			//(void)err; //TODO just for debugging purposes
+		}
+#else
+		CUDA_MISSING();
+#endif
+	}
 
 	vk::Device                device;
 	vk::PhysicalDevice        physicalDevice;
@@ -85,7 +120,7 @@ struct SimpleVulkanAllocator
 	vk::DispatchLoaderDynamic dldi;
 };
 
-struct VmaVulkanAllocation
+struct VmaBufferAllocation
 {
 	void allocate(vk::BufferCreateInfo &info,
 	              VkFlags               memoryProperties,
@@ -97,6 +132,20 @@ struct VmaVulkanAllocation
 	void unmap();
 
 	void resize(vk::Buffer &buffer, size_t newsize);
+
+	VmaAllocator            allocator       = nullptr;
+	VmaAllocation           allocation      = nullptr;
+	VmaAllocationCreateInfo allocCreateInfo = {};
+
+	static constexpr VulkanAllocationType type = VulkanAllocationType::DEFAULT;
+};
+
+struct VmaImageAllocation
+{
+	void allocate(vk::ImageCreateInfo &info,
+	              VkFlags              memoryProperties,
+	              vk::Image *          pImageOut);
+	void destroy(vk::Image image);
 
 	VmaAllocator            allocator       = nullptr;
 	VmaAllocation           allocation      = nullptr;
