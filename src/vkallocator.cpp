@@ -197,6 +197,77 @@ inline uint32_t find_memory_type(
 	return memoryTypeIdx;
 }
 
+inline void check_image_properties(
+    CudaAccessibleAllocator *          pAllocator,
+    VkImageCreateInfo const &          imgCInfo,
+    VkExternalMemoryHandleTypeFlagBits extMemHandleType)
+{
+	VkPhysicalDeviceExternalImageFormatInfo externalFormatInfo;
+	externalFormatInfo.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO;
+	externalFormatInfo.pNext      = 0;
+	externalFormatInfo.handleType = extMemHandleType;
+
+	VkPhysicalDeviceImageFormatInfo2 formatInfo;
+	formatInfo.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
+	formatInfo.pNext  = &externalFormatInfo;
+	formatInfo.format = imgCInfo.format;
+	formatInfo.type   = imgCInfo.imageType;
+	formatInfo.tiling = imgCInfo.tiling;
+	formatInfo.usage  = imgCInfo.usage;
+	formatInfo.flags  = imgCInfo.flags;
+
+	// still unsure if i do this like it is supposed to be done
+	VkExternalImageFormatProperties externalProperties;
+	externalProperties.sType =
+	    VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
+	externalProperties.pNext = 0;
+	VkImageFormatProperties2 properties;
+	properties.pNext = &externalProperties;
+	VkResult res     = vkGetPhysicalDeviceImageFormatProperties2(
+        pAllocator->physicalDevice, &formatInfo, &properties);
+
+	if (res == VK_ERROR_FORMAT_NOT_SUPPORTED ||
+	    (externalProperties.externalMemoryProperties.compatibleHandleTypes &
+	     extMemHandleType) != extMemHandleType) {
+		fprintf(stderr,
+		        "ERROR: Unsupported image create info for the needed external "
+		        "memory handle type!");
+		throw std::exception(
+		    "Unsupported image create info for the needed external memory "
+		    "handle type!");
+	}
+	assert(res == VK_SUCCESS);  // rest is just out of memory thingies
+}
+
+inline void check_buffer_properties(
+    CudaAccessibleAllocator *          pAllocator,
+    VkBufferCreateInfo const &         bufCInfo,
+    VkExternalMemoryHandleTypeFlagBits extMemHandleType)
+{
+
+	VkPhysicalDeviceExternalBufferInfo externalBufferInfo;
+	externalBufferInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
+	externalBufferInfo.pNext = 0;
+	externalBufferInfo.flags = bufCInfo.flags;
+	externalBufferInfo.usage = bufCInfo.usage;
+	externalBufferInfo.handleType = extMemHandleType;
+	VkExternalBufferProperties externalBufferProperties;
+	vkGetPhysicalDeviceExternalBufferProperties(pAllocator->physicalDevice,
+	                                            &externalBufferInfo,
+	                                            &externalBufferProperties);
+	if ((externalBufferProperties.externalMemoryProperties
+		.compatibleHandleTypes &
+		extMemHandleType) != extMemHandleType) {
+		fprintf(stderr,
+		        "ERROR: Unsupported buffer create info for the needed external "
+		        "memory handle type!");
+		throw std::exception(
+		    "Unsupported buffer create info for the needed external memory "
+		    "handle type!");
+	}
+}
+
 void CudaAccessibleAllocator::allocate(
     vk::MemoryRequirements const &       memoryRequirements,
     vk::MemoryPropertyFlags              memoryProperties,
@@ -276,16 +347,22 @@ void CudaAccessibleAllocator::allocate(
 
 
 void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
-                                        VkFlags               memoryProperties,
-                                        vk::Buffer *          pBufferOut)
+                                              VkFlags     memoryProperties,
+                                              vk::Buffer *pBufferOut)
 {
 #if defined(MT_WITH_CUDA)
+	// 1. create buffer
 	vk::ExternalMemoryHandleTypeFlagBits const handleType =
 	    memory_handle_type();
+
+#if defined(DEBUG)
+	check_buffer_properties(
+	    pAllocator, info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+#endif
+
 	vk::ExternalMemoryBufferCreateInfo externalMemBufferCInfo{};
 	externalMemBufferCInfo.setHandleTypes(handleType);
 	info.setPNext(&externalMemBufferCInfo);
-	// 1. create buffer
 	*pBufferOut =
 	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi);
 	vk::MemoryRequirements memoryRequirements =
@@ -357,9 +434,16 @@ void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
 {
 #if defined(MT_WITH_CUDA)
 	// 1. create image
-	vk::ExternalMemoryHandleTypeFlagBits extMemHandleType{memory_handle_type()};
+	vk::ExternalMemoryHandleTypeFlagBits const handleType{
+	    memory_handle_type()};
+
+#if defined(DEBUG)
+	check_image_properties(
+	    pAllocator, info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+#endif
+
 	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
-	externalMemImageCInfo.setHandleTypes(extMemHandleType);
+	externalMemImageCInfo.setHandleTypes(handleType);
 	info.setPNext(&externalMemImageCInfo);
 	*pImageOut =
 	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi);
@@ -372,7 +456,7 @@ void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
 	// 2. allocate externally visible memory
 	pAllocator->allocate(memReqs,
 	                     vk::MemoryPropertyFlags(memoryProperties),
-	                     (VkFlags)extMemHandleType,
+	                     (VkFlags)handleType,
 	                     vkDeviceMemory,
 	                     &cudaMemory);
 
