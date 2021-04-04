@@ -39,7 +39,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 
 	//We need to copy each mip map level individually
 	Array<vk::BufferImageCopy> copyRegions;
-	vk::DeviceSize                   offset{0};
+	vk::DeviceSize             offset{0};
 	for (int i = 0; i < tx.levels(); ++i) {
 		copyRegions.add({});
 	//TODO fill BufferImageCopy. The 'tx' stores width, height and
