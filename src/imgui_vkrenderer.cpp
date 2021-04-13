@@ -235,5 +235,6 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 		global_idx_offset += cmd_list->IdxBuffer.Size;
 		global_vtx_offset += cmd_list->VtxBuffer.Size;
 	}
-	renderPassNode.fillCommandBuffer(&graph, &renderer, i);
+    // TODO With the removal of RenderPassNode::defaultDraw, this vanishes/breaks.
+    //renderPassNode.fillCommandBuffer(&graph, &renderer, i);
 }
