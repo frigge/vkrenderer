@@ -184,6 +184,8 @@ struct CommandBuffer
 	CommandBuffer &operator=(CommandBuffer &&other);
 	void destroy();
 
+	void reset();
+
 	void begin(vk::CommandBufferBeginInfo beginInfo = {
 	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
@@ -195,6 +197,7 @@ struct CommandBuffer
 	vk::CommandPool   pool;
 	vk::CommandBuffer cmd;
 	vk::Queue         queue;
+    bool              initialized = false;
 };
 
 struct OneShotCommandBuffer : CommandBuffer

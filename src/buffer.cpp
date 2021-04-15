@@ -225,6 +225,7 @@ void CommandBuffer::begin(vk::CommandBufferBeginInfo beginInfo)
 	//TODO begin recording the command buffer
 	//@EXERCISE
 	cmd.begin(beginInfo);
+	initialized = true;
 	//<==
 }
 
@@ -252,6 +253,11 @@ void CommandBuffer::submit()
 void CommandBuffer::wait()
 {
 	device.waitIdle();
+}
+
+void CommandBuffer::reset() {
+	cmd.reset();
+	initialized = false;
 }
 
 //@EXERCISE_METHOD 06
