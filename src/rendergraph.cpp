@@ -789,7 +789,8 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 			d.buffers[1] = buffers[0].ref;
 			d.updateDescriptorSets(renderer.ctx);
 
-			// TODO With the removal of RenderPassNode::defaultDraw, this vanishes/breaks.
+			// NOTE:    With the removal of RenderPassNode::defaultDraw, this vanishes/breaks.
+			//          Make sure to manually mark the RenderPassNode as uninitialized.
 			//for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 			//	graph.renderPassNodes[usage.renderPassNodeIdx]
 			//		.fillCommandBuffer(&graph, &renderer, i);
@@ -1701,6 +1702,4 @@ void Graph::configureRenderer(Renderer *renderer)
 	// Also, pipelines need a discriptorsetlayout during creation
 	for (auto &node : pipelineNodes) { node.create(this, renderer); }
 
-    // TODO With the removal of RenderPassNode::defaultDraw, this vanishes/breaks.
-	//fillCommandBuffers(renderer);
 }
