@@ -3,10 +3,6 @@
 
 using namespace RenderGraph;
 
-//@EXERCISE_METHOD 06 CommandBuffer / textures Texture memory is not
-//directly accessible from host memory. Thus we need to create a
-//separate staging buffer to upload the texture data to. From here we
-//can then copy the memory over to the image
 void RenderGraph::uploadTexture(Renderer *renderer,
                                 Texture & tx,
                                 Image &   img,
@@ -22,30 +18,18 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 		std::memcpy(mapper.data, tx.data(), stagingBuffer.info.size);
 	}
 
-	//TODO create a OneShotCommandBuffer and call it cmd. The
-	//necessary parameters are found in 'renderer->ctx'. The
-	//OneShotCommandBuffer will automatically execute the recorded
-	//commands at the end of the scope
-	//@EXERCISE
 	OneShotCommandBuffer cmd{renderer->ctx.dev,
 	                         renderer->ctx.commandPool,
 	                         renderer->ctx.graphicsQueue};
-	//<==
 
-	//Layout transitions. One of the more ugly aspects of vulkan. I'll spare you this.
 	auto transition = defaultTransition();
 	transition.newLayout = vk::ImageLayout::eTransferDstOptimal;
 	img.setLayout(cmd.cmd, transition);
 
-	//We need to copy each mip map level individually
 	Array<vk::BufferImageCopy> copyRegions;
 	vk::DeviceSize                   offset{0};
 	for (int i = 0; i < tx.levels(); ++i) {
 		copyRegions.add({});
-	//TODO fill BufferImageCopy. The 'tx' stores width, height and
-	//size for each level individually and can be queried with their
-	//respective methods. Make sure to update the offset apropriately.
-	//@EXERCISE
 		copyRegions.last()
 		    .setBufferOffset(offset)
 		    .setImageExtent({tx.width(i), tx.height(i), 1})
@@ -53,18 +37,13 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 		    .setMipLevel(i)
 		    .setLayerCount(1);
 		offset += tx.size(i);
-	//<==
 	}
 
-	//TODO record the command to copy the buffer to the image (correct
-	//imagelayout can be found above).
-	//@EXERCISE
 	cmd.cmd.copyBufferToImage(stagingBuffer.ref.vkbuffer,
 	                          img.image,
 	                          vk::ImageLayout::eTransferDstOptimal,
 	                          copyRegions.size(),
 	                          copyRegions.begin());
-	//<==
 
 	if (img.levels > tx.levels() && compute_mipmaps) {
 		img.createMipmaps(cmd.cmd, vk::Filter::eNearest, img.levels);
@@ -73,7 +52,6 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	img.setLayout(cmd.cmd, transition);
 }
 
-//@EXERCISE_FN 05 Pipeline Generation
 Array<uint32_t> readShader(const char *filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
@@ -319,7 +297,6 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	}
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
 	if (idx == ~0u) {
@@ -448,7 +425,6 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	}
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSetNode::create(Renderer *renderer)
 {
 	auto &descriptorSet = renderer->descriptorSets[idx];
@@ -474,7 +450,6 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              Graph *           graph,
                              Renderer *        renderer,
@@ -816,7 +791,6 @@ void ShaderNode::init(Renderer *renderer)
 	module.create(renderer->ctx.dev, readShader(byteCodeFileName.begin()));
 }
 
-//@EXERCISE_METHOD 05
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 {
 	if (idx < ~0u) {
@@ -840,11 +814,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 				uint32_t binding =
 				    pipeline.vertexBindingDescriptions.size();
 				for (auto format : attrib.formats) {
-					//TODO add a vertexattribute to the pipeline
-					//(using the 'addVertexAttribute' method) compute
-					//the size in bytes depending on the given format
-					//and add it to the stride
-					//@EXERCISE
 					size_t size{0};
 					if (format == vk::Format::eR8G8B8A8Unorm) {
 						size = sizeof(uint32_t);
@@ -855,13 +824,8 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 					}
 					pipeline.addVertexAttribute(binding, format, stride);
 					stride += size;
-					//<==
 				}
-				//TODO add vertex binding to the pipeline (using the
-				//'addVertexBinding' method) and pass in the stride
-				//@EXERCISE
 				pipeline.addVertexBinding(stride);
-				//<==
 			}
 		}
 	}
