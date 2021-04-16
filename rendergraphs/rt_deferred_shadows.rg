@@ -1,12 +1,12 @@
-[Module:scene_geoemetry]
+[Include:scene_geoemetry]
 	path = ../rendergraphs/geometry_module.rg;
 
-[Module:gbuffer]
+[Include:gbuffer]
 	path = ../rendergraphs/basic_gbuffer_module.rg;
 	[Pipeline:gbuffer]
 		assets = scene;
 
-[Module:rt_shadows]
+[Include:rt_shadows]
 	path = ../rendergraphs/rt_shadows_module.rg;
 
 [Buffer:settings]
@@ -17,7 +17,7 @@
 [Shader:deferred_rt_shadows]
 	path = shaders/deferred_rt_shadows.frag.spv;
 
-[Module:deferred]
+[Include:deferred]
 	path = ../rendergraphs/basic_deferred_module.rg;
 
 	[Pipeline:deferred]
@@ -34,7 +34,7 @@
 		pipelines    = deferred;
 		outputs      = output;
 
-[Module:imgui]
+[Include:imgui]
 	path = ../rendergraphs/imgui_module.rg;
 
 [RenderPass:imgui]

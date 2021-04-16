@@ -16,7 +16,7 @@
 [Image:light_visibility]
 	format = rgba8;
 
-[Module:basic_gbuffer_module]
+[Include:basic_gbuffer_module]
 	path = ../rendergraphs/basic_gbuffer_module.rg;
 	[DescriptorSet:gbuffer]
 		ubos = mvp:allgraphics;

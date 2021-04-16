@@ -83,7 +83,6 @@ void initImGui(GLFWwindow *        window,
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
-	renderPassNode.customDraw = true;
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 }
@@ -235,5 +234,4 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 		global_idx_offset += cmd_list->IdxBuffer.Size;
 		global_vtx_offset += cmd_list->VtxBuffer.Size;
 	}
-	renderPassNode.fillCommandBuffer(&graph, &renderer, i);
 }
