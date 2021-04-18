@@ -332,6 +332,7 @@ struct RenderPassNode : Node
 
 	uint32_t width{~0u};
 	uint32_t height{~0u};
+	uint32_t idx{~0u};
 	bool     inherit_swapchain_resolution{true};
 	bool     enabled{true};
 

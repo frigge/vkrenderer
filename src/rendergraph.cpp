@@ -91,10 +91,8 @@ bool RenderGraph::enable_renderpass(RenderGraph::Graph &graph,
                                     const char *        name,
                                     bool                enable)
 {
-	auto &   rpNode = graph.getRenderPassNode(name);
-	uint32_t rpIdx  = graph.renderPassNodeMap[name];
-
-	bool was_enabled = rpNode.enabled && renderer.passes[rpIdx].enabled;
+	auto &rpNode      = graph.getRenderPassNode(name);
+	bool  was_enabled = rpNode.enabled && renderer.passes[rpNode.idx].enabled;
 
 	if (enable == was_enabled) return false;
 
@@ -303,6 +301,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 		idx = renderer->descriptorSets.size();
 		renderer->descriptorSets.add(DescriptorSet(renderer->ctx));
 	}
+	uniqueViews.clear();
 
 	auto &descriptorSet = renderer->descriptorSets[idx];
 	for (auto desc : descriptors) {
@@ -1106,16 +1105,21 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		height = extent.height;
 	}
 
-	uint32_t renderPassIdx = graph->renderPassNodeMap[name];
-	renderer->passes.add(RenderPass(name.begin()));
-	auto &pass = renderer->passes.last();
+	if (idx == ~0u) {
+		idx = renderer->passes.size();
+		renderer->passes.add(RenderPass(name.begin()));
+	} else {
+		renderer->passes[idx] = RenderPass(name.begin());
+	}
+
+	auto &pass = renderer->passes[idx];
 	pass.enabled = enabled;
 
 	for (auto &pipelineIdx : pipelines) {
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		if (pipelineNode.type == PipelineType::Graphics)
 			pass.isGraphicsPass = true;
-		pipelineNode.renderPassIdx =  renderPassIdx;
+		pipelineNode.renderPassIdx =  idx;
 	}
 	pass.clearSettings = clearSettings;
 
@@ -1129,7 +1133,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 				layout = graph->imageStore[outputImageNode.idx[0]].layout;
 			}
 		}
-		renderer->passes[renderPassIdx].addOutput(
+		renderer->passes[idx].addOutput(
 		    vk::Format(outputImageNode.format),
 		    outputIdx == 0 ? vk::ImageLayout::ePresentSrcKHR
 		                   : layout);  // idx 0 is swapchain image
@@ -1178,13 +1182,13 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		}
 	}
 
-	renderer->passes[renderPassIdx].init(
+	renderer->passes[idx].init(
 	    renderer->ctx, width, height, views, depthImages);
 
 #ifdef DEBUG
 	vk::DebugUtilsObjectNameInfoEXT rpNameInfo(
 	    vk::ObjectType::eRenderPass,
-	    (uint64_t)VkRenderPass(*renderer->passes[renderPassIdx].renderPass),
+	    (uint64_t)VkRenderPass(*renderer->passes[idx].renderPass),
 	    name.begin());
 	renderer->ctx.dev.setDebugUtilsObjectNameEXT(rpNameInfo,
 	                                              renderer->ctx.dldi);
@@ -1192,7 +1196,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		vk::DebugUtilsObjectNameInfoEXT cmdNameInfo(
 		    vk::ObjectType::eCommandBuffer,
 		    (uint64_t)VkCommandBuffer(
-		        renderer->passes[renderPassIdx].commandBuffers[i].cmd),
+		        renderer->passes[idx].commandBuffers[i].cmd),
 		    name.begin());
 		renderer->ctx.dev.setDebugUtilsObjectNameEXT(cmdNameInfo,
 		                                             renderer->ctx.dldi);
@@ -1203,7 +1207,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
 {
 	enabled = enable;
-	renderer.passes[graph.renderPassNodeMap[name]].enabled = enable;
+	renderer.passes[idx].enabled = enable;
 }
 
 
@@ -1211,9 +1215,8 @@ void RenderPassNode::preTransitions(Graph *   graph,
                                     Renderer *renderer,
                                     uint32_t  i)
 {
-	uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
-	auto &             pass          = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd           = pass.commandBuffers[i].cmd;
+	auto &             pass = renderer->passes[idx];
+	vk::CommandBuffer &cmd  = pass.commandBuffers[i].cmd;
 
 	for (const auto &transitionInfo : pre_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
@@ -1240,9 +1243,8 @@ void RenderPassNode::postTransitions(Graph *   graph,
                                      Renderer *renderer,
                                      uint32_t  i)
 {
-	uint32_t           renderPassIdx = graph->renderPassNodeMap[name];
-	auto &             pass          = renderer->passes[renderPassIdx];
-	vk::CommandBuffer &cmd           = pass.commandBuffers[i].cmd;
+	auto &             pass = renderer->passes[idx];
+	vk::CommandBuffer &cmd  = pass.commandBuffers[i].cmd;
 
 	for (const auto &transitionInfo : post_transitions) {
 		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
