@@ -74,9 +74,10 @@ bool Renderer::present(uint32_t imageIndex)
 	    .setSwapchainCount(1)
 	    .setPSwapchains(&(*ctx.swapchain.swapchain))
 	    .setPImageIndices(&imageIndex);
-	try {
-		ctx.presentQueue.presentKHR(presentInfo);
-	} catch (vk::OutOfDateKHRError &e) {
+
+	if (vkQueuePresentKHR(ctx.presentQueue,
+	                      (const VkPresentInfoKHR *)&presentInfo) !=
+	    VK_SUCCESS) {
 		resize(this);
 		return false;
 	}
@@ -92,9 +93,7 @@ bool Renderer::draw(RenderQueueElement &queue)
 	cmd.end();
 
 	auto &element = submissionQueueElements[currentFrame];
-	try {
-		ctx.submit(element);
-	} catch (vk::OutOfDateKHRError &) {
+	if (!ctx.submit(element)) {
 		resize(this);
 		return false;
 	}

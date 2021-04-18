@@ -590,7 +590,7 @@ void Device::resize()
 	swapchain.setup(*this);
 }
 
-void Device::submit(const SubmissionQueueElement &element)
+bool Device::submit(const SubmissionQueueElement &element)
 {
 	vk::SubmitInfo         submitInfo;
 	vk::PipelineStageFlags waitStages =
@@ -604,7 +604,9 @@ void Device::submit(const SubmissionQueueElement &element)
 	    .setSignalSemaphoreCount(1)
 	    .setPSignalSemaphores(&element.signalSemaphore);
 
-	graphicsQueue.submit({submitInfo}, element.fence);
+	return vkQueueSubmit(
+	           graphicsQueue, 1, (VkSubmitInfo *)&submitInfo, element.fence) ==
+	       VK_SUCCESS;
 }
 
 void Device::setupDescriptorPool()
