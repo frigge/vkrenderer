@@ -1099,10 +1099,8 @@ void RenderPassNode::buildDependencyList(
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	if (inherit_swapchain_resolution) {
-		auto &extent =
-		    renderer->ctx.swapchain.details.capabilities.currentExtent;
-		width  = extent.width;
-		height = extent.height;
+		width  = renderer->ctx.swapchain.width;
+		height = renderer->ctx.swapchain.height;
 	}
 
 	if (idx == ~0u) {
