@@ -217,7 +217,7 @@ void CommandBuffer::wait()
 }
 
 void CommandBuffer::reset() {
-	cmd.reset();
+	cmd.reset(vk::CommandBufferResetFlagBits::eReleaseResources);
 	initialized = false;
 }
 

@@ -123,6 +123,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
 	if (posBufferNode.buffers[i].ref.size < vertex_size) {
+		posBufferNode.size = vertex_size;
 		posBufferNode.buffers[i] =
 		    VertexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
@@ -131,6 +132,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	}
 
 	if (indexBufferNode.buffers[i].ref.size < index_size) {
+		indexBufferNode.size = index_size;
 		indexBufferNode.buffers[i] =
 		    IndexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                index_size,

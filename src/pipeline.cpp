@@ -38,9 +38,8 @@ Pipeline::Pipeline(Pipeline &&other) :
 
 Pipeline::~Pipeline()
 {
-	printf("destroyed pipeline\n");
-	vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
-	// device.destroyPipeline(pipeline);
+	if (pipeline)
+		vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
 }
 
 Pipeline& Pipeline::operator=(Pipeline &&other)

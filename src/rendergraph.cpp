@@ -759,16 +759,17 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 	     graph.bufferUsages[graph.bufferNodeMap[name.begin()]]) {
 		if (usage.usage == vk::DescriptorType::eStorageBuffer) {
 			auto &d = renderer.descriptorSets[usage.descriptorSetNodeIdx];
+			//TODO this is a wild guess
 			d.buffers[0] = buffers[0].ref;
 			d.buffers[1] = buffers[0].ref;
 			d.updateDescriptorSets(renderer.ctx);
 
-			// NOTE:    With the removal of RenderPassNode::defaultDraw, this vanishes/breaks.
-			//          Make sure to manually mark the RenderPassNode as uninitialized.
-			//for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
-			//	graph.renderPassNodes[usage.renderPassNodeIdx]
-			//		.fillCommandBuffer(&graph, &renderer, i);
-			//}
+			for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+				renderer
+				    .passes[graph.renderPassNodes[usage.renderPassNodeIdx].idx]
+				    .commandBuffers[i]
+				    .reset();
+			}
 		}
 	}
 }
