@@ -114,7 +114,7 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 
 void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
 {
-	if (!enabled) return;
+	if (!enabled || !commandBuffers[imageIndex].initialized) return;
 	beginRenderPass(cmd, imageIndex);
 	cmd.executeCommands(commandBuffers[imageIndex].cmd);
 	endRenderPass(cmd);
