@@ -45,9 +45,16 @@ vk::PhysicalDevice findPhysicalDevice(
 		throw std::runtime_error("No GPU with Vulkan support available\n");
 	}
 
-	printf("found %lu device(s)\n", devices.size());
+	printf("found %llu device(s)\n", devices.size());
 
 	vk::PhysicalDevice physicalDevice = devices[0];
+
+    for(auto device : devices) { // Try to default to discrete GPU if possible.
+        if(device.getProperties().deviceType == vk::PhysicalDeviceType::eDiscreteGpu) {
+            physicalDevice = device;
+        }
+    }
+
 	vk::PhysicalDeviceProperties deviceProperties;
 	if (!isDeviceSuitable(
 	        physicalDevice, wantedDeviceFeatures, &deviceProperties)) {
