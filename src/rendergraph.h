@@ -191,7 +191,7 @@ struct AssetNode : Node
 	vk::IndexType         indexType{vk::IndexType::eUint32};
 
 	// TODO move all Buffers to BufferNodes to make it more consistent
-	uint32_t indirectBufferIdx;
+	uint32_t indirectBufferIdx{~0u};
 	uint32_t objectCount{1};
 };
 
