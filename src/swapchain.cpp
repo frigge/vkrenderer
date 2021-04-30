@@ -74,6 +74,7 @@ void Swapchain::setup(Device &device)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
 
+	printf("creating swapchain with %u images\n", imageCount);
 	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface))
 		throw std::runtime_error("getSurfaceSupportKHR failed");
 

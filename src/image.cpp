@@ -307,15 +307,15 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 		              {blit},
 		              filter);
 
-		// barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
-		// barrier.newLayout     = layout;
-		// barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
-		// barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
+		barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
+		barrier.newLayout     = layout;
+		barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
+		barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
 
-		// Image::memoryBarrier(cmd,
-		//                      barrier,
-		//                      vk::PipelineStageFlagBits::eTransfer,
-		//                      vk::PipelineStageFlagBits::eAllCommands);
+		Image::memoryBarrier(cmd,
+		                     barrier,
+		                     vk::PipelineStageFlagBits::eTransfer,
+		                     vk::PipelineStageFlagBits::eAllCommands);
 	}
 	barrier.subresourceRange.baseMipLevel = levels - 1;
 	barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;

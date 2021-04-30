@@ -102,7 +102,15 @@ bool Renderer::draw(RenderQueueElement &queue)
 
 void Renderer::waitForLastFrame()
 {
-	ctx.dev.waitForFences({submissionQueueElements[currentFrame].fence}, VK_TRUE, 1e9);
+	//1 second should be plenty. But just in case we have a very slow
+	//shader, try not to crash directly
+	while (
+	    vkWaitForFences(ctx.dev,
+	                    1,
+	                    (VkFence *)&submissionQueueElements[currentFrame].fence,
+	                    VK_TRUE,
+	                    1e9) == VK_TIMEOUT)
+		;
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
 }
 
