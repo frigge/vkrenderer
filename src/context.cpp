@@ -45,7 +45,7 @@ vk::PhysicalDevice findPhysicalDevice(
 		throw std::runtime_error("No GPU with Vulkan support available\n");
 	}
 
-	printf("found %llu device(s)\n", devices.size());
+	printf("found %zu device(s)\n", devices.size());
 
 	vk::PhysicalDevice physicalDevice = devices[0];
 
