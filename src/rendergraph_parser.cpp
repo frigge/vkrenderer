@@ -725,6 +725,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 		uint32_t renderPassNodeIdx = graph.renderPassNodeMap[node.name.begin()];
 		auto &renderPassNode = graph.renderPassNodes[renderPassNodeIdx];
 		for (auto &kv : node.settings) {
+			kv.value_parser.str = kv.value;
 			if (kv.key == "depth") {
 				renderPassNode.depth = parse_bool(kv.value);
 			} else if (kv.key == "depthimage") {
@@ -738,11 +739,20 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 				imageNode.inherit_swapchain_resolution = ImageNode::RENDERPASS;
 				imageNode.renderPassIdx                = renderPassNodeIdx;
+			} else if (kv.key == "inherit_swapchain_resolution") {
+				renderPassNode.inherit_swapchain_resolution = parse_bool(kv.value);
+			} else if (kv.key == "size") {
+				renderPassNode.width =
+				    parse_int(parse_next_token(kv.value_parser).str);
+				renderPassNode.height = renderPassNode.width;
+				if (peek_next_token(kv.value_parser).type == Token::Type::Number) {
+					renderPassNode.height =
+					    parse_int(parse_next_token(kv.value_parser).str);
+				}
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					col[j++] = std::atof(
 					    String(parse_next_token(kv.value_parser).str).begin());
 				}
@@ -751,8 +761,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "dependencies") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
 					uint32_t depIdx =
 					    get_node_idx(graph.renderPassNodeMap,
@@ -764,7 +773,6 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "cleardepth") {
-				kv.value_parser.str = kv.value;
 				renderPassNode.clearSettings.clear_depth =
 				    ClearValueType::DontCare;
 				auto token = parse_next_token(kv.value_parser);
@@ -788,8 +796,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			else if (kv.key == "outputs") {
 				// the last "outputs" wins
 				renderPassNode.outputs.clear();
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					auto   name = parse_next_token(kv.value_parser).str;
 					String node_name;
 					if (name == "swapchain")
@@ -815,8 +822,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "pipelines") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					auto name         = parse_next_token(kv.value_parser).str;
 					auto pipeline_idx =
 					    get_node_idx(graph.pipelineNodeMap,
