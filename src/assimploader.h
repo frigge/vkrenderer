@@ -12,6 +12,7 @@
 #include <vector>
 #include "hashmap.h"
 #include "str.h"
+#include "vec.h"
 
 struct VertexData
 {
@@ -35,6 +36,7 @@ struct MeshData
 	Array<uint32_t>  triangleCnt;
 	Array<String>    names;
 	Array<glm::mat4> transformations;
+	Array<BBox>		 boundingBoxes;
 };
 
 struct PBRTextureFileNames

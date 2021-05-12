@@ -115,6 +115,7 @@ private:
 		impscene.meshData.perMesh.firstVertex.add(offset);
 		impscene.meshData.perMesh.vertexCnt.add(aim->mNumVertices);
 		impscene.meshData.perMesh.triangleCnt.add(aim->mNumFaces);
+		impscene.meshData.perMesh.boundingBoxes.add(BBox());
 
 		impscene.meshData.meshMap.insert(
 		    name.begin(), impscene.meshData.perMesh.names.size());
@@ -154,6 +155,7 @@ private:
 				v -= glm::vec4(origin, 0);
 			}
 			verts[i + offset] = v.xyz();
+			impscene.meshData.perMesh.boundingBoxes.last() |= Vec3f{v.x, v.y, v.z};
 
 			normals[i + offset] = glm::vec3(
 			    aim->mNormals[i].x, aim->mNormals[i].y, aim->mNormals[i].z);
