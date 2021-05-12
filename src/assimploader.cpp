@@ -200,7 +200,7 @@ private:
 	{
 		size_t pos;
 		while ((pos = StringView(filename).find("\\")) < filename.size()) {
-			filename.replace("\\", "/");
+			filename = filename.replace("\\", "/");
 		}
 		return filename;
 	}
