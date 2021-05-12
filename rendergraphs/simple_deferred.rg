@@ -1,7 +1,7 @@
-[Module:scene_geoemetry]
+[Include:scene_geoemetry]
 	path = ../rendergraphs/geometry_module.rg;
 
-[Module:gbuffer]
+[Include:gbuffer]
 	path = ../rendergraphs/basic_gbuffer_module.rg;
 
 	[DescriptorSet:gbuffer]
@@ -15,7 +15,7 @@
 
 [DescriptorSet:settings] ubos = settings:allgraphics;
 
-[Module:deferred]
+[Include:deferred]
 	path = ../rendergraphs/basic_deferred_module.rg;
 	[DescriptorSet:deferred]
 		ubos     = mvp:allgraphics;
@@ -24,7 +24,7 @@
 [RenderPass:deferred]
 	outputs = output;
 
-[Module:imgui]
+[Include:imgui]
 	path = ../rendergraphs/imgui_module.rg;
 
 [RenderPass:imgui]

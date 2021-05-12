@@ -11,17 +11,12 @@
 
 #include "pipeline.h"
 
-//@EXERCISE_METHOD 05
 void ShaderModule::create(vk::Device device, Array<uint32_t> byteCode)
 {
-	//TODO create a shadermodule and store it in "module" (see
-	//GraphicsPipeline in lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	vk::ShaderModuleCreateInfo shaderInfo;
 	shaderInfo.setCodeSize(byteCode.size() * sizeof(uint32_t))
 	    .setPCode(reinterpret_cast<uint32_t *>(byteCode.begin()));
 	module = device.createShaderModuleUnique(shaderInfo);
-	// <==
 }
 
 Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
@@ -43,8 +38,8 @@ Pipeline::Pipeline(Pipeline &&other) :
 
 Pipeline::~Pipeline()
 {
-	vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
-	// device.destroyPipeline(pipeline);
+	if (pipeline)
+		vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
 }
 
 Pipeline& Pipeline::operator=(Pipeline &&other)
@@ -61,13 +56,10 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
 	return *this;
 }
 
-//@EXERCISE_METHOD 05
 void Pipeline::init(Device &                             device,
                     std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
-	//TODO fill the pipelineLayoutInfo with descriptorSetLayouts and pushConstants
-	//@EXERCISE
 	if (!descriptorSetLayouts.empty())
 		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
 		    .setPSetLayouts(descriptorSetLayouts.data());
@@ -77,72 +69,44 @@ void Pipeline::init(Device &                             device,
 		    .setPPushConstantRanges(pushConstants.begin());
 
 	pipelineLayout = device.dev.createPipelineLayoutUnique(pipelineLayoutInfo);
-	// <==
 
-	//TODO fill the 'shaderStages' vector. You can assume that all
-	//necessary info is present in the 'shaders' vector.
-	//@EXERCISE
 	for (auto &shader : shaders) {
-		shaderStages.add(vk::PipelineShaderStageCreateInfo()
-		                     .setStage(shader.stages)
-		                     .setModule(shader.module)
-		                     .setPName(shader.entry.data()));
+		vk::PipelineShaderStageCreateInfo info;
+		info.setStage(shader.stages)
+		    .setModule(shader.module)
+		    .setPName(shader.entry.data());
 		if (!shader.specializationMap.empty()) {
 			shader.specializationInfo
 			    .setMapEntryCount(shader.specializationMap.size())
 			    .setPMapEntries(shader.specializationMap.begin());
-			shaderStages.last().setPSpecializationInfo(
+
+			info.setPSpecializationInfo(
 			    &shader.specializationInfo);
 		}
+		shaderStages.add(info);
 	}
-	//<==
 }
 
-//@EXERCISE_METHOD 06
 void Pipeline::bind(vk::CommandBuffer cmd)
 {
-	//TODO bind the pipeline to the given bindPoint (see pipeline.h)
-	//@EXERCISE
 	cmd.bindPipeline(bindPoint, pipeline);
-	//<==
 }
 
-//@EXERCISE_METHOD 07
-//These are pushConstants; PushConstants are designed to change small
-//values often. You set them with "vkCmdPushConstants". Any particular
-//types are not part of the interface. It is all just bytes. As with
-//most other things in vulkan, it is up to you to provide meaningful
-//data and interpret it correctly in the shader. Note that only very
-//little memory is provided for these operations, usually in the range
-//of ~256 bytes !!. To use it, you have to specify the offset and size
-//into this range for each shader stage you want to use a push
-//constant in.
 void Pipeline::addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 {
 	uint32_t offset{0};
-	//TODO if there are elements in the pushConstants Array, compute
-	//the correct offset by looking at the offset and the size of the last element.
-	//@EXERCISE
 	if (!pushConstants.empty())
 		offset = pushConstants.last().offset + pushConstants.last().size;
-	//<==
 
-	//TODO add a vk::PushConstantRange to the pushConstants Array.
-	//@EXERCISE
 	pushConstants.add({shaderStages, offset, size});
-	//<==
 }
 
-//@EXERCISE_METHOD 05
 void ComputePipeline::init(
     Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	Pipeline::init(device, descriptorSetLayouts);
 
 	vk::ComputePipelineCreateInfo createInfo;
-	//TODO fill the createInfo and create the compute pipeline (note,
-	//compute pipelines assume only one shaderStage)
-	//@EXERCISE
 	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
 	vkCreateComputePipelines(device.dev,
 	                         vk::PipelineCache(),
@@ -150,7 +114,6 @@ void ComputePipeline::init(
 	                         (VkComputePipelineCreateInfo *)&createInfo,
 	                         nullptr,
 	                         (VkPipeline*)&pipeline);
-	// <==
 }
 
 void RaytracingPipeline::init(
@@ -224,7 +187,6 @@ void RaytracingPipeline::init(
 	    (VkPipeline *)&pipeline);
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::init(
     Device &                             device,
     vk::RenderPass                       renderPass,
@@ -245,24 +207,14 @@ void GraphicsPipeline::init(
 	createGraphicsPipeline(device.dev, renderPass);
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::addVertexBinding(uint32_t stride)
 {
-	//TODO add a new vertex binding to 'vertexBindingDescriptions'
-	//set the binding to a homogeneously increasing value (and the stride to ... well ... ;))
-	//@EXERCISE
 	uint32_t binding = vertexBindingDescriptions.size();
 	vertexBindingDescriptions.add({binding, stride});
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, size_t offset)
 {
-	//TODO add a vertex attribute to
-	//'vertexAttributeDescriptions'. Set the location similar to the
-	//binding above (and the rest ...)
-	//@EXERCISE
 	uint32_t location = vertexAttributeDescriptions.size();
 	vertexAttributeDescriptions.add({});
 	auto &attributeDesc = vertexAttributeDescriptions.last();
@@ -270,21 +222,12 @@ void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, s
 	    .setLocation(location)
 	    .setFormat(format)
 	    .setOffset(offset);
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initInputAssembly()
 {
-	//TODO set the topology on the inputAssembly variable
-	//(see GraphicsPipeline in lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	inputAssembly.setTopology(vk::PrimitiveTopology::eTriangleList);
-	// <==
 
-	//TODO set the vertex binding and attribute descriptions on the
-	//vertexInputInfo stored in the GraphicsPipeline (vertexInputInfo)
-	//@EXERCISE
 	vertexInputInfo
 	    .setVertexBindingDescriptionCount(
 	        vertexBindingDescriptions.size())
@@ -294,15 +237,10 @@ void GraphicsPipeline::initInputAssembly()
 	        vertexBindingDescriptions.begin())
 	    .setPVertexAttributeDescriptions(
 	        vertexAttributeDescriptions.begin());
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
-	//TODO configure the scissor and viewport state (scissor,
-	//viewport, viewportState in /lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	if(scissors.empty() || viewports.empty()) {
 		scissors.resize(1);
 		viewports.resize(1);
@@ -313,20 +251,14 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	    .setPViewports(viewports.begin())
 	    .setScissorCount(1)
 	    .setPScissors(scissors.begin());
-	// <==
 }
 
-//@EXERCISE_METHOD 06
 void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          width,
                             uint32_t          height)
 {
-	//TODO bind the pipeline to the correct bindPoint
-	//@EXERCISE
 	cmd.bindPipeline(bindPoint, pipeline);
-	// <==
 
-	// TODO Update ViewportState to match current set
 	uint32_t viewportCount = numViewports ? numViewports : viewports.size() - viewportOffset;
 	uint32_t scissorCount = numScissors ? numScissors : scissors.size() - scissorOffset;
 
@@ -335,37 +267,23 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
     viewportState.setPScissors(scissors.begin() + scissorOffset);
     viewportState.setScissorCount(scissorCount);
 
-	//TODO set the viewport and the scissor for this command buffer
-	//@EXERCISE
     cmd.setViewport(0,  viewportCount, viewports.begin() + viewportOffset);
     cmd.setScissor(0, viewportCount, scissors.begin() + scissorOffset);
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initRasterizer()
 {
-	//TODO configure the 'rasterizer' variable (see /lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
 	    .setFrontFace(vk::FrontFace::eCounterClockwise);
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initMultisampling()
 {
-	//TODO set the min sample shading
-	//@EXERCISE
 	multisampling.setMinSampleShading(1);
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initDepthTest(bool depth)
 {
-	//TODO (maybe) enable the depth test
-	//@EXERCISE
 	if (depth)
 		depthTest.setDepthTestEnable(VK_TRUE)
 			.setDepthWriteEnable(VK_TRUE)
@@ -374,40 +292,24 @@ void GraphicsPipeline::initDepthTest(bool depth)
 		depthTest.setDepthTestEnable(VK_FALSE)
 			.setDepthWriteEnable(VK_FALSE);
 			// .setDepthCompareOp(vk::CompareOp::eAlways);
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initColorBlendAttachment()
 {
-	//TODO configure blending (see colorBlending in /lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	colorBlending.setAttachmentCount(colorBlendAttachments.size())
 	    .setPAttachments(colorBlendAttachments.data());
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::initDynamicState()
 {
-	//Most pipeline parameters are static, meaning that if you want to
-	//change them you have to create a new pipeline. You can however
-	//specify that some of them are dynamic, i.e. that they can be set
-	//when the command buffer is recorded.
-
-	//TODO specify that viewport, scissor and linewidth can be set
-	//dynamically. (dynamicState, dynamicStateInfo in /lib/vkrenderer/pipeline.h)
-	//@EXERCISE
 	dynamicState.add(vk::DynamicState::eViewport);
 	dynamicState.add(vk::DynamicState::eScissor);
 	dynamicState.add(vk::DynamicState::eLineWidth);
 
 	dynamicStateInfo.setDynamicStateCount(dynamicState.size())
 	    .setPDynamicStates(dynamicState.begin());
-	// <==
 }
 
-//@EXERCISE_METHOD 05
 void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
                                               vk::RenderPass renderPass)
 {
@@ -415,8 +317,6 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 
 	vk::GraphicsPipelineCreateInfo createInfo;
 
-	//TODO fill the createInfo structure and create the graphics pipeline
-	//@EXERCISE
 	createInfo.setStageCount(shaderStages.size())
 	    .setPStages(shaderStages.begin())
 	    .setPVertexInputState(&vertexInputInfo)
@@ -438,5 +338,4 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	                          (VkGraphicsPipelineCreateInfo *)&createInfo,
 	                          nullptr,
 	                          (VkPipeline *)&pipeline);
-	// <==
 }

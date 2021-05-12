@@ -1,13 +1,18 @@
 #pragma once
 
+#if defined(__GNUC__) || defined(__GNUG__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wall"
 #include "glm_include.h"
 #pragma GCC diagnostic pop
+#else
+#include "glm_include.h"
+#endif //__GNUC__
 
 #include <vector>
 #include "hashmap.h"
 #include "str.h"
+#include "vec.h"
 
 struct VertexData
 {
@@ -31,6 +36,7 @@ struct MeshData
 	Array<uint32_t>  triangleCnt;
 	Array<String>    names;
 	Array<glm::mat4> transformations;
+	Array<BBox>		 boundingBoxes;
 };
 
 struct PBRTextureFileNames

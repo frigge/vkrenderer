@@ -10,7 +10,6 @@ Renderer::Renderer(const char **extensions, const size_t extCount) :
 {
 }
 
-//@EXERCISE_METHOD 06
 Renderer::~Renderer()
 {
 	ctx.dev.waitIdle();
@@ -25,7 +24,6 @@ Renderer::~Renderer()
 	}
 }
 
-//@EXERCISE_METHOD 06
 void Renderer::init()
 {
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
@@ -36,28 +34,18 @@ void Renderer::init()
 		element.fence =
 		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled});
 
-		//TODO create primary command buffer
-		//@EXERCISE
 		element.cmd =
 		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
-		//<==
 	}
 }
 
-//@EXERCISE_METHOD 06
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
-	//TODO get a reference to the ith CommandBuffer in
-	//'submissionQueueElements', begin recording it and return the
-	//vk::CommandBuffer stored inside of it.
-	//@EXERCISE
 	auto &cmd = submissionQueueElements[i].cmd;
 	cmd.begin();
-	//<==
 	return cmd.cmd;
 }
 
-//@EXERCISE_METHOD 06
 void Renderer::executeQueue(vk::CommandBuffer         cmd,
                             const RenderQueueElement &renderQueueElement)
 {
@@ -71,57 +59,61 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	} while (e = e->next);
 }
 
-//@EXERCISE_METHOD 06
-void Renderer::present(uint32_t imageIndex)
+void resize(Renderer *renderer)
+{
+	renderer->ctx.resize();
+}
+
+bool Renderer::present(uint32_t imageIndex)
 {
 	vk::PresentInfoKHR presentInfo;
 	SubmissionQueueElement &queueElement = submissionQueueElements[currentFrame];
 
-	//Here we present the rendered image to the screen. We have to
-	//wait on the signalSemaphore on the current queueElement, which
-	//will be signaled when the primary command buffer finished
-	//executing.
-	//TODO fill the presentInfo and present the current
-	//swapchain image (swapchain can be queried from ctx.swapchain)
-	//@EXERCISE
 	presentInfo.setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&queueElement.signalSemaphore)
 	    .setSwapchainCount(1)
 	    .setPSwapchains(&(*ctx.swapchain.swapchain))
 	    .setPImageIndices(&imageIndex);
-	try {
-		ctx.presentQueue.presentKHR(presentInfo);
-	} catch (vk::OutOfDateKHRError &e) {
-		ctx.resize();
+
+	if (vkQueuePresentKHR(ctx.presentQueue,
+	                      (const VkPresentInfoKHR *)&presentInfo) !=
+	    VK_SUCCESS) {
+		resize(this);
+		return false;
 	}
-	//<==
 
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+	return true;
 }
 
-//@EXERCISE_METHOD 06
-void Renderer::draw(RenderQueueElement &queue)
+bool Renderer::draw(RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
 	executeQueue(cmd, queue);
 	cmd.end();
 
 	auto &element = submissionQueueElements[currentFrame];
-	try {
-		ctx.submit(element);
-	} catch (vk::OutOfDateKHRError &) {
-		ctx.resize();
+	if (!ctx.submit(element)) {
+		resize(this);
+		return false;
 	}
+	return true;
 }
 
-//@EXERCISE_METHOD 06
 void Renderer::waitForLastFrame()
 {
-	ctx.dev.waitForFences({submissionQueueElements[currentFrame].fence}, VK_TRUE, 1e9);
+	//1 second should be plenty. But just in case we have a very slow
+	//shader, try not to crash directly
+	while (
+	    vkWaitForFences(ctx.dev,
+	                    1,
+	                    (VkFence *)&submissionQueueElements[currentFrame].fence,
+	                    VK_TRUE,
+	                    1e9) == VK_TIMEOUT)
+		;
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
 }
 
-//@EXERCISE_METHOD 06
 uint32_t Renderer::prepareDraw()
 {
 	auto imageIndex = ctx.dev.acquireNextImageKHR(

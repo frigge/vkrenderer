@@ -19,15 +19,8 @@
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
 
-//@EXERCISE_FN 03
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 {
-	//TODO get all QueueFamilyProperties from the physicalDevice and
-	//find a suitable queueFamily for all our purposes (graphics,
-	//compute and transfer) and return the index of the first fitting
-	//one.
-
-	//@EXERCISE delete this ==>
 	std::vector<vk::QueueFamilyProperties> queueFamilies =
 	    physicalDevice.getQueueFamilyProperties();
 	printf("found %lu QueueFamilies\n", queueFamilies.size());
@@ -39,19 +32,12 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 			return i;
 		}
 	}
-	// until here <==
 	throw std::runtime_error("could not find suitable queue family");
 }
 
-//@EXERCISE_FN 03
 vk::PhysicalDevice findPhysicalDevice(
     vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures)
 {
-	// TODO get a list of all physical devices from the instance and
-	// return one that supports all wanted features. Feel free to
-	// consider any other requirements you might come up with.
-
-	//@EXERCISE delete this ==>
 	std::vector<vk::PhysicalDevice> devices =
 	    instance.enumeratePhysicalDevices();
 
@@ -59,11 +45,17 @@ vk::PhysicalDevice findPhysicalDevice(
 		throw std::runtime_error("No GPU with Vulkan support available\n");
 	}
 
-	printf("found %lu device(s)\n", devices.size());
+	printf("found %zu device(s)\n", devices.size());
 
 	vk::PhysicalDevice physicalDevice = devices[0];
+
+    for(auto device : devices) { // Try to default to discrete GPU if possible.
+        if(device.getProperties().deviceType == vk::PhysicalDeviceType::eDiscreteGpu) {
+            physicalDevice = device;
+        }
+    }
+
 	vk::PhysicalDeviceProperties deviceProperties;
-	// only try to find another device if default one is not suitable
 	if (!isDeviceSuitable(
 	        physicalDevice, wantedDeviceFeatures, &deviceProperties)) {
 		physicalDevice = nullptr;
@@ -83,7 +75,6 @@ vk::PhysicalDevice findPhysicalDevice(
 	}
 
 	printf("Found device: %s\n", &deviceProperties.deviceName[0]);
-	// until here <==
 
 	return physicalDevice;
 }
@@ -432,29 +423,20 @@ Device::~Device()
 	// instance.destroy();
 }
 
-//@EXERCISE_METHOD 03
 void Device::setupDevice()
 {
 	vk::PhysicalDeviceFeatures wantedDeviceFeatures = {};
 
-	//TODO enable the multiDrawIndirect (remember
-	//vkCmdDrawIndexedIndirect? doesn't work if the feature is not
-	//enabled). The validation layers (DEBUG mode !!) might tell you
-	//about other features you need to enable here as well.
-
-	//@EXERCISE
-	//delete this ==>
 	wantedDeviceFeatures.multiDrawIndirect              = VK_TRUE;
 	wantedDeviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
-	//wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
 	#ifndef __APPLE__
+	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
 	#endif
-	// until here <==
 
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
 	queueFamily    = findSuitableQueueFamily(physicalDevice);
@@ -502,19 +484,12 @@ void Device::setupDevice()
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
 	float                     queuePriority   = 1.0f;
 
-	//TODO fill the queueCreateInfo with our found queueFamily
-	//@EXERCISE delete this ==>
 	queueCreateInfo.setQueueFamilyIndex(queueFamily)
 	    .setQueueCount(1)
 	    .setPQueuePriorities(&queuePriority);
-	// until here <==
 
 	findSupportedDeviceExtensions(supportedDeviceExtensions, physicalDevice);
 	Array<const char *> enabledDeviceExtensions;
-	//TODO enable the device extension for swapchains (look at the api
-	//specification to find the correct name) using the familiar
-	//enableExtension function
-	//@EXERCISE delete this ==>
 	enableDeviceExtension(
 	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
 	enableDeviceExtension(
@@ -525,22 +500,22 @@ void Device::setupDevice()
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_memory_requirements2");
-	// until here <==
 
 	vk::DeviceCreateInfo createInfo = {};
 	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?
-	auto features =
-	    physicalDevice
-	        .getFeatures2<vk::PhysicalDeviceFeatures2,
-	                      vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
+	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
+						  vk::PhysicalDeviceDescriptorIndexingFeatures>();
 
-	auto daFeatures =
-	    features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	diFeatures.runtimeDescriptorArray = VK_TRUE;
+
+	auto daFeatures = features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
 	daFeatures.bufferDeviceAddress = VK_TRUE;
+	daFeatures.setPNext(&diFeatures);
+
 	createInfo.setPNext(&daFeatures);
 
-	//TODO fill the createInfo struct with all necessary information
-	//@EXERCISE delete this ==>
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
@@ -551,11 +526,9 @@ void Device::setupDevice()
 
 	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
 	createInfo.ppEnabledLayerNames = layers.begin();
-	// until here <==
 
 	dev = physicalDevice.createDevice(createInfo);
 
-	//we will use one queue for everything
 	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
 	presentQueue  = graphicsQueue;
 }
@@ -625,19 +598,15 @@ void Device::reset()
 void Device::resize()
 {
 	reset();
-	swapchain.reset();
 	swapchain.setup(*this);
 }
 
-//@EXERCISE_METHOD 06
-void Device::submit(const SubmissionQueueElement &element)
+bool Device::submit(const SubmissionQueueElement &element)
 {
 	vk::SubmitInfo         submitInfo;
 	vk::PipelineStageFlags waitStages =
 		vk::PipelineStageFlagBits::eBottomOfPipe;
 
-	//TODO fill in the submitInfo and submit it to the graphicsQueue
-	//@EXERCISE
 	submitInfo.setCommandBufferCount(1)
 	    .setPCommandBuffers(&element.cmd.cmd)
 	    .setWaitSemaphoreCount(1)
@@ -646,35 +615,21 @@ void Device::submit(const SubmissionQueueElement &element)
 	    .setSignalSemaphoreCount(1)
 	    .setPSignalSemaphores(&element.signalSemaphore);
 
-	graphicsQueue.submit({submitInfo}, element.fence);
-	// <==
+	return vkQueueSubmit(
+	           graphicsQueue, 1, (VkSubmitInfo *)&submitInfo, element.fence) ==
+	       VK_SUCCESS;
 }
 
-//@EXERCISE_METHOD 07
-//here we setup the VkdescriptorPool. The descriptorSets are allocated
-//from this pool, thus we need to make sure that the pool is large
-//enough to hold all descriptors since we use just one DescriptorPool
-//for all our DescriptorSets. We do this by incrementing a global
-//counter for each descriptor type ("uboDescriptorCnt",
-//"storageBufferDescriptorCnt", ...) each time a descriptor is added
-//to any DescriptorSet.
 void Device::setupDescriptorPool()
 {
-	//One DescriptorPoolSize per descriptor type
 	Array<vk::DescriptorPoolSize> poolSize;
 
-	//TODO if there is at least one uniform buffer descriptor, add the
-	//corresponding DescriptorPoolSize to the list of poolSize. 
-	//@EXERCISE
 	if (uboDescriptorCnt > 0) {
 		poolSize.add(vk::DescriptorPoolSize()
 		                 .setType(vk::DescriptorType::eUniformBuffer)
 		                 .setDescriptorCount(uboDescriptorCnt));
 	}
-	// <==
 
-	//TODO repeat this for the other descriptor types that we are using
-	//@EXERCISE
 	if (storageBufferDescriptorCnt > 0) {
 		poolSize.add(vk::DescriptorPoolSize()
 		                 .setType(vk::DescriptorType::eStorageBuffer)
@@ -692,9 +647,7 @@ void Device::setupDescriptorPool()
 		                 .setType(vk::DescriptorType::eStorageImage)
 		                 .setDescriptorCount(storageImageDescriptorCnt));
 	}
-	// <==
 
-	//example
 	if (accelerationStructureDescriptorCnt > 0) {
 		poolSize.add(
 		    vk::DescriptorPoolSize()
@@ -703,10 +656,6 @@ void Device::setupDescriptorPool()
 	}
 
 
-	//TODO create a DescriptorPool and store the result in the
-	//descriptorPool member (lib/vkrenderer/context.h). We actually
-	//need twice as many sets
-	//@EXERCISE
 	if (!poolSize.empty()) {
 		vk::DescriptorPoolCreateInfo poolInfo;
 		poolInfo.setPoolSizeCount(poolSize.size())
@@ -714,18 +663,12 @@ void Device::setupDescriptorPool()
 		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
 		descriptorPool = dev.createDescriptorPool(poolInfo);
 	}
-	// <==
 }
 
-//@EXERCISE_METHOD 06
 void Device::setupCommandPool()
 {
-	//TODO create the command Pool, make sure that command buffers can
-	//be reset and the correct queueFamily is set.
-	//@EXERCISE
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
 	.setQueueFamilyIndex(queueFamily);
 	commandPool = dev.createCommandPool(poolInfo);
-	//<==
 }

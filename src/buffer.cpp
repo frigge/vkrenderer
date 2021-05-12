@@ -112,16 +112,9 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
 	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
 }
 
-//@EXERCISE_METHOD 04
 BufferMapper::BufferMapper(Buffer &buffer) :
 	    buffer(buffer)
 {
-	//This is, what C++ calls a "RAII" class. The constructor does
-	//something and the destructor restores the previous state.
-	//Commonly this is used for memory management (see std::unique_ptr
-	//or std::vector for example), or mutex lock mechanisms.  Here we
-	//will use it to map gpu memory to host memory, so that we can
-	//copy data to the gpu.
 
 	if (!buffer.ref.size)  {
 		fprintf(stderr, "Error: Tried to map buffer that is empty\n");
@@ -129,12 +122,7 @@ BufferMapper::BufferMapper(Buffer &buffer) :
 		exit(EXIT_FAILURE);
 	}
 
-	//TODO map gpu memory into the data pointer (defined in
-	//lib/vkrenderer/buffer.h) using the vma_allocation (see
-	//lib/vkrenderer/vkallocator.h)
-	//@EXERCISE
 	data = buffer.map();
-	// <==
 }
 
 BufferMapper::BufferMapper(BufferMapper &&other) :
@@ -144,15 +132,11 @@ BufferMapper::BufferMapper(BufferMapper &&other) :
 	other.data = nullptr;
 }
 
-//@EXERCISE_METHOD 04
 BufferMapper::~BufferMapper()
 {
 	if (!data) return;
 
-	//TODO unmap gpu memory similar to above
-	//@EXERCISE
 	buffer.unmap();
-	// <==
 }
 
 BufferMapper& BufferMapper::operator=(BufferMapper &&other)
@@ -171,7 +155,6 @@ CommandBuffer::CommandBuffer(CommandBuffer &&other) :
 	other.cmd = nullptr;
 }
 
-//@EXERCISE_METHOD 06
 CommandBuffer::CommandBuffer(vk::Device      device,
                              vk::CommandPool pool,
                              vk::Queue       queue,
@@ -179,9 +162,6 @@ CommandBuffer::CommandBuffer(vk::Device      device,
     device(device), pool(pool), queue(queue)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
-	//TODO fill in the allocInfo for one primary command buffer and
-	//allocate it and store it in 'cmd'.
-	//@EXERCISE
 	allocInfo.setLevel(level)
 	    .setCommandPool(pool)
 	    .setCommandBufferCount(1);
@@ -191,10 +171,8 @@ CommandBuffer::CommandBuffer(vk::Device      device,
 		    device.allocateCommandBuffers(allocInfo);
 		cmd = commandBuffer[0];
 	}
-	//<==
 }
 
-//@EXERCISE_METHOD 06
 CommandBuffer::~CommandBuffer() { destroy(); }
 
 CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
@@ -207,54 +185,42 @@ CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
 	return *this;
 }
 
-//@EXERCISE_METHOD 06
 void CommandBuffer::destroy()
 {
 	if (!cmd) return;
 
 	wait();
-	//TODO free the command buffer
-	//@EXERCISE
 	device.freeCommandBuffers(pool, 1, &cmd);
-	//<==
 }
 
-//@EXERCISE_METHOD 06
 void CommandBuffer::begin(vk::CommandBufferBeginInfo beginInfo)
 {
-	//TODO begin recording the command buffer
-	//@EXERCISE
 	cmd.begin(beginInfo);
-	//<==
+	initialized = true;
 }
 
-//@EXERCISE_METHOD 06
 void CommandBuffer::end()
 {
-	//TODO end recording the command buffer
-	//@EXERCISE
 	cmd.end();
-	//<==
 }
 
-//@EXERCISE_METHOD 06
 void CommandBuffer::submit()
 {
 	vk::SubmitInfo submitInfo;
-	//TODO submit cmd to the queue that was passed in the constructor
-	//@EXERCISE
 	submitInfo.setCommandBufferCount(1).setPCommandBuffers(&cmd);
 	queue.submit(submitInfo, nullptr);
-	//<==
 }
 
-//@EXERCISE_METHOD 06
 void CommandBuffer::wait()
 {
 	device.waitIdle();
 }
 
-//@EXERCISE_METHOD 06
+void CommandBuffer::reset() {
+	cmd.reset(vk::CommandBufferResetFlagBits::eReleaseResources);
+	initialized = false;
+}
+
 OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
                                            vk::CommandPool pool,
                                            vk::Queue       queue) :
@@ -263,7 +229,6 @@ OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
 	begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 }
 
-//@EXERCISE_METHOD 06
 OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();

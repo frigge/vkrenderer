@@ -191,7 +191,7 @@ struct AssetNode : Node
 	vk::IndexType         indexType{vk::IndexType::eUint32};
 
 	// TODO move all Buffers to BufferNodes to make it more consistent
-	uint32_t indirectBufferIdx;
+	uint32_t indirectBufferIdx{~0u};
 	uint32_t objectCount{1};
 };
 
@@ -231,31 +231,12 @@ struct BufferNode : Node
 struct PipelineNode : Node
 {
 	void init(Graph *graph, Renderer *renderer);
-	void execute(Graph *           graph,
-	             Renderer *        renderer,
-	             uint32_t          i,
-	             vk::CommandBuffer cmd,
-	             uint32_t          width,
-	             uint32_t          height);
-
-	void executeGraphics(Graph *           graph,
-	                     Renderer *        renderer,
-	                     uint32_t          i,
-	                     vk::CommandBuffer cmd);
-
-	void executeCompute(Graph *           graph,
-	                    Renderer *        renderer,
-	                    uint32_t          i,
-	                    vk::CommandBuffer cmd);
-
-	void executeRaytracing(Graph *           graph,
-	                       Renderer *        renderer,
-	                       uint32_t          i,
-	                       vk::CommandBuffer cmd);
+	// Begin cut
 
 	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
 	void initAsComputePipeline(Graph *graph, Renderer *renderer);
 	bool initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
+	// End cut
 
 	void create(Graph *graph, Renderer *renderer);
 
@@ -325,11 +306,7 @@ struct RenderPassNode : Node
 	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
 	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
 
-	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
-
 	void enable(Graph &graph, Renderer &renderer, bool enable);
-
-	void defaultDraw(Graph *graph, Renderer *renderer, uint32_t i);
 
 	void buildDependencyList(
 	    Graph *                                graph,
@@ -353,10 +330,9 @@ struct RenderPassNode : Node
 	Array<TransitionInfo>      post_transitions;
 	Array<vk::UniqueImageView> uniqueViews;
 
-	bool customDraw = false;
-
 	uint32_t width{~0u};
 	uint32_t height{~0u};
+	uint32_t idx{~0u};
 	bool     inherit_swapchain_resolution{true};
 	bool     enabled{true};
 
@@ -382,7 +358,6 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void fillCommandBuffers(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 
 	void buildDependencyList();

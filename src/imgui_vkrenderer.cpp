@@ -27,12 +27,6 @@ void initImGui(GLFWwindow *        window,
 	if (docking)
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
 
-    ImGui::StyleColorsDark();
-
-	ImGuiStyle &style = ImGui::GetStyle();
-	style.WindowRounding = 0.0f;
-	style.Colors[ImGuiCol_WindowBg].w = 1.0f;
-
 	// Setup Platform/Renderer bindings
 	// Setup back-end capabilities flags
 	io.BackendRendererName = "imgui_impl_vulkan";
@@ -45,6 +39,8 @@ void initImGui(GLFWwindow *        window,
 	                                             // Renderer side (optional)
 
 	// Upload Fonts
+	ImGui::GetIO().Fonts->AddFontFromFileTTF("../lib/imgui/misc/fonts/Roboto-Medium.ttf", 32);
+
 	unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
@@ -87,7 +83,6 @@ void initImGui(GLFWwindow *        window,
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
-	renderPassNode.customDraw = true;
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 }
@@ -128,6 +123,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
 	if (posBufferNode.buffers[i].ref.size < vertex_size) {
+		posBufferNode.size = vertex_size;
 		posBufferNode.buffers[i] =
 		    VertexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
@@ -136,6 +132,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	}
 
 	if (indexBufferNode.buffers[i].ref.size < index_size) {
+		indexBufferNode.size = index_size;
 		indexBufferNode.buffers[i] =
 		    IndexBuffer(VmaVulkanAllocation{renderer.ctx.vma_allocator},
 		                index_size,
@@ -239,5 +236,4 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 		global_idx_offset += cmd_list->IdxBuffer.Size;
 		global_vtx_offset += cmd_list->VtxBuffer.Size;
 	}
-	renderPassNode.fillCommandBuffer(&graph, &renderer, i);
 }

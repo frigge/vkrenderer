@@ -4,7 +4,7 @@
 [Shader:deferred_fragment]
 	path = shaders/basic_deferred.frag.spv;
 
-[Module:imageplane]
+[Include:imageplane]
 	path = ../rendergraphs/imageplane_module.rg;
 
 [DescriptorSet:deferred]

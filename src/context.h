@@ -46,11 +46,11 @@ struct Device
 	Device(const char **extensions, const size_t extentionCount);
 	~Device();
 
-	void     checkAvailableExtensions();
-	void     initAllocator();
-	void     setupDebugCallback();
+	void checkAvailableExtensions();
+	void initAllocator();
+	void setupDebugCallback();
 
-	void submit(const SubmissionQueueElement &element);
+	bool submit(const SubmissionQueueElement &element);
 
 	vk::PresentModeKHR   getPresentMode();
 

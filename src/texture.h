@@ -30,9 +30,9 @@ public:
 	uint32_t channels() const;
 	uint32_t setChannels(int channels) const;
 
-	uint32_t size(int level=-1) const;
-	uint32_t width(int level=0) const;
-	uint32_t height(int level=0) const;
+	size_t   size(int level = -1) const;
+	uint32_t width(int level = 0) const;
+	uint32_t height(int level = 0) const;
 	void *   data() const;
 	int      format() const;
 
