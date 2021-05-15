@@ -14,10 +14,10 @@ void copyBuffer(vk::CommandBuffer cmd,
                 BufferRef         dstBuffer);
 
 struct Buffer;
-template<typename Allocator>
-struct set_buffer_allocator_helper
+template<typename Allocation>
+struct set_buffer_allocation_helper
 {
-	static void set(Allocator allocator, Buffer &buffer);
+	static void set(Allocation allocation, Buffer &buffer);
 };
 
 //TODO inherit from BufferRef to make accessing the vkbuffer a little less awkward
@@ -31,8 +31,8 @@ struct Buffer
 
 	static const VkFlags gpu_only_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-	template<typename Allocator>
-	Buffer(Allocator          &&allocator,
+	template<typename Allocation>
+	Buffer(Allocation &&        allocation,
 	       size_t               size,
 	       vk::BufferUsageFlags usage,
 	       VkFlags              memoryProperties,
@@ -43,9 +43,9 @@ struct Buffer
 		    vk::SharingMode::eExclusive);
 
 		assert(usage);
-		allocator.allocate(info, &ref.vkbuffer, ref.size, memoryProperties);
-		set_buffer_allocator_helper<Allocator>::set(
-		    std::forward<Allocator>(allocator), *this);
+		allocation.allocate(info, memoryProperties, &ref.vkbuffer);
+		set_buffer_allocation_helper<Allocation>::set(
+		    std::forward<Allocation>(allocation), *this);
 	}
 
 	Buffer(const Buffer &other) = delete;
@@ -81,7 +81,7 @@ struct Buffer
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
-	CudaAccessibleAllocation cuda_visible_allocator{nullptr};
+	CudaAccessibleAllocation cuda_visible_allocation{nullptr};
 	VmaVulkanAllocation      vma_allocation{nullptr};
 };
 
