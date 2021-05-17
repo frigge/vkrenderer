@@ -72,6 +72,11 @@ else()
   set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
+set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
+if (WITH_CUDA)
+  set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ON)
+  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
+endif ()
 if (WIN32)
   if (${glm_FOUND})
 	# If we have the packaged version of glm
