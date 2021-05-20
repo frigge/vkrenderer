@@ -51,12 +51,12 @@ void initImGui(GLFWwindow *        window,
 	auto &   fontImageNode         = graph.getImageNode("imgui/fonts");
 	auto &   fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
 	intptr_t fontDescriptorSetNodeIdx = graph.descriptorSetNodeMap["imgui/imgui"];
-	fontDescriptorSetNode.init(&graph, &renderer);
 
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
 	fontImageNode.create(&graph, &renderer);
+	// fontDescriptorSetNode.init(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;
 	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.last(), false);

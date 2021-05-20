@@ -428,6 +428,7 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 void DescriptorSetNode::create(Renderer *renderer)
 {
 	auto &descriptorSet = renderer->descriptorSets[idx];
+	descriptorSet.samplerFilter = samplerFilter;
 	descriptorSet.init(renderer->ctx);
 
 #ifdef DEBUG
