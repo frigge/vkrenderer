@@ -103,6 +103,7 @@ struct DescriptorSetNode : Node
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
+	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
 	std::vector<Descriptor>    descriptors;
 	Array<ImageViewMeta>       imageViewMeta;
@@ -240,12 +241,6 @@ struct PipelineNode : Node
 
 	void create(Graph *graph, Renderer *renderer);
 
-	void bindData(Graph *           graph,
-	              Renderer *        renderer,
-	              AssetNode &       assetNode,
-	              uint32_t          i,
-	              vk::CommandBuffer cmd);
-
 	void bindDescriptorSets(Graph *           graph,
 	                        Renderer *        renderer,
 	                        uint32_t          i,
@@ -291,7 +286,8 @@ struct PipelineNode : Node
 	size_t missShaderOffset{0};
 	size_t hitShaderOffset{0};
 
-	vk::PolygonMode polygonMode;
+	vk::PrimitiveTopology topology;
+	vk::PolygonMode       polygonMode;
 
 	float lineWidth{1};
 	bool  enabled{true};

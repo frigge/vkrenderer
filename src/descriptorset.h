@@ -47,6 +47,7 @@ struct DescriptorSet
 	void init(Device &device);
 
 	vk::Device                         dev;
+	vk::Filter                         samplerFilter;
 	Array<vk::UniqueSampler>           samplers;
 	Array<vk::ImageView>               images;
 	Array<BufferRef>                   buffers;

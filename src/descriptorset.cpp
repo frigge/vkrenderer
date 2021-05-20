@@ -75,12 +75,12 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 	}
 }
 
-vk::SamplerCreateInfo defaultSampler()
+vk::SamplerCreateInfo defaultSampler(vk::Filter filter)
 {
 	vk::SamplerCreateInfo samplerInfo;
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
-		.setMagFilter(vk::Filter::eLinear)
-		.setMinFilter(vk::Filter::eLinear)
+		.setMagFilter(filter)
+		.setMinFilter(filter)
 		.setMipmapMode(vk::SamplerMipmapMode::eNearest)
 		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
 		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
@@ -270,7 +270,7 @@ void DescriptorSet::init(Device &device)
 {
 	setupDescriptorSetLayout(device);
 
-	samplers.add(device.dev.createSamplerUnique(defaultSampler()));
+	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)));
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;

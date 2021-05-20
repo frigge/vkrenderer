@@ -1,4 +1,5 @@
 #include <fstream>
+#include <vulkan/vulkan.hpp>
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -669,8 +670,11 @@ void AssetNode::bindAttributes(Graph *           graph,
 		                      buffers.size(),
 		                      buffers.begin(),
 		                      offsets.begin());
-		auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
-		cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
+		if (indexBufferIdx < ~0u) {
+			auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
+			cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
+		}
+		
 	}
 }
 
@@ -806,6 +810,9 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	hashset<String> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
+		if (asset.indexBufferIdx == ~0u) {
+			pipeline.inputAssembly.setTopology(vk::PrimitiveTopology::ePointList);
+		}
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes.sub(attribIdx);
 			if (!addedAttributes.contains(attrib.name)) {
@@ -1044,15 +1051,6 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	renderer->ctx.dev.setDebugUtilsObjectNameEXT(layoutNameInfo,
 												renderer->ctx.dldi);
 #endif
-}
-
-void PipelineNode::bindData(Graph *           graph,
-                            Renderer *        renderer,
-                            AssetNode &       assetNode,
-                            uint32_t          i,
-                            vk::CommandBuffer cmd)
-{
-	assetNode.bindAttributes(graph, renderer, i, cmd);
 }
 
 Pipeline* PipelineNode::getPipeline(Renderer *renderer)
