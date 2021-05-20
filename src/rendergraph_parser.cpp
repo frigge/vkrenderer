@@ -64,6 +64,16 @@ vk::Format parse_format(StringView str)
 	exit(EXIT_FAILURE);
 }
 
+vk::Filter parse_filter_type(StringView str)
+{
+	if (str == "linear") return vk::Filter::eLinear;
+	if (str == "nearest") return vk::Filter::eNearest;
+
+	printf("Unknown filter type: %s\n", String(str).begin());
+	assert(false);
+	exit(EXIT_FAILURE);
+}
+
 vk::IndexType parse_indextype(StringView str)
 {
 	if (str == "uint32") return vk::IndexType::eUint32;
@@ -562,6 +572,9 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					     vk::DescriptorType::eAccelerationStructureNV,
 					     shaderStages});
 				}
+			}
+			else if (kv.key == "sampler") {
+				descriptorSetNode.samplerFilter = parse_filter_type(kv.value);
 			}
 			else {
 				String msg;
