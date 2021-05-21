@@ -1478,6 +1478,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			graph.imageUsages[outIdx].add(
 			    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
 		}
+
 		for (uint32_t pIdx : rp.pipelines) {
 			auto &pipelineNode = graph.pipelineNodes[pIdx];
 			if (pipelineNode.type == PipelineType::None) continue;

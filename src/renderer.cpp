@@ -53,6 +53,8 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	do {
 		if (e->enabled) {
 			for (auto &passIdx : e->queue) {
+				//TODO move layout transitions to RenderQueueElement
+				//and record them here
 				passes[passIdx].execute(cmd, currentFrame);
 			}
 		}
