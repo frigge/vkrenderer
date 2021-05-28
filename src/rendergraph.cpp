@@ -12,7 +12,10 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 
-	StagingBuffer stagingBuffer(VmaVulkanAllocation{allocator}, tx.size());
+	Buffer stagingBuffer(VmaVulkanAllocation{allocator},
+	                     tx.size(),
+	                     vk::BufferUsageFlagBits::eTransferSrc,
+	                     HostVisible::flags);
 
 	{
 		BufferMapper mapper(stagingBuffer);
@@ -241,8 +244,10 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &assetNode = graph->assetNodes[asset];
 	auto & transformBuffer =
 	    graph->bufferNodes[transformationsIdx].buffers[0];
-	StagingBuffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-	                            instanceDataBuffer.buffers[0].ref.size);
+	Buffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+	                     instanceDataBuffer.buffers[0].ref.size,
+	                     vk::BufferUsageFlagBits::eTransferSrc,
+	                     HostVisible::flags);
 	{
 		BufferMapper mapper(stagingBuffer);
 		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
@@ -289,8 +294,9 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 		                         renderer->ctx.commandPool,
 		                         renderer->ctx.graphicsQueue};
 
-		copyBuffer(
-		    cmd.cmd, stagingBuffer.ref, instanceDataBuffer.buffers[0].ref);
+		cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
+		                   instanceDataBuffer.buffers[0].ref.vkbuffer,
+		                   {{0, 0, stagingBuffer.ref.size}});
 
 		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
 	}
@@ -811,9 +817,6 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	hashset<String> addedAttributes;
 	for (auto assetNodeIdx : assets) {
 		auto &asset = graph->assetNodes[assetNodeIdx];
-		if (asset.indexBufferIdx == ~0u) {
-			pipeline.inputAssembly.setTopology(vk::PrimitiveTopology::ePointList);
-		}
 		for (const auto &attribIdx : asset.vertexAttributes) {
 			auto &attrib = graph->vertexAttributeNodes.sub(attribIdx);
 			if (!addedAttributes.contains(attrib.name)) {
@@ -838,6 +841,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 		}
 	}
 
+	pipeline.inputAssembly.setTopology(topology);
 	pipeline.rasterizer.setPolygonMode(polygonMode);
 	pipeline.rasterizer.setLineWidth(lineWidth);
 }

@@ -28,15 +28,6 @@ void set_buffer_allocation_helper<CudaAccessibleAllocation>::set(
 	buffer.cuda_visible_allocation = std::forward<CudaAccessibleAllocation>(allocator);
 }
 
-void copyBuffer(vk::CommandBuffer cmd, BufferRef srcBuffer, BufferRef dstBuffer)
-{
-	assert(srcBuffer.vkbuffer);
-	assert(dstBuffer.vkbuffer);
-	cmd.copyBuffer(srcBuffer.vkbuffer,
-	               dstBuffer.vkbuffer,
-	               {{0, 0, std::min(srcBuffer.size, dstBuffer.size)}});
-}
-
 Buffer::Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),
@@ -189,7 +180,6 @@ void CommandBuffer::destroy()
 {
 	if (!cmd) return;
 
-	wait();
 	device.freeCommandBuffers(pool, 1, &cmd);
 }
 
@@ -211,11 +201,6 @@ void CommandBuffer::submit()
 	queue.submit(submitInfo, nullptr);
 }
 
-void CommandBuffer::wait()
-{
-	device.waitIdle();
-}
-
 void CommandBuffer::reset() {
 	cmd.reset(vk::CommandBufferResetFlagBits::eReleaseResources);
 	initialized = false;
@@ -233,4 +218,5 @@ OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();
 	submit();
+	device.waitIdle();
 }

@@ -9,10 +9,6 @@ struct BufferRef
 	size_t     size;
 };
 
-void copyBuffer(vk::CommandBuffer cmd,
-                BufferRef         srcBuffer,
-                BufferRef         dstBuffer);
-
 struct Buffer;
 template<typename Allocation>
 struct set_buffer_allocation_helper
@@ -83,20 +79,6 @@ struct Buffer
 
 	CudaAccessibleAllocation cuda_visible_allocation{nullptr};
 	VmaVulkanAllocation      vma_allocation{nullptr};
-};
-
-struct StagingBuffer : Buffer
-{
-	template<typename Allocator>
-	StagingBuffer(Allocator allocator,
-	              size_t    size,
-	              VkFlags   memoryProperties = HostVisible::flags) :
-	    Buffer(allocator,
-	           size,
-	           vk::BufferUsageFlagBits::eTransferSrc,
-	           memoryProperties)
-	{
-	}
 };
 
 struct BufferMapper

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vulkan/vulkan.hpp>
 #include "buffer.h"
 #include "image.h"
 #include "accelerationstructure.h"
@@ -167,20 +168,24 @@ struct AssetNode : Node
 	                       Buffer &        buffer)
 	{
 		if (!data.size()) return;
-		StagingBuffer stagingBuffer(
-		    VmaVulkanAllocation{renderer->ctx.vma_allocator},
-		    data.size() * sizeof(T));
+		size_t size = data.size() * sizeof(T);
+		Buffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		                     size,
+		                     vk::BufferUsageFlagBits::eTransferSrc,
+		                     HostVisible::flags);
 
 		{
 			BufferMapper mapper(stagingBuffer);
-			std::memcpy(mapper.data, data.begin(), buffer.info.size);
+			std::memcpy(mapper.data, data.begin(), size);
 		}
 
 		{
 			OneShotCommandBuffer cmd{renderer->ctx.dev,
 			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
-			copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
+			cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
+			                   buffer.ref.vkbuffer,
+			                   {{0, 0, size}});
 		}
 	}
 
@@ -232,12 +237,10 @@ struct BufferNode : Node
 struct PipelineNode : Node
 {
 	void init(Graph *graph, Renderer *renderer);
-	// Begin cut
 
 	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
 	void initAsComputePipeline(Graph *graph, Renderer *renderer);
 	bool initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
-	// End cut
 
 	void create(Graph *graph, Renderer *renderer);
 
@@ -286,8 +289,8 @@ struct PipelineNode : Node
 	size_t missShaderOffset{0};
 	size_t hitShaderOffset{0};
 
-	vk::PrimitiveTopology topology;
-	vk::PolygonMode       polygonMode;
+	vk::PrimitiveTopology topology{vk::PrimitiveTopology::eTriangleList};
+	vk::PolygonMode       polygonMode{vk::PolygonMode::eFill};
 
 	float lineWidth{1};
 	bool  enabled{true};

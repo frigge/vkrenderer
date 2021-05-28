@@ -1,3 +1,4 @@
+#include <vulkan/vulkan.hpp>
 #define PARSER_BASE_IMPL
 #include "parser_base.h"
 #include "rendergraph.h"
@@ -598,6 +599,17 @@ vk::PolygonMode parse_polygon_mode(ParserState &state, StringView str)
 	return vk::PolygonMode::eFill;
 }
 
+vk::PrimitiveTopology parse_topology(ParserState &state, StringView str)
+{
+	if (str == "triangle_list") { return vk::PrimitiveTopology::eTriangleList; }
+	if (str == "point_list") { return vk::PrimitiveTopology::ePointList; }
+	if (str == "line_list") { return vk::PrimitiveTopology::eLineList; }
+	if (str == "line_strip") { return vk::PrimitiveTopology::eLineStrip; }
+	String msg;
+	msg.format("Unknown Topology: %s", String(str).begin());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
+}
+
 void parse_pipeline_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
@@ -618,6 +630,9 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 			}
 			else if (kv.key == "polygonmode") {
 				pipelineNode.polygonMode = parse_polygon_mode(kv.value_parser, kv.value);
+			}
+			else if (kv.key == "topology") {
+				pipelineNode.topology = parse_topology(kv.value_parser, kv.value);
 			}
 			else if (kv.key == "color_blend_factors") {
 				kv.value_parser.str = kv.value;
