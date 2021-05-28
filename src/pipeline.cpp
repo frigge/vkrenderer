@@ -226,8 +226,6 @@ void GraphicsPipeline::addVertexAttribute(uint32_t binding, vk::Format format, s
 
 void GraphicsPipeline::initInputAssembly()
 {
-	inputAssembly.setTopology(vk::PrimitiveTopology::eTriangleList);
-
 	vertexInputInfo
 	    .setVertexBindingDescriptionCount(
 	        vertexBindingDescriptions.size())

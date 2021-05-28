@@ -329,7 +329,8 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 }
 
-void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const {
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const
+{
 
     auto srcBarrier      = Image::getMemoryBarrier(image, 1);
     srcBarrier.oldLayout = layout;
@@ -341,25 +342,31 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
 
     vk::ImageBlit blit;
 
-    blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
-    blit.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(width), static_cast<int32_t>(height), static_cast<int32_t>(depth)};
-    blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
-    blit.srcSubresource.baseArrayLayer = 0;
-    blit.srcSubresource.layerCount     = 1;
-    blit.srcSubresource.mipLevel       = 0;
+	blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
+	blit.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(width),
+	                                  static_cast<int32_t>(height),
+	                                  static_cast<int32_t>(depth)};
 
-    blit.dstOffsets[0]                 = vk::Offset3D{0, 0, 0};
-    blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(target.width), static_cast<int32_t>(target.height), static_cast<int32_t>(target.depth)};
-    blit.dstSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
-    blit.dstSubresource.baseArrayLayer = 0;
-    blit.dstSubresource.layerCount     = 1;
-    blit.dstSubresource.mipLevel       = 0;
+	blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
+	blit.srcSubresource.baseArrayLayer = 0;
+	blit.srcSubresource.layerCount     = 1;
+	blit.srcSubresource.mipLevel       = 0;
 
-    Image::memoryBarrier(cmd,
-                         srcBarrier,
-                         vk::PipelineStageFlagBits::eAllCommands,
-                         vk::PipelineStageFlagBits::eAllCommands);
-    Image::memoryBarrier(cmd,
+	blit.dstOffsets[0] = vk::Offset3D{0, 0, 0};
+	blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(target.width),
+	                                  static_cast<int32_t>(target.height),
+	                                  static_cast<int32_t>(target.depth)};
+
+	blit.dstSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
+	blit.dstSubresource.baseArrayLayer = 0;
+	blit.dstSubresource.layerCount     = 1;
+	blit.dstSubresource.mipLevel       = 0;
+
+	Image::memoryBarrier(cmd,
+	                     srcBarrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
+	Image::memoryBarrier(cmd,
                          dstBarrier,
                          vk::PipelineStageFlagBits::eAllCommands,
                          vk::PipelineStageFlagBits::eAllCommands);

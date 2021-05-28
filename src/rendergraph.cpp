@@ -50,7 +50,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	                          copyRegions.begin());
 
 	if (img.levels > tx.levels() && compute_mipmaps) {
-		img.createMipmaps(cmd.cmd, vk::Filter::eNearest, img.levels);
+		img.createMipmaps(cmd.cmd, vk::Filter::eLinear, img.levels);
 	}
 	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 	img.setLayout(cmd.cmd, transition);
