@@ -1156,33 +1156,44 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	}
 
 	Array<vk::ImageView> depthImages;
-	if (depth && depthImageIdx == ~0u) {
-		OneShotCommandBuffer cmd{renderer->ctx.dev,
-		                         renderer->ctx.commandPool,
-		                         renderer->ctx.graphicsQueue};
-		for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-			graph->imageStore.add(
-			    Image(renderer->ctx.vma_allocator,
-			          renderer->ctx.dev,
-			          width,
-			          height,
-			          1,
-			          1,
-			          vk::Format::eD32Sfloat,
-			          vk::ImageUsageFlagBits::eDepthStencilAttachment,
-			          vk::ImageAspectFlagBits::eDepth));
-			uniqueViews.add(graph->imageStore.last().createUniqueView());
-			depthImages.add(uniqueViews.last().get());
-			graph->imageStore.last().setDepthLayout(
-			    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
+	if (depth) {
+		vk::ImageLayout layout =
+		    vk::ImageLayout::eDepthStencilAttachmentOptimal;
+		if (depthImageIdx == ~0u) {
+			OneShotCommandBuffer cmd{renderer->ctx.dev,
+			                         renderer->ctx.commandPool,
+			                         renderer->ctx.graphicsQueue};
+			for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+				graph->imageStore.add(
+				    Image(renderer->ctx.vma_allocator,
+				          renderer->ctx.dev,
+				          width,
+				          height,
+				          1,
+				          1,
+				          vk::Format::eD32Sfloat,
+				          vk::ImageUsageFlagBits::eDepthStencilAttachment,
+				          vk::ImageAspectFlagBits::eDepth));
+				uniqueViews.add(graph->imageStore.last().createUniqueView());
+				depthImages.add(uniqueViews.last().get());
+				graph->imageStore.last().setDepthLayout(
+				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
+			}
+		} else {
+			auto &          depthImageNode = graph->imageNodes[depthImageIdx];
+			if (depthImageNode.initialLayout != vk::ImageLayout::eUndefined) {
+				layout = depthImageNode.initialLayout;
+			} else {
+				layout = graph->imageStore[depthImageNode.idx[0]].layout;
+			}
+			auto &imageNode = graph->imageNodes[depthImageIdx];
+			for (uint32_t idx : imageNode.idx) {
+				uniqueViews.add(graph->imageStore[idx].createUniqueView());
+				depthImages.add(uniqueViews.last().get());
+			}
 		}
-	} else if (depthImageIdx != ~0u) {
-		auto &imageNode = graph->imageNodes[depthImageIdx];
-		for (uint32_t idx : imageNode.idx) {
-			uniqueViews.add(graph->imageStore[idx].createUniqueView());
-			depthImages.add(uniqueViews.last().get());
-		}
-	}
+		pass.setDepthAttachment(layout);
+	} 
 
 	renderer->passes[idx].init(
 	    renderer->ctx, width, height, views, depthImages);
@@ -1481,6 +1492,12 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 			auto &imageNode = graph.imageNodes[outIdx];
 			graph.imageUsages[outIdx].add(
 			    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
+		}
+
+		if (rp.depthImageIdx != ~0u) {
+			auto &imageNode = graph.imageNodes[rp.depthImageIdx];
+			graph.imageUsages[rp.depthImageIdx].add(
+			    {idx, ~0u, vk::ImageLayout::eDepthStencilAttachmentOptimal});
 		}
 
 		for (uint32_t pIdx : rp.pipelines) {

@@ -19,10 +19,6 @@ void RenderPass::init(Device &                   device,
 
 	depthImages = depth;
 
-	if (depth.size() > 0) {
-		setDepthAttachment();
-	}
-
 	// subpasses
 	vk::SubpassDescription subpass;
 	subpass.setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
@@ -139,7 +135,7 @@ void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 	attachmentRefs.push_back(attachmentRef);
 }
 
-void RenderPass::setDepthAttachment()
+void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 {
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)

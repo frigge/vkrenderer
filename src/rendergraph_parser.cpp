@@ -757,6 +757,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			if (kv.key == "depth") {
 				renderPassNode.depth = parse_bool(kv.value);
 			} else if (kv.key == "depthimage") {
+				renderPassNode.depth = true;
 				renderPassNode.depthImageIdx =
 				    get_node_idx(graph.imageNodeMap,
 				                 "ImageNode",
