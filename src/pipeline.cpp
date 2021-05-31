@@ -302,7 +302,7 @@ void GraphicsPipeline::initDynamicState()
 {
 	dynamicState.add(vk::DynamicState::eViewport);
 	dynamicState.add(vk::DynamicState::eScissor);
-	dynamicState.add(vk::DynamicState::eLineWidth);
+	// dynamicState.add(vk::DynamicState::eLineWidth);
 
 	dynamicStateInfo.setDynamicStateCount(dynamicState.size())
 	    .setPDynamicStates(dynamicState.begin());
