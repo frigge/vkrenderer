@@ -1,7 +1,3 @@
-#include <unordered_map>
-#include <string>
-#include <vector>
-
 #include "vulkan_include.h"
 
 #include "glm_include.h"
@@ -57,12 +53,12 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
 }
 
 void Pipeline::init(Device &                             device,
-                    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+                    Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
 	if (!descriptorSetLayouts.empty())
 		pipelineLayoutInfo.setSetLayoutCount(descriptorSetLayouts.size())
-		    .setPSetLayouts(descriptorSetLayouts.data());
+		    .setPSetLayouts(descriptorSetLayouts.begin());
 
 	if (!pushConstants.empty())
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
@@ -74,7 +70,7 @@ void Pipeline::init(Device &                             device,
 		vk::PipelineShaderStageCreateInfo info;
 		info.setStage(shader.stages)
 		    .setModule(shader.module)
-		    .setPName(shader.entry.data());
+		    .setPName(shader.entry.begin());
 		if (!shader.specializationMap.empty()) {
 			shader.specializationInfo
 			    .setMapEntryCount(shader.specializationMap.size())
@@ -102,7 +98,7 @@ void Pipeline::addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 }
 
 void ComputePipeline::init(
-    Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+    Device &device, Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	Pipeline::init(device, descriptorSetLayouts);
 
@@ -117,7 +113,7 @@ void ComputePipeline::init(
 }
 
 void RaytracingPipeline::init(
-    Device &device, std::vector<vk::DescriptorSetLayout> descriptorSetLayouts)
+    Device &device, Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	Pipeline::init(device, descriptorSetLayouts);
 
@@ -129,10 +125,10 @@ void RaytracingPipeline::init(
 	for (uint32_t i = 0; i < shaders.size(); ++i) {
 		const auto &shaderInfo = shaders[i];
 		if (!(shaderInfo.stages & relevantStages)) continue;
-		shaderGroups.emplace_back();
+		shaderGroups.add({});
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eRaygenNV)) {
-			shaderGroups.back()
+			shaderGroups.last()
 			    .setGeneralShader(i)
 			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
 			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
@@ -140,7 +136,7 @@ void RaytracingPipeline::init(
 		}
 		if (shaderInfo.stages &
 		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eMissNV)) {
-			shaderGroups.back()
+			shaderGroups.last()
 			    .setGeneralShader(i)
 			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
 			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
@@ -151,7 +147,7 @@ void RaytracingPipeline::init(
 			// TODO the anyhit shader could also be used in the context
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
-			shaderGroups.back().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
+			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
 				.setGeneralShader(VK_SHADER_UNUSED_NV)
 				.setClosestHitShader(VK_SHADER_UNUSED_NV)
 				.setAnyHitShader(i)
@@ -162,7 +158,7 @@ void RaytracingPipeline::init(
 			// TODO the closesthit shader could also be used in the context
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
-			shaderGroups.back().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
+			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
 			    .setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
 				.setGeneralShader(VK_SHADER_UNUSED_NV)
 				.setClosestHitShader(i)
@@ -175,7 +171,7 @@ void RaytracingPipeline::init(
 	    .setPStages(shaderStages.begin())
 		.setMaxRecursionDepth(maxRecursionDepth)
 		.setGroupCount(shaderGroups.size())
-		.setPGroups(shaderGroups.data())
+		.setPGroups(shaderGroups.begin())
 		.setLayout(*pipelineLayout);
 
 	device.dldi.vkCreateRayTracingPipelinesNV(
@@ -187,13 +183,12 @@ void RaytracingPipeline::init(
 	    (VkPipeline *)&pipeline);
 }
 
-void GraphicsPipeline::init(
-    Device &                             device,
-    vk::RenderPass                       renderPass,
-    std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
-    uint32_t                             width,
-    uint32_t                             height,
-    bool                                 depth)
+void GraphicsPipeline::init(Device &                       device,
+                            vk::RenderPass                 renderPass,
+                            Array<vk::DescriptorSetLayout> descriptorSetLayouts,
+                            uint32_t                       width,
+                            uint32_t                       height,
+                            bool                           depth)
 {
 	Pipeline::init(device, descriptorSetLayouts);
 
@@ -295,7 +290,7 @@ void GraphicsPipeline::initDepthTest(bool depth)
 void GraphicsPipeline::initColorBlendAttachment()
 {
 	colorBlending.setAttachmentCount(colorBlendAttachments.size())
-	    .setPAttachments(colorBlendAttachments.data());
+	    .setPAttachments(colorBlendAttachments.begin());
 }
 
 void GraphicsPipeline::initDynamicState()

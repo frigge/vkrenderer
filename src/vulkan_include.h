@@ -3,9 +3,12 @@
 #if defined(linux) || defined(__APPLE__)
     #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)
+	#define WINDOWS_LEAN_AND_MEAN
+	#define NOMINMAX
     #include <Windows.h>
     #undef near
     #undef far
+	#undef MemoryBarrier
 
     #if !defined(NDEBUG) && !defined(DEBUG)
         #define DEBUG

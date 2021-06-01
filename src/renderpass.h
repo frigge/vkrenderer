@@ -1,5 +1,4 @@
 #pragma once
-#include <vector>
 #include <functional>
 
 #include "context.h"
@@ -46,11 +45,11 @@ struct RenderPass : Pass
 	RenderPass(std::string name);
 
 	//methods
-	void init(Device &                   device,
-	          uint32_t                   w,
-	          uint32_t                   h,
-	          std::vector<vk::ImageView> views,
-	          Array<vk::ImageView>       depth);
+	void init(Device &             device,
+	          uint32_t             w,
+	          uint32_t             h,
+	          Array<vk::ImageView> views,
+	          Array<vk::ImageView> depth);
 
 	void addOutput(vk::Format format, vk::ImageLayout postLayout);
 	void setDepthAttachment(vk::ImageLayout postLayout);
@@ -65,11 +64,11 @@ struct RenderPass : Pass
 	//members
 	vk::UniqueRenderPass renderPass;
 
-	std::vector<vk::ImageView> framebufferOutputs;
-	Array<vk::ImageView>       depthImages;
+	Array<vk::ImageView> framebufferOutputs;
+	Array<vk::ImageView> depthImages;
 
-	std::vector<vk::AttachmentDescription> attachments;
-	std::vector<vk::AttachmentReference>   attachmentRefs;
+	Array<vk::AttachmentDescription> attachments;
+	Array<vk::AttachmentReference>   attachmentRefs;
 
 	//TODO split out framebuffer because renderpass itself does not
 	//need to be recreated when size changes
@@ -84,8 +83,8 @@ struct RenderPass : Pass
 	uint32_t width;
 	uint32_t height;
 
-	ClearValues                 clearSettings;
-	std::vector<vk::ClearValue> clearValues;
+	ClearValues           clearSettings;
+	Array<vk::ClearValue> clearValues;
 
 	bool isGraphicsPass{false};
 };

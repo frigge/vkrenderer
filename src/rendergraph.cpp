@@ -1,5 +1,5 @@
 #include <fstream>
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -167,7 +167,7 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 	topLevel.create();
 
 	for (uint32_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		topLevelRefs.push_back(topLevel.structure);
+		topLevelRefs.add(topLevel.structure);
 	}
 }
 
@@ -917,7 +917,7 @@ void PipelineNode::init(Graph *   graph,
 
 		auto &renderPass = renderer->passes[renderPassIdx];
 		for (auto &attachmentRef : renderPass.attachmentRefs) {
-			pipeline.colorBlendAttachments.emplace_back();
+			pipeline.colorBlendAttachments.add({});
 			auto format =
 			    (VkFormat)renderPass.attachments[attachmentRef.attachment]
 			        .format;
@@ -925,7 +925,7 @@ void PipelineNode::init(Graph *   graph,
 			    !renderer->ctx.formatProperties.contains(format) ||
 			    (renderer->ctx.formatProperties[format].optimalTilingFeatures &
 			     vk::FormatFeatureFlagBits::eColorAttachmentBlend));
-			pipeline.colorBlendAttachments.back()
+			pipeline.colorBlendAttachments.last()
 			    .setBlendEnable(blending)
 			    .setColorWriteMask(vk::ColorComponentFlagBits::eR |
 			                       vk::ColorComponentFlagBits::eG |
@@ -976,12 +976,12 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	printf("Init Pipeline: %s\n", name.begin());
 	init(graph, renderer);
 	auto &pass = renderer->passes[renderPassIdx];
-	std::vector<vk::DescriptorSetLayout> descriptorSetLayouts;
+	Array<vk::DescriptorSetLayout> descriptorSetLayouts;
 	for (auto descriptorSetIdx : descriptorSets) {
 		auto &descriptorSetNode = graph->descriptorSetNodes[descriptorSetIdx];
 		auto &descriptorSet = renderer->descriptorSets[descriptorSetNode.idx];
 		if (descriptorSet.layout)
-			descriptorSetLayouts.push_back(*descriptorSet.layout);
+			descriptorSetLayouts.add(*descriptorSet.layout);
 	}
 
 	Pipeline *pipeline;
@@ -1163,16 +1163,16 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		                   : layout);  // idx 0 is swapchain image
 	}
 
-	std::vector<vk::ImageView> views;
+	Array<vk::ImageView> views;
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
 			auto &outputImageNode = graph->imageNodes[outputs[j]];
 			if (outputImageNode.name == "swapchain") {
-				views.push_back(renderer->ctx.swapchain.views[i].get());
+				views.add(renderer->ctx.swapchain.views[i].get());
 			} else {
 				uniqueViews.add(
 				    graph->imageStore[outputImageNode.idx[i]].createUniqueView());
-				views.push_back(uniqueViews.last().get());
+				views.add(uniqueViews.last().get());
 			}
 		}
 	}

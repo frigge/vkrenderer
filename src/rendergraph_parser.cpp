@@ -1,4 +1,5 @@
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
+
 #define PARSER_BASE_IMPL
 #include "parser_base.h"
 #include "rendergraph.h"
@@ -295,7 +296,7 @@ void parse_vertexattribute_nodes(Graph &graph, Parser &parser)
 				     kv.value_parser.i < kv.value.size();) {
 					auto format =
 					    parse_format(parse_next_token(kv.value_parser).str);
-					vertexAttribute.formats.push_back(format);
+					vertexAttribute.formats.add(format);
 				}
 			}
 			else if (kv.key == "buffer") {
@@ -362,7 +363,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value_parser.str.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
-					asset.vertexAttributes.push_back(
+					asset.vertexAttributes.add(
 					    get_node_idx(graph.vertexAttributeNodes.map,
 					                 "VertexAttributeNode",
 					                 get_name(parser, node, name),
@@ -415,7 +416,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					bufferNode.per_swapchain_image = true;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eUniformBuffer,
@@ -438,7 +439,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageBuffer,
@@ -498,7 +499,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					graph.imageNodes[imageIdx].usage |=
 					    VK_IMAGE_USAGE_SAMPLED_BIT;
 
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eCombinedImageSampler,
@@ -548,7 +549,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
 
 					// Note: In case of more mipLevelCount > 0, descriptor size is subject to change during DescriptorNode::init()
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageImage,
@@ -564,7 +565,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto name = parse_next_token(kv.value_parser).str;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {get_node_idx(graph.accelerationStructureNodeMap,
 					                  "AccelerationStructureNode",
 					                  get_name(parser, node, name),
@@ -608,6 +609,7 @@ vk::PrimitiveTopology parse_topology(ParserState &state, StringView str)
 	String msg;
 	msg.format("Unknown Topology: %s", String(str).begin());
 	report_error_and_exit(report_parser_error(state, msg.begin()));
+	return {};
 }
 
 void parse_pipeline_nodes(Graph &graph, Parser &parser)
@@ -625,7 +627,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					                 "AssetNode",
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, ""));
-					pipelineNode.assets.emplace_back(assetNodeIdx);
+					pipelineNode.assets.add(assetNodeIdx);
 				}
 			}
 			else if (kv.key == "polygonmode") {
@@ -699,7 +701,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 						    kv.value_parser, "missing shader stage"));
 					stage_parser.str =
 					    parse_next_token(advance(kv.value_parser)).str;
-					pipelineNode.pushConstants.push_back(
+					pipelineNode.pushConstants.add(
 					    {size,
 					     parse_shader_stage(stage_parser, stage_parser.str)});
 				}
@@ -714,7 +716,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					                 "DescriptorSet",
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, ""));
-					pipelineNode.descriptorSets.push_back(idx);
+					pipelineNode.descriptorSets.add(idx);
 				}
 			}
 			else if (kv.key == "enabled") {
@@ -843,7 +845,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					    ImageNode::RENDERPASS;
 					imageNode.renderPassIdx       = renderPassNodeIdx;
 					imageNode.per_swapchain_image = true;
-					renderPassNode.outputs.push_back(imageNodeIdx);
+					renderPassNode.outputs.add(imageNodeIdx);
 				}
 			}
 
@@ -855,7 +857,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					                 "PipelineNode",
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, ""));
-					renderPassNode.pipelines.push_back(pipeline_idx);
+					renderPassNode.pipelines.add(pipeline_idx);
 				}
 			} else {
 				String msg;

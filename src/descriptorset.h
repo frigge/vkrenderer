@@ -37,9 +37,9 @@ struct DescriptorSet
 	                            Array<vk::ImageView> images_,
 	                            vk::ShaderStageFlags shaderStages);
 	void addAccelerationStructureBinding(
-	    Device &                                        device,
-	    const std::vector<vk::AccelerationStructureNV> &accelStructs,
-	    vk::ShaderStageFlags                            shaderStages);
+	    Device &                                  device,
+	    const Array<vk::AccelerationStructureNV> &accelStructs,
+	    vk::ShaderStageFlags                      shaderStages);
 
 	void setupDescriptorSetLayout(Device &device);
 	void updateDescriptorSets(Device &device);
@@ -53,8 +53,8 @@ struct DescriptorSet
 	Array<BufferRef>                   buffers;
 	Array<vk::AccelerationStructureNV> accelerationStructures;
 
-	vk::UniqueDescriptorSetLayout  layout;
-	std::vector<vk::DescriptorSet> sets;
+	vk::UniqueDescriptorSetLayout layout;
+	Array<vk::DescriptorSet>      sets;
 
 	Array<Descriptor> descriptors;
 };

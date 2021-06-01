@@ -592,7 +592,7 @@ vk::PhysicalDevice findPhysicalDevice(
 void Device::reset()
 {
 	dev.waitIdle();
-	swapchain.reset();
+	swapchain.reset(*this);
 }
 
 void Device::resize()

@@ -234,9 +234,9 @@ void DescriptorSet::addStorageBufferBinding(Device &                device,
 }
 
 void DescriptorSet::addAccelerationStructureBinding(
-    Device &                                        device,
-    const std::vector<vk::AccelerationStructureNV> &accelStructs,
-    vk::ShaderStageFlags                            shaderStages)
+    Device &                                  device,
+    const Array<vk::AccelerationStructureNV> &accelStructs,
+    vk::ShaderStageFlags                      shaderStages)
 {
 	auto cnt = accelStructs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.accelerationStructureDescriptorCnt += accelStructs.size();
@@ -263,7 +263,10 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 	    .setDescriptorSetCount(Renderer::MAX_FRAMES_IN_FLIGHT)
 	    .setPSetLayouts(layouts.begin());
 
-	sets = device.dev.allocateDescriptorSets(allocInfo);
+	sets.resize(Renderer::MAX_FRAMES_IN_FLIGHT);
+	vkAllocateDescriptorSets((VkDevice)device.dev,
+	                         (VkDescriptorSetAllocateInfo *)&allocInfo,
+	                         (VkDescriptorSet *)sets.begin());
 }
 
 void DescriptorSet::init(Device &device)

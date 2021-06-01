@@ -1,9 +1,13 @@
+#include <vulkan/vulkan_core.h>
 #include "debug_helper.h"
 #include "context.h"
 
-void Swapchain::reset()
+void Swapchain::reset(Device &device)
 {
 	swapchain.reset();
+	for (auto &image : images) {
+		vkDestroyImage((VkDevice)device.dev, (VkImage)image, nullptr);
+	}
 	images.clear();
 	views.clear();
 }
@@ -16,9 +20,23 @@ bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
 	    surface,
 	    (VkSurfaceCapabilitiesKHR *)&details.capabilities);
 
-	details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
-	details.presentModes =
-	    physicalDevice.getSurfacePresentModesKHR(surface);
+	uint32_t cnt;
+	vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &cnt, nullptr);
+	details.formats.resize(cnt);
+	vkGetPhysicalDeviceSurfaceFormatsKHR(
+	    (VkPhysicalDevice)physicalDevice,
+	    (VkSurfaceKHR)surface,
+	    &cnt,
+	    (VkSurfaceFormatKHR *)details.formats.begin());
+
+	vkGetPhysicalDeviceSurfacePresentModesKHR(
+	    (VkPhysicalDevice)physicalDevice, (VkSurfaceKHR)surface, &cnt, nullptr);
+	details.presentModes.resize(cnt);
+	vkGetPhysicalDeviceSurfacePresentModesKHR(
+	    (VkPhysicalDevice)physicalDevice,
+	    (VkSurfaceKHR)surface,
+	    &cnt,
+	    (VkPresentModeKHR *)details.presentModes.begin());
 
 	auto formatCnt = details.formats.size();
 	auto presentCnt = details.presentModes.size();
@@ -79,7 +97,15 @@ void Swapchain::setup(Device &device)
 		throw std::runtime_error("getSurfaceSupportKHR failed");
 
 	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
-	images = device.dev.getSwapchainImagesKHR(*swapchain);
+	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	                        (VkSwapchainKHR)*swapchain,
+	                        &imageCount,
+	                        nullptr);
+	images.resize(imageCount);
+	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	                        (VkSwapchainKHR)*swapchain,
+	                        &imageCount,
+	                        (VkImage *)images.begin());
 
 	for (auto img : images) {
 		vk::ImageViewCreateInfo createInfo;
@@ -88,6 +114,6 @@ void Swapchain::setup(Device &device)
 		    .setFormat(format.format)
 		    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
 
-		views.push_back(device.dev.createImageViewUnique(createInfo));
+		views.add(device.dev.createImageViewUnique(createInfo));
 	}
 }

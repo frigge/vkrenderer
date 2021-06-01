@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vulkan/vulkan.hpp>
+#include "vulkan_include.h"
 #include "buffer.h"
 #include "image.h"
 #include "accelerationstructure.h"
@@ -64,7 +64,7 @@ struct AccelerationStructureNode : Node
 
 	Array<vk::GeometryNV> geometry;
 
-	std::vector<vk::AccelerationStructureNV> topLevelRefs;
+	Array<vk::AccelerationStructureNV> topLevelRefs;
 
 	uint32_t asset{~0u};
 };
@@ -106,16 +106,16 @@ struct DescriptorSetNode : Node
 
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
-	std::vector<Descriptor>    descriptors;
+	Array<Descriptor>          descriptors;
 	Array<ImageViewMeta>       imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
 };
 
 struct VertexAttributeNode : Node
 {
-	uint32_t                size{0};
-	std::vector<vk::Format> formats;
-	uint32_t                bufferIdx;
+	uint32_t          size{0};
+	Array<vk::Format> formats;
+	uint32_t          bufferIdx;
 };
 
 struct SamplerNode : Node
@@ -189,7 +189,7 @@ struct AssetNode : Node
 		}
 	}
 
-	std::vector<uint32_t> vertexAttributes;
+	Array<uint32_t> vertexAttributes;
 
 	geometryloader::Scene objects;
 	uint32_t              indexBufferIdx;
@@ -266,9 +266,9 @@ struct PipelineNode : Node
 		vk::ShaderStageFlags shaderStages;
 	};
 
-	std::vector<uint32_t>         assets;
-	std::vector<PushConstantDesc> pushConstants;
-	std::vector<uint32_t>         descriptorSets;
+	Array<uint32_t>         assets;
+	Array<PushConstantDesc> pushConstants;
+	Array<uint32_t>         descriptorSets;
 
 	struct ShaderInfo
 	{
@@ -311,10 +311,10 @@ struct RenderPassNode : Node
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	std::vector<uint32_t> outputs;
-	uint32_t              depthImageIdx{~0u};
-	std::vector<uint32_t> pipelines;
-	Array<uint32_t>       dependencies;
+	Array<uint32_t> outputs;
+	uint32_t        depthImageIdx{~0u};
+	Array<uint32_t> pipelines;
+	Array<uint32_t> dependencies;
 
 	struct TransitionInfo
 	{

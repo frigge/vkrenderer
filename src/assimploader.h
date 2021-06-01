@@ -9,7 +9,6 @@
 #include "glm_include.h"
 #endif //__GNUC__
 
-#include <vector>
 #include "hashmap.h"
 #include "str.h"
 #include "vec.h"

@@ -8,11 +8,11 @@ RenderPass::RenderPass(std::string name)
 {
 }
 
-void RenderPass::init(Device &                   device,
-                      uint32_t                   w,
-                      uint32_t                   h,
-                      std::vector<vk::ImageView> views,
-                      Array<vk::ImageView>       depth)
+void RenderPass::init(Device &             device,
+                      uint32_t             w,
+                      uint32_t             h,
+                      Array<vk::ImageView> views,
+                      Array<vk::ImageView> depth)
 {
 	width = w;
 	height = h;
@@ -23,7 +23,7 @@ void RenderPass::init(Device &                   device,
 	vk::SubpassDescription subpass;
 	subpass.setPipelineBindPoint(vk::PipelineBindPoint::eGraphics)
 	    .setColorAttachmentCount(attachmentRefs.size())
-	    .setPColorAttachments(attachmentRefs.data());
+	    .setPColorAttachments(attachmentRefs.begin());
 
 	if (depth.size() > 0)
 	    subpass.setPDepthStencilAttachment(&depthAttachmentRef);
@@ -38,7 +38,7 @@ void RenderPass::init(Device &                   device,
 
 	vk::RenderPassCreateInfo renderPassInfo;
 	renderPassInfo.setAttachmentCount(attachments.size())
-	    .setPAttachments(attachments.data())
+	    .setPAttachments(attachments.begin())
 	    .setSubpassCount(1)
 	    .setPSubpasses(&subpass)
 	    .setDependencyCount(1)
@@ -96,7 +96,7 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 		    .setFramebuffer(*framebuffer.fbs[i])
 		    .setRenderArea(vk::Rect2D().setExtent({width, height}))
 		    .setClearValueCount(clearValues.size())
-		    .setPClearValues(clearValues.data());
+		    .setPClearValues(clearValues.begin());
 
 		cmd.beginRenderPass(renderPassInfo,
 		                    vk::SubpassContents::eSecondaryCommandBuffers);
@@ -130,9 +130,9 @@ void RenderPass::addOutput(vk::Format format, vk::ImageLayout postLayout)
 	attachmentRef.setAttachment(attachments.size())
 	    .setLayout(vk::ImageLayout::eColorAttachmentOptimal);
 
-	attachments.push_back(attachment);
-	if (clearSettings.clear_color) clearValues.emplace_back();
-	attachmentRefs.push_back(attachmentRef);
+	attachments.add(attachment);
+	if (clearSettings.clear_color) clearValues.add({});
+	attachmentRefs.add(attachmentRef);
 }
 
 void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
@@ -162,8 +162,8 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 	attachmentRef.setAttachment(depthAttachmentIdx)
 	    .setLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal);
 
-	attachments.push_back(attachment);
-	clearValues.emplace_back();
+	attachments.add(attachment);
+	clearValues.add({});
 	depthAttachmentRef = attachmentRef;
 }
 
@@ -173,16 +173,16 @@ void RenderPass::setupFramebuffers(Device &device)
 	int attachmentCnt = framebufferOutputs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 
 	for (int i = 0; i < swapchainImageCnt; ++i) {
-		std::vector<vk::ImageView> attachments;
+		Array<vk::ImageView> attachments;
 		for (int j = 0; j < attachmentCnt; ++j) {
-			attachments.push_back(framebufferOutputs[j + i * attachmentCnt]);
+			attachments.add(framebufferOutputs[j + i * attachmentCnt]);
 		}
 		if (depthAttachmentIdx > -1)
-			attachments.push_back(depthImages[i]);
+			attachments.add(depthImages[i]);
 
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())
-		    .setPAttachments(attachments.data())
+		    .setPAttachments(attachments.begin())
 		    .setRenderPass(*renderPass)
 		    .setWidth(width)
 		    .setHeight(height)

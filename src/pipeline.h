@@ -1,11 +1,5 @@
 #pragma once
 
-#include <vulkan/vulkan.hpp>
-#if defined(_WIN32) && !defined(WIN32_LEAN_AND_MEAN)
-#define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
-#endif
-
 #include "vulkan_include.h"
 #include <unordered_map>
 #include "context.h"
@@ -34,7 +28,7 @@ struct Pipeline
 	{
 		vk::ShaderModule                  module;
 		vk::ShaderStageFlagBits           stages;
-		std::string                       entry;
+		String                            entry;
 		vk::SpecializationInfo            specializationInfo;
 		Array<vk::SpecializationMapEntry> specializationMap;
 	};
@@ -43,8 +37,8 @@ struct Pipeline
 	Pipeline& operator=(const Pipeline &other) = delete;
 	void bind(vk::CommandBuffer cmd);
 
-	void init(Device &                             device,
-	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Device &                       device,
+	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 
 	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
@@ -66,7 +60,7 @@ struct ComputePipeline : Pipeline
 	}
 
 	void init(Device &                              device,
-	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 };
 
 struct VkGeometryInstanceNV
@@ -88,11 +82,11 @@ struct RaytracingPipeline : Pipeline
 	}
 
 	void init(Device &                             device,
-	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts);
+	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 
 	uint32_t maxRecursionDepth{0};
 
-	std::vector<vk::RayTracingShaderGroupCreateInfoNV> shaderGroups;
+	Array<vk::RayTracingShaderGroupCreateInfoNV> shaderGroups;
 };
 
 struct GraphicsPipeline : Pipeline
@@ -106,7 +100,7 @@ struct GraphicsPipeline : Pipeline
 
 	void init(Device &                             device,
 	          vk::RenderPass                       renderPass,
-	          std::vector<vk::DescriptorSetLayout> descriptorSetLayouts,
+	          Array<vk::DescriptorSetLayout> descriptorSetLayouts,
 	          uint32_t                             width,
 	          uint32_t                             height,
 	          bool                                 depth);
@@ -119,7 +113,7 @@ struct GraphicsPipeline : Pipeline
 	void initColorBlendAttachment();
 	void initDynamicState();
 
-	std::vector<char> readShader(std::string filepath) const;
+	Array<char> readShader(String filepath) const;
 
 	void createGraphicsPipeline(vk::Device         device,
 	                            vk::RenderPass     renderPass);
@@ -129,24 +123,24 @@ struct GraphicsPipeline : Pipeline
 
 	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
 
-	//data member
+	// data member
 	vk::PipelineVertexInputStateCreateInfo     vertexInputInfo;
 	Array<vk::VertexInputBindingDescription>   vertexBindingDescriptions;
 	Array<vk::VertexInputAttributeDescription> vertexAttributeDescriptions;
 
-	vk::PipelineInputAssemblyStateCreateInfo           inputAssembly;
-	vk::PipelineViewportStateCreateInfo                viewportState;
-	vk::PipelineRasterizationStateCreateInfo           rasterizer;
-	vk::PipelineMultisampleStateCreateInfo             multisampling;
-	vk::PipelineDepthStencilStateCreateInfo            depthTest;
-	vk::PipelineColorBlendStateCreateInfo              colorBlending;
-	std::vector<vk::PipelineColorBlendAttachmentState> colorBlendAttachments;
-	vk::PipelineDynamicStateCreateInfo                 dynamicStateInfo;
-	Array<vk::Viewport>                                viewports;
-	Array<vk::Rect2D>                                  scissors;
-	uint32_t                                           viewportOffset   = 0;
-	uint32_t                                           numViewports     = 0;
-	uint32_t                                           scissorOffset    = 0;
-	uint32_t                                           numScissors      = 0;
-	Array<vk::DynamicState>                            dynamicState;
+	vk::PipelineInputAssemblyStateCreateInfo     inputAssembly;
+	vk::PipelineViewportStateCreateInfo          viewportState;
+	vk::PipelineRasterizationStateCreateInfo     rasterizer;
+	vk::PipelineMultisampleStateCreateInfo       multisampling;
+	vk::PipelineDepthStencilStateCreateInfo      depthTest;
+	vk::PipelineColorBlendStateCreateInfo        colorBlending;
+	Array<vk::PipelineColorBlendAttachmentState> colorBlendAttachments;
+	vk::PipelineDynamicStateCreateInfo           dynamicStateInfo;
+	Array<vk::Viewport>                          viewports;
+	Array<vk::Rect2D>                            scissors;
+	uint32_t                                     viewportOffset = 0;
+	uint32_t                                     numViewports   = 0;
+	uint32_t                                     scissorOffset  = 0;
+	uint32_t                                     numScissors    = 0;
+	Array<vk::DynamicState>                      dynamicState;
 };
