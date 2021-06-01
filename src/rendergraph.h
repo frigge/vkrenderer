@@ -312,7 +312,6 @@ struct RenderPassNode : Node
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
 	std::vector<uint32_t> outputs;
-	bool                  depth{false};
 	uint32_t              depthImageIdx{~0u};
 	std::vector<uint32_t> pipelines;
 	Array<uint32_t>       dependencies;

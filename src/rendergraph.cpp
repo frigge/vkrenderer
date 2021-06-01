@@ -528,16 +528,27 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		                  max_mip_levels(width, height, depth));
 	}
 
+	if (idx.empty()) {
+		for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+			for (int j = 0; j < array_size; ++j) {
+				idx.add(graph->imageStore.size() + j);
+			}
+		}
+		for (int j = 0; j < array_size; ++j) {
+			graph->imageStore.add(Image());
+		}
+	}
+
 	for (int i = 0; i < array_size; ++i) {
-		graph->imageStore.add(Image(renderer->ctx.vma_allocator,
-		                            renderer->ctx.dev,
-		                            width,
-		                            height,
-		                            depth,
-		                            levels,
-		                            vk::Format(format),
-		                            vk::ImageUsageFlags(usage),
-		                            imageAspect));
+		graph->imageStore[idx[i]] = Image(renderer->ctx.vma_allocator,
+		                                  renderer->ctx.dev,
+		                                  width,
+		                                  height,
+		                                  depth,
+		                                  levels,
+		                                  vk::Format(format),
+		                                  vk::ImageUsageFlags(usage),
+		                                  imageAspect);
 
 #ifdef DEBUG
 		String objName = name;
@@ -546,7 +557,7 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		}
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
 		    vk::ObjectType::eImage,
-		    (uint64_t)VkImage(graph->imageStore.last().image),
+		    (uint64_t)VkImage(graph->imageStore[idx[i]].image),
 		    objName.begin());
 		renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
 		                                             renderer->ctx.dldi);
@@ -567,17 +578,11 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 				newLayout = initialLayout;
 
 			if (depthImage) {
-				graph->imageStore.last().setDepthLayout(
+				graph->imageStore[idx[i]].setDepthLayout(
 				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
 			} else {
-				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
+				graph->imageStore[idx[i]].setLayout(cmd.cmd, newLayout);
 			}
-		}
-	}
-
-	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		for (int j = 0; j < array_size; ++j) {
-			idx.add(graph->imageStore.size() - array_size + j);
 		}
 	}
 }
@@ -595,46 +600,63 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		depthImage = true;
 	}
 
+	if (idx.empty()) {
+		for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+			for (int j = 0; j < array_size; ++j) {
+				if (name != "swapchain") {
+					idx.add(graph->imageStore.size());
+					graph->imageStore.add(Image());
+				}
+			}
+		}
+	}
+	
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		uint64_t dbgImageHandle;
-		if (name == "swapchain") {
-			format = renderer->ctx.swapchain.getFormat().format;
-			dbgImageHandle = (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
-		} else {
-			idx.add(graph->imageStore.size());
-			graph->imageStore.add(
-			    Image(renderer->ctx.vma_allocator,
-			          renderer->ctx.dev,
-			          width,
-			          height,
-			          depth,
-			          std::min(levels, max_mip_levels(width, height, depth)),
-			          vk::Format(format),
-			          vk::ImageUsageFlags(usage),
-			          imageAspect));
+		for (int j = 0; j < array_size; ++j) {
+			uint64_t dbgImageHandle;
+			if (name == "swapchain") {
+				format = renderer->ctx.swapchain.getFormat().format;
+				dbgImageHandle =
+				    (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
+			} else {
+				uint32_t imageIdx = idx[i * array_size + j];
+				graph->imageStore[imageIdx] =
+				    Image(
+				        renderer->ctx.vma_allocator,
+				        renderer->ctx.dev,
+				        width,
+				        height,
+				        depth,
+				        std::min(levels, max_mip_levels(width, height, depth)),
+				        vk::Format(format),
+				        vk::ImageUsageFlags(usage),
+				        imageAspect);
 
 #ifdef DEBUG
-			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
-			    vk::ObjectType::eImage,
-			    (uint64_t)VkImage(graph->imageStore.last().image),
-			    name.begin());
-			renderer->ctx.dev.setDebugUtilsObjectNameEXT(objectNameInfo,
-			                                              renderer->ctx.dldi);
+				vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+				    vk::ObjectType::eImage,
+				    (uint64_t)VkImage(graph->imageStore[imageIdx].image),
+				    name.begin());
+				renderer->ctx.dev.setDebugUtilsObjectNameEXT(
+				    objectNameInfo, renderer->ctx.dldi);
 #endif
-			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
-			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
-			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
-				newLayout = vk::ImageLayout::eGeneral;
-			}
+				vk::ImageLayout newLayout =
+				    vk::ImageLayout::eShaderReadOnlyOptimal;
+				if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+				    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+					newLayout = vk::ImageLayout::eGeneral;
+				}
 
-			if (initialLayout != vk::ImageLayout::eUndefined)
-				newLayout = initialLayout;
+				if (initialLayout != vk::ImageLayout::eUndefined)
+					newLayout = initialLayout;
 
-			if (depthImage) {
-				graph->imageStore.last().setDepthLayout(
-				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
-			} else {
-				graph->imageStore.last().setLayout(cmd.cmd, newLayout);
+				if (depthImage) {
+					graph->imageStore[imageIdx].setDepthLayout(
+					    cmd.cmd,
+					    vk::ImageLayout::eDepthStencilAttachmentOptimal);
+				} else {
+					graph->imageStore[imageIdx].setLayout(cmd.cmd, newLayout);
+				}
 			}
 		}
 	}
@@ -1156,41 +1178,19 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	}
 
 	Array<vk::ImageView> depthImages;
-	if (depth) {
+	if (depthImageIdx < ~0u) {
 		vk::ImageLayout layout =
 		    vk::ImageLayout::eDepthStencilAttachmentOptimal;
-		if (depthImageIdx == ~0u) {
-			OneShotCommandBuffer cmd{renderer->ctx.dev,
-			                         renderer->ctx.commandPool,
-			                         renderer->ctx.graphicsQueue};
-			for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-				graph->imageStore.add(
-				    Image(renderer->ctx.vma_allocator,
-				          renderer->ctx.dev,
-				          width,
-				          height,
-				          1,
-				          1,
-				          vk::Format::eD32Sfloat,
-				          vk::ImageUsageFlagBits::eDepthStencilAttachment,
-				          vk::ImageAspectFlagBits::eDepth));
-				uniqueViews.add(graph->imageStore.last().createUniqueView());
-				depthImages.add(uniqueViews.last().get());
-				graph->imageStore.last().setDepthLayout(
-				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
-			}
+		auto &depthImageNode = graph->imageNodes[depthImageIdx];
+		if (depthImageNode.initialLayout != vk::ImageLayout::eUndefined) {
+			layout = depthImageNode.initialLayout;
 		} else {
-			auto &          depthImageNode = graph->imageNodes[depthImageIdx];
-			if (depthImageNode.initialLayout != vk::ImageLayout::eUndefined) {
-				layout = depthImageNode.initialLayout;
-			} else {
-				layout = graph->imageStore[depthImageNode.idx[0]].layout;
-			}
-			auto &imageNode = graph->imageNodes[depthImageIdx];
-			for (uint32_t idx : imageNode.idx) {
-				uniqueViews.add(graph->imageStore[idx].createUniqueView());
-				depthImages.add(uniqueViews.last().get());
-			}
+			layout = graph->imageStore[depthImageNode.idx[0]].layout;
+		}
+		auto &imageNode = graph->imageNodes[depthImageIdx];
+		for (uint32_t idx : imageNode.idx) {
+			uniqueViews.add(graph->imageStore[idx].createUniqueView());
+			depthImages.add(uniqueViews.last().get());
 		}
 		pass.setDepthAttachment(layout);
 	} 
