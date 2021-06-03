@@ -360,15 +360,16 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				Array<vk::ImageView> imageViews;
 				{
 					for (size_t i = 0; i < imageNode.idx.size(); i++) {
-						auto &mtImage = graph->imageStore[imageNode.idx[i]];
+						auto &img = graph->imageStore[imageNode.idx[i]];
 						for (uint32_t lvlOffset = 0;
-							    lvlOffset < imageMeta.mipLevelCount;
-							    lvlOffset++) {
-							// If the requested level is one that exists, create a view for it.
+						     lvlOffset < imageMeta.mipLevelCount;
+						     lvlOffset++) {
+							// If the requested level is one that exists, create
+							// a view for it.
 							if (imageMeta.baseMipLevel + lvlOffset <
-								  mtImage.levels) {
-								uniqueViews.add(mtImage.createUniqueView(
-									  imageMeta.baseMipLevel + lvlOffset, 1));
+							    img.levels) {
+								uniqueViews.add(img.createUniqueView(
+								    imageMeta.baseMipLevel + lvlOffset, 1));
 							}
 							// Bind the last created view, usually the one for the requested level.
 							// If the requested level is out of range, defaults to highest mip level.
@@ -445,13 +446,13 @@ void DescriptorSetNode::create(Renderer *renderer)
 			    (uint64_t)VkDescriptorSet(descriptorSet.sets[i]),
 			    name.begin());
 			renderer->ctx.dev.setDebugUtilsObjectNameEXT(descNameInfo,
-			                                              renderer->ctx.dldi);
+			                                             renderer->ctx.dldi);
 			vk::DebugUtilsObjectNameInfoEXT descLayoutNameInfo(
 			    vk::ObjectType::eDescriptorSetLayout,
 			    (uint64_t)VkDescriptorSetLayout(*descriptorSet.layout),
 			    name.begin());
 			renderer->ctx.dev.setDebugUtilsObjectNameEXT(descLayoutNameInfo,
-			                                              renderer->ctx.dldi);
+			                                             renderer->ctx.dldi);
 		}
 	}
 #endif
@@ -1143,7 +1144,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		if (pipelineNode.type == PipelineType::Graphics)
 			pass.isGraphicsPass = true;
-		pipelineNode.renderPassIdx =  idx;
+		pipelineNode.renderPassIdx = idx;
 	}
 	pass.clearSettings = clearSettings;
 

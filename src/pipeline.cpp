@@ -240,6 +240,7 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 		scissors[0].setExtent({width, height});
 		viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
 	}
+	printf("pipeline viewport size: (%u, %u)\n", width, height);
 	viewportState.setViewportCount(1)
 	    .setPViewports(viewports.begin())
 	    .setScissorCount(1)

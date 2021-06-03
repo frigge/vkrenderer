@@ -5,9 +5,6 @@
 void Swapchain::reset(Device &device)
 {
 	swapchain.reset();
-	for (auto &image : images) {
-		vkDestroyImage((VkDevice)device.dev, (VkImage)image, nullptr);
-	}
 	images.clear();
 	views.clear();
 }
