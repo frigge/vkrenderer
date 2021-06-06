@@ -124,7 +124,19 @@ struct SamplerNode : Node
 
 struct ImageNode : Node
 {
-	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
+	void create(Graph *   graph,
+	            Renderer *renderer,
+	            bool      setLayout   = true,
+	            bool      placeholder = false);
+	void createArrayElement(Graph *                 graph,
+	                        Renderer *              renderer,
+	                        uint32_t                width,
+	                        uint32_t                height,
+	                        uint32_t                depth,
+	                        uint32_t                i,
+	                        vk::ImageAspectFlagBits imageAspect,
+	                        bool                    setLayout,
+	                        bool                    depthImage);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
 	uint32_t        width{0};

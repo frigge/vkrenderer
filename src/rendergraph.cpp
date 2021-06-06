@@ -478,7 +478,10 @@ uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth)
 	return 1 + std::log2(std::max(std::max(width, height), depth));
 }
 
-void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
+void ImageNode::create(Graph *   graph,
+                       Renderer *renderer,
+                       bool      setLayout,
+                       bool      placeHolder)
 {
 	if (name == "swapchain") {
 		format = renderer->ctx.swapchain.getFormat().format;
@@ -540,16 +543,40 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 		}
 	}
 
-	for (int i = 0; i < array_size; ++i) {
-		graph->imageStore[idx[i]] = Image(renderer->ctx.vma_allocator,
-		                                  renderer->ctx.dev,
-		                                  width,
-		                                  height,
-		                                  depth,
-		                                  levels,
-		                                  vk::Format(format),
-		                                  vk::ImageUsageFlags(usage),
-		                                  imageAspect);
+	if (!placeHolder) {
+		for (int i = 0; i < array_size; ++i) {
+			createArrayElement(graph,
+			                   renderer,
+			                   width,
+			                   height,
+			                   depth,
+			                   i,
+			                   imageAspect,
+			                   setLayout,
+			                   depthImage);
+		}
+	}
+}
+
+void ImageNode::createArrayElement(Graph *                 graph,
+                                   Renderer *              renderer,
+                                   uint32_t                width,
+                                   uint32_t                height,
+                                   uint32_t                depth,
+                                   uint32_t                i,
+                                   vk::ImageAspectFlagBits imageAspect,
+                                   bool                    setLayout,
+                                   bool                    depthImage)
+{
+	graph->imageStore[idx[i]] = Image(renderer->ctx.vma_allocator,
+	                                  renderer->ctx.dev,
+	                                  width,
+	                                  height,
+	                                  depth,
+	                                  levels,
+	                                  vk::Format(format),
+	                                  vk::ImageUsageFlags(usage),
+	                                  imageAspect);
 
 #ifdef DEBUG
 		String objName = name;
@@ -585,7 +612,6 @@ void ImageNode::create(Graph *graph, Renderer *renderer, bool setLayout)
 				graph->imageStore[idx[i]].setLayout(cmd.cmd, newLayout);
 			}
 		}
-	}
 }
 
 void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)

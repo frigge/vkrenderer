@@ -43,8 +43,8 @@ struct PBRTextureFileNames
 	String albedo;
 	String specular;
 	String roughness;
-	String emit;
 	String normal;
+	String emit;
 };
 
 struct Meshes
