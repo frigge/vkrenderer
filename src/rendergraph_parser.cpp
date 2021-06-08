@@ -1,7 +1,6 @@
 #include "vulkan_include.h"
 
 #define PARSER_BASE_IMPL
-#include "parser_base.h"
 #include "rendergraph.h"
 #include "rendergraph_parser.h"
 #include "hashmap.h"
@@ -971,13 +970,5 @@ Graph parse_render_graph(Parser &parser)
 
 	parse_renderpass_nodes(graph, parser);
 	return graph;
-}
-
-Graph load_render_graph(String filename, Array<String> search_paths)
-{
-	Parser parser;
-	parser.search_paths = search_paths;
-	parser.parse_file(filename);
-	return cfg::parse_render_graph(parser);
 }
 }
