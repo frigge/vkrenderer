@@ -574,6 +574,7 @@ void ImageNode::createArrayElement(Graph *                 graph,
 	                                  height,
 	                                  depth,
 	                                  levels,
+	                                  layers,
 	                                  vk::Format(format),
 	                                  vk::ImageUsageFlags(usage),
 	                                  imageAspect);
@@ -647,6 +648,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				    (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
 			} else {
 				uint32_t imageIdx = idx[i * array_size + j];
+				//TODO switch this to createArrayElement as well
 				graph->imageStore[imageIdx] =
 				    Image(
 				        renderer->ctx.vma_allocator,
@@ -654,6 +656,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				        width,
 				        height,
 				        depth,
+				        layers,
 				        std::min(levels, max_mip_levels(width, height, depth)),
 				        vk::Format(format),
 				        vk::ImageUsageFlags(usage),
@@ -1190,15 +1193,26 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		                   : layout);  // idx 0 is swapchain image
 	}
 
+	uint32_t layers = ~0u;
 	Array<vk::ImageView> views;
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
 			auto &outputImageNode = graph->imageNodes[outputs[j]];
+			if (layers == ~0u) {
+				layers = outputImageNode.layers;
+			} else if (layers != outputImageNode.layers) {
+				fprintf(stderr,
+				        "ERROR: All output images must agree on the number of "
+				        "layers (%s differs from the previous ones)\n",
+				        outputImageNode.name.begin());
+				assert(false);
+				exit(EXIT_FAILURE);
+			}
 			if (outputImageNode.name == "swapchain") {
 				views.add(renderer->ctx.swapchain.views[i].get());
 			} else {
-				uniqueViews.add(
-				    graph->imageStore[outputImageNode.idx[i]].createUniqueView());
+				uniqueViews.add(graph->imageStore[outputImageNode.idx[i]]
+				                    .createUniqueView());
 				views.add(uniqueViews.last().get());
 			}
 		}
@@ -1215,6 +1229,16 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			layout = graph->imageStore[depthImageNode.idx[0]].layout;
 		}
 		auto &imageNode = graph->imageNodes[depthImageIdx];
+		if (layers == ~0u) {
+			layers = imageNode.layers;
+		} else if (layers != imageNode.layers) {
+			fprintf(stderr,
+			        "ERROR: All output images must agree on the number of "
+			        "layers (%s differs from the previous ones)\n",
+			        imageNode.name.begin());
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
 		for (uint32_t idx : imageNode.idx) {
 			uniqueViews.add(graph->imageStore[idx].createUniqueView());
 			depthImages.add(uniqueViews.last().get());
@@ -1222,6 +1246,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		pass.setDepthAttachment(layout);
 	} 
 
+	pass.layers = layers;
 	renderer->passes[idx].init(
 	    renderer->ctx, width, height, views, depthImages);
 

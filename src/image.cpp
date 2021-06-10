@@ -7,6 +7,7 @@ Image::Image(VmaAllocator         allocator,
              uint32_t             height,
              uint32_t             depth,
              uint32_t             levels,
+             uint32_t             layers,
              vk::Format           format,
              vk::ImageUsageFlags  usage,
              vk::ImageAspectFlags aspect) :
@@ -16,14 +17,15 @@ Image::Image(VmaAllocator         allocator,
     width(width),
     height(height),
     depth(depth),
-    levels(levels)
+    levels(levels),
+    layers(layers)
 {
 	assert((VkFlags)format);
 
 	vk::ImageCreateInfo info;
 	    info.setImageType(depth > 1 ? vk::ImageType::e3D : vk::ImageType::e2D)
 	    .setMipLevels(levels)
-	    .setArrayLayers(1)
+	    .setArrayLayers(layers)
 	    .setFormat(format)
 	    .setInitialLayout(layout)
 	    .setUsage(usage)
@@ -64,7 +66,8 @@ Image::Image(Image &&other) :
     width{other.width},
     height{other.height},
     depth{other.depth},
-    levels{other.levels}
+    levels{other.levels},
+    layers{other.layers}
 {
 	other.image = nullptr;
 }
@@ -83,6 +86,7 @@ Image &Image::operator=(Image &&other)
 	height = other.height;
 	depth  = other.depth;
 	levels = other.levels;
+	layers = other.layers;
 	return *this;
 }
 
@@ -98,7 +102,7 @@ vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
 	viewInfo.subresourceRange.levelCount =
 	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = 1;
+	viewInfo.subresourceRange.layerCount     = layers;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (format) {
@@ -132,7 +136,7 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipL
 	viewInfo.subresourceRange.levelCount =
 	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = 1;
+	viewInfo.subresourceRange.layerCount     = layers;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (format) {

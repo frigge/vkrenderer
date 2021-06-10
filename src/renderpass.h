@@ -82,6 +82,7 @@ struct RenderPass : Pass
 
 	uint32_t width;
 	uint32_t height;
+	uint32_t layers{1};
 
 	ClearValues           clearSettings;
 	Array<vk::ClearValue> clearValues;

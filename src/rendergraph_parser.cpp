@@ -247,6 +247,7 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 						    kv.value_parser, "Too many dimensions"));
 					}
 				}
+				imageNode.inherit_swapchain_resolution = ImageNode::NONE;
 			}
 			else if (kv.key == "levels") {
 				if (kv.value == "full" || kv.value == "all") {
@@ -254,9 +255,10 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				} else {
 					imageNode.levels = parse_int(kv.value);
 				}
-			}
-			else if (kv.key == "arraysize") {
+			} else if (kv.key == "arraysize") {
 				imageNode.array_size = parse_int(kv.value);
+			} else if (kv.key == "layers") {
+				imageNode.layers = parse_int(kv.value);
 			} else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			} else if (kv.key == "transfer_destination") {
@@ -776,6 +778,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					renderPassNode.height =
 					    parse_int(parse_next_token(kv.value_parser).str);
 				}
+				renderPassNode.inherit_swapchain_resolution = false;
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};

@@ -34,6 +34,7 @@ struct Image
 	      uint32_t             height,
 	      uint32_t             depth,
 	      uint32_t             levels,
+	      uint32_t             layers,
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
 	      vk::ImageAspectFlags aspect);
@@ -81,4 +82,5 @@ struct Image
 	uint32_t        height;
 	uint32_t        depth;
 	uint32_t        levels;
+	uint32_t        layers;
 };

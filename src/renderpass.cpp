@@ -186,7 +186,7 @@ void RenderPass::setupFramebuffers(Device &device)
 		    .setRenderPass(*renderPass)
 		    .setWidth(width)
 		    .setHeight(height)
-		    .setLayers(1);
+		    .setLayers(layers);
 
 		framebuffer.fbs.add(
 		    device.dev.createFramebufferUnique(framebufferInfo));

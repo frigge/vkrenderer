@@ -144,6 +144,7 @@ struct ImageNode : Node
 	uint32_t        depth{1};
 	uint32_t        levels{1};
 	uint32_t        array_size{1};
+	uint32_t        layers{1};
 	uint32_t        renderPassIdx{~0u}; //in case it is used as an output
 	vk::Format      format;
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
