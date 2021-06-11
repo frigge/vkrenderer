@@ -255,6 +255,8 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				} else {
 					imageNode.levels = parse_int(kv.value);
 				}
+			} else if (kv.key == "cube") {
+				imageNode.cube = parse_bool(kv.value);
 			} else if (kv.key == "arraysize") {
 				imageNode.array_size = parse_int(kv.value);
 			} else if (kv.key == "layers") {

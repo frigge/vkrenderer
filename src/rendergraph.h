@@ -158,9 +158,9 @@ struct ImageNode : Node
 		RENDERPASS
 	};
 
-
 	InheritResolution inherit_swapchain_resolution{NONE};
 	bool              per_swapchain_image{false};
+	bool              cube{false};
 };
 
 struct RenderPassNode;

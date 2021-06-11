@@ -90,7 +90,7 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
+vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount, bool cubemap)
 {
 	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
@@ -124,13 +124,38 @@ vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
 }
 
 // TODO duplicate code
-vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipLevelCount)
+vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
+                                            uint32_t mipLevelCount,
+                                            bool     cubemap)
 {
 	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
+	vk::ImageViewType       viewType =
+	    width == 1 ? vk::ImageViewType::e1D : vk::ImageViewType::e2D;
+	if (depth > 1) {
+		viewType = vk::ImageViewType::e3D;
+	} else if (cubemap) {
+		if (layers % 6 != 0) {
+			fprintf(stderr,
+			        "ERROR: cube maps must have an integer multiple of 6 "
+			        "layers, this one has %u",
+			        layers);
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+		if (layers > 6) {
+			viewType = vk::ImageViewType::eCubeArray;
+		} else {
+			viewType = vk::ImageViewType::eCube;
+		}
+	} else if (layers > 1) {
+		viewType = vk::ImageViewType::e2DArray;
+		if (width == 1) {
+			viewType = vk::ImageViewType::e1DArray;
+		}
+	}
 	viewInfo.setImage(image)
-	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
-	                           : vk::ImageViewType::e2D)
+	    .setViewType(viewType)
 	    .setFormat(format);
 	viewInfo.subresourceRange.baseMipLevel   = baseMipLevel;
 	viewInfo.subresourceRange.levelCount =
@@ -156,8 +181,6 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipL
 
 	return device.createImageViewUnique(viewInfo);
 }
-
-
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
 {

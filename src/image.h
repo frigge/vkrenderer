@@ -47,8 +47,12 @@ struct Image
 
 	Image &operator=(Image &&other);
 
-	vk::ImageView createView(uint32_t baseMipLevel = 0, uint32_t mipLevelCount = ~0);
-	vk::UniqueImageView createUniqueView(uint32_t baseMipLevel = 0, uint32_t mipLevelCount = ~0);
+	vk::ImageView       createView(uint32_t baseMipLevel  = 0,
+	                               uint32_t mipLevelCount = ~0,
+	                               bool     cubemap       = false);
+	vk::UniqueImageView createUniqueView(uint32_t baseMipLevel  = 0,
+	                                     uint32_t mipLevelCount = ~0,
+	                                     bool     cubemap       = false);
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);
@@ -83,4 +87,5 @@ struct Image
 	uint32_t        depth;
 	uint32_t        levels;
 	uint32_t        layers;
+	bool            cube{false};
 };
