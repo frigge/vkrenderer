@@ -10,6 +10,7 @@ struct Descriptor
 	uint32_t binding;
 	uint32_t first;
 	uint32_t count;
+	bool     depth{false};
 };
 
 struct DescriptorSet
@@ -28,7 +29,8 @@ struct DescriptorSet
 	                             vk::ShaderStageFlags    shaderStages);
 	void addTextureBinding(Device &             device,
 	                       Array<vk::ImageView> images,
-	                       vk::ShaderStageFlags shaderStages);
+	                       vk::ShaderStageFlags shaderStages,
+	                       bool                 depth = false);
 
 	void addStorageBufferBinding(Device &                device,
 	                             const Array<BufferRef> &buffers,

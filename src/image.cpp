@@ -23,7 +23,9 @@ Image::Image(VmaAllocator         allocator,
 	assert((VkFlags)format);
 
 	vk::ImageCreateInfo info;
-	    info.setImageType(depth > 1 ? vk::ImageType::e3D : vk::ImageType::e2D)
+	info.setImageType(
+	        depth > 1 ? vk::ImageType::e3D
+	                  : (width > 1 ? vk::ImageType::e2D : vk::ImageType::e1D))
 	    .setMipLevels(levels)
 	    .setArrayLayers(layers)
 	    .setFormat(format)
@@ -96,7 +98,8 @@ vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount, b
 	vk::ImageViewCreateInfo viewInfo;
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
-	                           : vk::ImageViewType::e2D)
+	                           : (width > 1 ? vk::ImageViewType::e2D
+	                                        : vk::ImageViewType::e1D))
 	    .setFormat(format);
 	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
 	viewInfo.subresourceRange.levelCount =
@@ -131,10 +134,11 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
 	vk::ImageViewType       viewType =
-	    width == 1 ? vk::ImageViewType::e1D : vk::ImageViewType::e2D;
-	if (depth > 1) {
-		viewType = vk::ImageViewType::e3D;
-	} else if (cubemap) {
+        depth > 1
+	              ? vk::ImageViewType::e3D
+	              : (width > 1 ? vk::ImageViewType::e2D : vk::ImageViewType::e1D);
+
+	if (cubemap) {
 		if (layers % 6 != 0) {
 			fprintf(stderr,
 			        "ERROR: cube maps must have an integer multiple of 6 "
@@ -150,14 +154,11 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 		}
 	} else if (layers > 1) {
 		viewType = vk::ImageViewType::e2DArray;
-		if (width == 1) {
-			viewType = vk::ImageViewType::e1DArray;
-		}
+		if (width == 1) { viewType = vk::ImageViewType::e1DArray; }
 	}
-	viewInfo.setImage(image)
-	    .setViewType(viewType)
-	    .setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel   = baseMipLevel;
+
+	viewInfo.setImage(image).setViewType(viewType).setFormat(format);
+	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
 	viewInfo.subresourceRange.levelCount =
 	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
@@ -172,7 +173,7 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	//if (format == vk::Format::eR32Sfloat) {
+	// if (format == vk::Format::eR32Sfloat) {
 	//	viewInfo.components.r = vk::ComponentSwizzle::eR;
 	//	viewInfo.components.g = vk::ComponentSwizzle::eR;
 	//	viewInfo.components.b = vk::ComponentSwizzle::eR;

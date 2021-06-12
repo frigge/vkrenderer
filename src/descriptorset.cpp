@@ -92,6 +92,24 @@ vk::SamplerCreateInfo defaultSampler(vk::Filter filter)
 	return samplerInfo;
 }
 
+vk::SamplerCreateInfo depthSampler()
+{
+	vk::SamplerCreateInfo samplerInfo;
+	samplerInfo.setCompareOp(vk::CompareOp::eLess)
+		.setCompareEnable(true)
+		.setMagFilter(vk::Filter::eLinear)
+		.setMinFilter(vk::Filter::eLinear)
+		.setMipmapMode(vk::SamplerMipmapMode::eNearest)
+		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
+		.setMaxAnisotropy(1.0f)
+		.setMaxLod(12.0f)
+		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
+
+	return samplerInfo;
+}
+
 void DescriptorSet::updateDescriptorSets(Device &device)
 {
 	Array<vk::WriteDescriptorSet> descriptorWrites;
@@ -105,7 +123,8 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	Array<vk::WriteDescriptorSetAccelerationStructureNV> accelInfos;
 	accelInfos.resize(accelerationStructures.size());
 
-	auto &sampler = *samplers.last();
+	auto &defaultSampler = *samplers[0];
+	auto &depthSampler   = *samplers[1];
 	for (const auto &descriptor : descriptors) {
 		for (uint32_t i = 0; i < sets.size(); ++i) {
 			vk::WriteDescriptorSet desc;
@@ -145,7 +164,8 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 				}
 				case vk::DescriptorType::eCombinedImageSampler: {
 					imageInfos[offset + j]
-					    .setSampler(sampler)
+					    .setSampler(descriptor.depth ? depthSampler
+					                                 : defaultSampler)
 					    .setImageView(images[offset + j])
 					    .setImageLayout(
 					        vk::ImageLayout::eShaderReadOnlyOptimal);
@@ -177,7 +197,8 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 
 void DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> images_,
-                                      vk::ShaderStageFlags shaderStages)
+                                      vk::ShaderStageFlags shaderStages,
+                                      bool                 depth)
 {
 	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.combinedImageSamplerDescriptorCnt += images_.size();
@@ -185,7 +206,8 @@ void DescriptorSet::addTextureBinding(Device &             device,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
 	                 uint32_t(images.size()),
-	                 uint32_t(cnt)});
+	                 uint32_t(cnt),
+	                 depth});
 
 	for (const auto &img : images_) images.add(img);
 }
@@ -274,6 +296,7 @@ void DescriptorSet::init(Device &device)
 	setupDescriptorSetLayout(device);
 
 	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)));
+	samplers.add(device.dev.createSamplerUnique(depthSampler()));
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
