@@ -415,8 +415,8 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-					bufferNode.host_visible = true;
-					bufferNode.per_swapchain_image = true;
+					// bufferNode.host_visible = true;
+					// bufferNode.per_swapchain_image = true;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
 					descriptorSetNode.descriptors.add(
@@ -854,6 +854,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "pipelines") {
+				renderPassNode.pipelines.clear();
 				for (; kv.value_parser.i < kv.value.size();) {
 					auto name         = parse_next_token(kv.value_parser).str;
 					auto pipeline_idx =

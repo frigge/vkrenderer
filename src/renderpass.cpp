@@ -180,6 +180,8 @@ void RenderPass::setupFramebuffers(Device &device)
 		if (depthAttachmentIdx > -1)
 			attachments.add(depthImages[i]);
 
+		assert(layers < 2048);
+
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())
 		    .setPAttachments(attachments.begin())

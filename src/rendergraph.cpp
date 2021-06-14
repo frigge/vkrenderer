@@ -1245,6 +1245,9 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		pass.setDepthAttachment(layout);
 	} 
 
+	if (layers == ~0u)
+		layers = 1;
+
 	pass.layers = layers;
 	renderer->passes[idx].init(
 	    renderer->ctx, width, height, views, depthImages);
