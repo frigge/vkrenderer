@@ -415,8 +415,6 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-					// bufferNode.host_visible = true;
-					// bufferNode.per_swapchain_image = true;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
 					descriptorSetNode.descriptors.add(
