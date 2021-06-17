@@ -1,3 +1,4 @@
+#include <vulkan/vulkan_core.h>
 #include <vector>
 #include <string>
 #include <chrono>
@@ -104,15 +105,27 @@ bool Renderer::draw(RenderQueueElement &queue)
 
 void Renderer::waitForLastFrame()
 {
+	auto status = vkGetFenceStatus(
+	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
+
 	//1 second should be plenty. But just in case we have a very slow
 	//shader, try not to crash directly
-	while (
-	    vkWaitForFences(ctx.dev,
-	                    1,
-	                    (VkFence *)&submissionQueueElements[currentFrame].fence,
-	                    VK_TRUE,
-	                    1e9) == VK_TIMEOUT)
-		;
+	VkResult res;
+	while ((res = vkWaitForFences(
+	            ctx.dev,
+	            1,
+	            (VkFence *)&submissionQueueElements[currentFrame].fence,
+	            VK_TRUE,
+	            1e10)) != VK_SUCCESS) {
+		if (res == VK_ERROR_DEVICE_LOST) {
+			fprintf(stderr, "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+			exit(EXIT_FAILURE);
+		}
+	}
+
+	status = vkGetFenceStatus(
+	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
+
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
 }
 

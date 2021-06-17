@@ -132,15 +132,15 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 			.setGeometryType(vk::GeometryTypeNV::eTriangles)
 		    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
 		    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
+		    .setVertexStride(sizeof(glm::vec3))
+		    .setIndexData(indexBuffer.vkbuffer)
+		    .setIndexType(vk::IndexType::eUint32)
 		    .setVertexCount(
 		        assetNode.objects.meshData.perVertex.positions.size())
-		    .setVertexStride(sizeof(glm::vec3))
 		    .setIndexOffset(assetNode.objects.meshData.perMesh.firstIndex[i] *
 		                    sizeof(uint32_t))
 		    .setIndexCount(assetNode.objects.meshData.perMesh.triangleCnt[i] *
-		                   3)
-		    .setIndexData(indexBuffer.vkbuffer)
-		    .setIndexType(vk::IndexType::eUint32);
+		                   3);
 
 		bottomLevel.info.setGeometryCount(1)
 		    .setPGeometries(&geometry[i])
@@ -1172,7 +1172,6 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
 		if (pipelineNode.type == PipelineType::Graphics)
 			pass.isGraphicsPass = true;
-		pipelineNode.renderPassIdx = idx;
 	}
 	pass.clearSettings = clearSettings;
 

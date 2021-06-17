@@ -141,7 +141,11 @@ BufferMapper& BufferMapper::operator=(BufferMapper &&other)
 CommandBuffer::CommandBuffer() {}
 
 CommandBuffer::CommandBuffer(CommandBuffer &&other) :
-    device(other.device), pool(other.pool), queue(other.queue), cmd(other.cmd)
+    device(other.device),
+    pool(other.pool),
+    queue(other.queue),
+    cmd(other.cmd),
+    initialized(other.initialized)
 {
 	other.cmd = nullptr;
 }
@@ -168,11 +172,12 @@ CommandBuffer::~CommandBuffer() { destroy(); }
 
 CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
 {
-	device    = other.device;
-	pool      = other.pool;
-	queue     = other.queue;
-	cmd       = other.cmd;
-	other.cmd = nullptr;
+	device      = other.device;
+	pool        = other.pool;
+	queue       = other.queue;
+	cmd         = other.cmd;
+	initialized = other.initialized;
+	other.cmd   = nullptr;
 	return *this;
 }
 

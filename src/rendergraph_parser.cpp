@@ -711,6 +711,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 			}
 			else if (kv.key == "descriptorsets") {
 				pipelineNode.descriptorSets.clear();
+				
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
@@ -721,6 +722,9 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					                 report_parser_error(kv.value_parser, ""));
 					pipelineNode.descriptorSets.add(idx);
 				}
+			}
+			else if (kv.key == "compute_threads") {
+				pipelineNode.compute_threads = parse_int(kv.value);
 			}
 			else if (kv.key == "enabled") {
 				pipelineNode.enabled = parse_bool(kv.value);
@@ -863,6 +867,8 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, ""));
 					renderPassNode.pipelines.add(pipeline_idx);
+					auto &pipelineNode = graph.pipelineNodes[pipeline_idx];
+					pipelineNode.renderPassIdx = renderPassNodeIdx;
 				}
 			} else {
 				String msg;
