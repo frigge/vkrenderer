@@ -140,7 +140,7 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 	vk::AttachmentDescription attachment;
 	attachment.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
 	    .setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-	    .setFinalLayout(vk::ImageLayout::eDepthStencilAttachmentOptimal)
+	    .setFinalLayout(postLayout)
 	    // TODO pass depth image format
 	    .setFormat(vk::Format::eD32Sfloat)
 	    .setStoreOp(vk::AttachmentStoreOp::eStore);

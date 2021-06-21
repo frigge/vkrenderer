@@ -607,7 +607,7 @@ void ImageNode::createArrayElement(Graph *                 graph,
 
 			if (depthImage) {
 				graph->imageStore[idx[i]].setDepthLayout(
-				    cmd.cmd, vk::ImageLayout::eDepthStencilAttachmentOptimal);
+				    cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
 			} else {
 				graph->imageStore[idx[i]].setLayout(cmd.cmd, newLayout);
 			}
@@ -682,7 +682,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				if (depthImage) {
 					graph->imageStore[imageIdx].setDepthLayout(
 					    cmd.cmd,
-					    vk::ImageLayout::eDepthStencilAttachmentOptimal);
+					    vk::ImageLayout::eShaderReadOnlyOptimal);
 				} else {
 					graph->imageStore[imageIdx].setLayout(cmd.cmd, newLayout);
 				}
