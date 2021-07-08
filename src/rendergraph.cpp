@@ -304,6 +304,11 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 
 void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 {
+	if (!usage_cnt && !name.contains("output")) {
+		printf("DescriptorSet %s is not used, skipping\n", name.begin());
+		return;
+	}
+
 	if (idx == ~0u) {
 		idx = renderer->descriptorSets.size();
 		renderer->descriptorSets.add(DescriptorSet(renderer->ctx));

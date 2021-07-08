@@ -719,6 +719,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					                 get_name(parser, node, name),
 					                 report_parser_error(kv.value_parser, ""));
 					pipelineNode.descriptorSets.add(idx);
+					++graph.descriptorSetNodes[idx].usage_cnt;
 				}
 			}
 			else if (kv.key == "compute_threads") {

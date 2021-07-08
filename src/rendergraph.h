@@ -106,6 +106,7 @@ struct DescriptorSetNode : Node
 
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
+	uint32_t                   usage_cnt{0};
 	Array<Descriptor>          descriptors;
 	Array<ImageViewMeta>       imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
