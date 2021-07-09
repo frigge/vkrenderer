@@ -438,6 +438,10 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 
 void DescriptorSetNode::create(Renderer *renderer)
 {
+	if (!usage_cnt && !name.contains("output")) {
+		return;
+	}
+
 	auto &descriptorSet = renderer->descriptorSets[idx];
 	descriptorSet.samplerFilter = samplerFilter;
 	descriptorSet.init(renderer->ctx);
@@ -484,8 +488,7 @@ uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth)
 
 void ImageNode::create(Graph *   graph,
                        Renderer *renderer,
-                       bool      setLayout,
-                       bool      placeHolder)
+                       bool      setLayout)
 {
 	if (name == "swapchain") {
 		format = renderer->ctx.swapchain.getFormat().format;
@@ -547,18 +550,16 @@ void ImageNode::create(Graph *   graph,
 		}
 	}
 
-	if (!placeHolder) {
-		for (int i = 0; i < array_size; ++i) {
-			createArrayElement(graph,
-			                   renderer,
-			                   width,
-			                   height,
-			                   depth,
-			                   i,
-			                   imageAspect,
-			                   setLayout,
-			                   depthImage);
-		}
+	for (int i = 0; i < array_size; ++i) {
+		createArrayElement(graph,
+		                   renderer,
+		                   width,
+		                   height,
+		                   depth,
+		                   i,
+		                   imageAspect,
+		                   setLayout,
+		                   depthImage);
 	}
 }
 

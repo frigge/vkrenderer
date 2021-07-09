@@ -125,10 +125,8 @@ struct SamplerNode : Node
 
 struct ImageNode : Node
 {
-	void create(Graph *   graph,
-	            Renderer *renderer,
-	            bool      setLayout   = true,
-	            bool      placeholder = false);
+	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
+
 	void createArrayElement(Graph *                 graph,
 	                        Renderer *              renderer,
 	                        uint32_t                width,
