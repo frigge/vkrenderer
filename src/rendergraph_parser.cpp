@@ -531,7 +531,8 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 							auto range_end_token =
 							    parse_next_token(kv.value_parser);
 							uint32_t range_end = parse_int(range_end_token.str);
-							mipLevelCount = (std::max(1u, range_end - baseMipLevel));
+							assert(range_end > baseMipLevel);
+							mipLevelCount = range_end - baseMipLevel;
 						}
 						assert_token_type(kv.value_parser,
 						                  parse_next_token(kv.value_parser),
