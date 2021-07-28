@@ -266,8 +266,7 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
 
 void GraphicsPipeline::initRasterizer()
 {
-	rasterizer.setCullMode(vk::CullModeFlagBits::eNone)
-	    .setFrontFace(vk::FrontFace::eCounterClockwise);
+	rasterizer.setFrontFace(vk::FrontFace::eCounterClockwise);
 }
 
 void GraphicsPipeline::initMultisampling()

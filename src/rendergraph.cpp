@@ -901,6 +901,7 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 	pipeline.inputAssembly.setTopology(topology);
 	pipeline.rasterizer.setPolygonMode(polygonMode);
 	pipeline.rasterizer.setLineWidth(lineWidth);
+	pipeline.rasterizer.setCullMode(cullMode);
 }
 
 void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)

@@ -602,6 +602,17 @@ vk::PolygonMode parse_polygon_mode(ParserState &state, StringView str)
 	return vk::PolygonMode::eFill;
 }
 
+vk::CullModeFlagBits parse_cull_mode(ParserState &state, StringView str)
+{
+	if (str == "front") { return vk::CullModeFlagBits::eFront; }
+	if (str == "back") { return vk::CullModeFlagBits::eBack; }
+	String msg;
+	msg.format("Unknown Polygon Mode: %s", String(str).begin());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
+
+	return vk::CullModeFlagBits::eNone;
+}
+
 vk::PrimitiveTopology parse_topology(ParserState &state, StringView str)
 {
 	if (str == "triangle_list") { return vk::PrimitiveTopology::eTriangleList; }
@@ -631,38 +642,34 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					                 report_parser_error(kv.value_parser, ""));
 					pipelineNode.assets.add(assetNodeIdx);
 				}
-			}
-			else if (kv.key == "polygonmode") {
-				pipelineNode.polygonMode = parse_polygon_mode(kv.value_parser, kv.value);
-			}
-			else if (kv.key == "topology") {
-				pipelineNode.topology = parse_topology(kv.value_parser, kv.value);
-			}
-			else if (kv.key == "color_blend_factors") {
+			} else if (kv.key == "polygonmode") {
+				pipelineNode.polygonMode =
+				    parse_polygon_mode(kv.value_parser, kv.value);
+			} else if (kv.key == "cullmode") {
+				pipelineNode.cullMode = parse_cull_mode(kv.value_parser, kv.value);
+			} else if (kv.key == "topology") {
+				pipelineNode.topology =
+				    parse_topology(kv.value_parser, kv.value);
+			} else if (kv.key == "color_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.colorBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
 				pipelineNode.colorBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
-			}
-			else if (kv.key == "linewidth") {
+			} else if (kv.key == "linewidth") {
 				pipelineNode.lineWidth = std::atof(kv.value.begin());
-			}
-			else if (kv.key == "alpha_blend_factors") {
+			} else if (kv.key == "alpha_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.alphaBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
 				pipelineNode.alphaBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
-			}
-			else if (kv.key == "type") {
+			} else if (kv.key == "type") {
 				pipelineNode.type = parse_pipeline_type(kv.value);
-			}
-			else if (kv.key == "maxrecursiondepth") {
+			} else if (kv.key == "maxrecursiondepth") {
 				pipelineNode.maxRecursionDepth =
 				    std::atoi(String(kv.value).begin());
-			}
-			else if (kv.key == "shaders") {
+			} else if (kv.key == "shaders") {
 				pipelineNode.shaders.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -688,12 +695,10 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					     parse_shader_stage(stage_parser, stage_parser.str),
 					     String(entry)});
 				}
-			}
-			else if (kv.key == "pushconstants") {
+			} else if (kv.key == "pushconstants") {
 				pipelineNode.pushConstants.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-
 					uint32_t size = std::atoi(
 					    String(parse_next_token(kv.value_parser).str).begin());
 
@@ -707,10 +712,9 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					    {size,
 					     parse_shader_stage(stage_parser, stage_parser.str)});
 				}
-			}
-			else if (kv.key == "descriptorsets") {
+			} else if (kv.key == "descriptorsets") {
 				pipelineNode.descriptorSets.clear();
-				
+
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
@@ -722,14 +726,11 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					pipelineNode.descriptorSets.add(idx);
 					++graph.descriptorSetNodes[idx].usage_cnt;
 				}
-			}
-			else if (kv.key == "compute_threads") {
+			} else if (kv.key == "compute_threads") {
 				pipelineNode.compute_threads = parse_int(kv.value);
-			}
-			else if (kv.key == "enabled") {
+			} else if (kv.key == "enabled") {
 				pipelineNode.enabled = parse_bool(kv.value);
-			}
-			else {
+			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.begin());
 				report_error_and_exit(

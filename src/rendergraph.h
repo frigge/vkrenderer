@@ -303,6 +303,7 @@ struct PipelineNode : Node
 
 	vk::PrimitiveTopology topology{vk::PrimitiveTopology::eTriangleList};
 	vk::PolygonMode       polygonMode{vk::PolygonMode::eFill};
+	vk::CullModeFlagBits  cullMode{vk::CullModeFlagBits::eNone};
 
 	float lineWidth{1};
 	bool  enabled{true};
