@@ -32,7 +32,10 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 			return i;
 		}
 	}
-	throw std::runtime_error("could not find suitable queue family");
+	fprintf(stderr, "could not find suitable queue family\n");
+	assert(false);
+	exit(EXIT_FAILURE);
+	return ~0u;
 }
 
 vk::PhysicalDevice findPhysicalDevice(
@@ -42,7 +45,9 @@ vk::PhysicalDevice findPhysicalDevice(
 	    instance.enumeratePhysicalDevices();
 
 	if (devices.empty()) {
-		throw std::runtime_error("No GPU with Vulkan support available\n");
+		fprintf(stderr, "No GPU with Vulkan support available\n");
+		assert(false);
+		exit(EXIT_FAILURE);
 	}
 
 	printf("found %zu device(s)\n", devices.size());
@@ -84,7 +89,7 @@ namespace
 void findSupportedInstanceExtensions(hashset<String> &extensions)
 {
 	auto properties = vk::enumerateInstanceExtensionProperties();
-	for (auto &prop : properties) {
+	for (auto &prop : properties.value) {
 		#if VK_HEADER_VERSION <= 135
 		extensions.insert(prop.extensionName);
 		#else
@@ -160,7 +165,7 @@ void findSupportedDeviceExtensions(hashset<String> &   extensions,
                                    vk::PhysicalDevice physicalDevice)
 {
 	auto properties = physicalDevice.enumerateDeviceExtensionProperties();
-	for (auto &prop : properties) {
+	for (auto &prop : properties.value) {
 		#if VK_HEADER_VERSION <= 135
 		extensions.insert(prop.extensionName);
 		#else
@@ -527,7 +532,7 @@ void Device::setupDevice()
 	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
 	createInfo.ppEnabledLayerNames = layers.begin();
 
-	dev = physicalDevice.createDevice(createInfo);
+	dev = physicalDevice.createDevice(createInfo).value;
 
 	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
 	presentQueue  = graphicsQueue;
@@ -568,7 +573,7 @@ void Device::setupDebugCallback()
 	    .setPfnUserCallback(debugCallback)
 		.setPUserData(this);
 
-	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi);
+	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi).value;
 }
 
 vk::PresentModeKHR Device::getPresentMode()
@@ -661,7 +666,7 @@ void Device::setupDescriptorPool()
 		poolInfo.setPoolSizeCount(poolSize.size())
 		    .setPPoolSizes(poolSize.begin());
 		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
-		descriptorPool = dev.createDescriptorPool(poolInfo);
+		descriptorPool = dev.createDescriptorPool(poolInfo).value;
 	}
 }
 
@@ -670,5 +675,5 @@ void Device::setupCommandPool()
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
 	.setQueueFamilyIndex(queueFamily);
-	commandPool = dev.createCommandPool(poolInfo);
+	commandPool = dev.createCommandPool(poolInfo).value;
 }

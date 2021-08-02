@@ -1,5 +1,6 @@
 #pragma once
 
+#define VULKAN_HPP_NO_EXCEPTIONS
 #if defined(linux) || defined(__APPLE__)
     #define VKR_DLL_EXPORT /**/
 #elif defined(WIN32)

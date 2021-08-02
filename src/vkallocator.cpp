@@ -13,8 +13,10 @@
 #endif
 
 inline void cuda_missing() {
-	throw std::runtime_error(
-	    "Called cuda only operation, but wasn't compiled with cuda!");
+	fprintf(stderr,
+	    "Called cuda only operation, but wasn't compiled with cuda!\n");
+	assert(false);
+	exit(EXIT_FAILURE);
 }
 
 #if defined(WIN32)
@@ -171,8 +173,8 @@ inline void *get_mem_handle(vk::Device                           device,
 		fprintf(
 		    stderr,
 		    "ERROR: Failed to retrieve file descriptor from vulkan memory!");
-		throw std::runtime_error(
-		    "Failed to retrieve file descriptor from vulkan memory!");
+		assert(false);
+		exit(EXIT_FAILURE);
 	}
 	return (void *)(uintptr_t)fd;
 
@@ -378,7 +380,10 @@ VkAllocatorAllocation SimpleVulkanAllocator::allocate(
 	    .setMemoryTypeIndex(memoryTypeIdx);
 
 	VkAllocatorAllocation allocation;
-	allocation.memory = device.allocateMemory(allocInfo);
+	vkAllocateMemory((VkDevice)device,
+	                 (VkMemoryAllocateInfo *)&allocInfo,
+	                 nullptr,
+	                 (VkDeviceMemory*)&allocation.memory);
 	allocation.size   = memoryRequirements.size;
 	return allocation;
 }
@@ -388,7 +393,7 @@ void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
                                          size_t                size,
                                          VkFlags               memoryProperties)
 {
-	*buffer = device.createBuffer(info);
+	vkCreateBuffer((VkDevice)device, (VkBufferCreateInfo*)&info, nullptr, (VkBuffer*)buffer);
 	vk::MemoryRequirements memoryRequirements =
 	    device.getBufferMemoryRequirements(*buffer);
 	VkAllocatorAllocation allocation =

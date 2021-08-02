@@ -30,10 +30,24 @@ void Renderer::init()
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		submissionQueueElements.add({});
 		auto &element           = submissionQueueElements.last();
-		element.waitSemaphore   = ctx.dev.createSemaphore({});
-		element.signalSemaphore = ctx.dev.createSemaphore({});
-		element.fence =
-		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled});
+
+		VkSemaphoreCreateInfo createInfo = {};
+		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+		vkCreateSemaphore((VkDevice)ctx.dev,
+		                  &createInfo,
+		                  nullptr,
+		                  (VkSemaphore *)&element.waitSemaphore);
+		vkCreateSemaphore((VkDevice)ctx.dev,
+		                  &createInfo,
+		                  nullptr,
+		                  (VkSemaphore *)&element.signalSemaphore);
+		VkFenceCreateInfo fenceCreateInfo = {};
+		fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+		fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+		vkCreateFence((VkDevice)ctx.dev,
+		              &fenceCreateInfo,
+		              nullptr,
+		              (VkFence *)&element.fence);
 
 		element.cmd =
 		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
@@ -59,7 +73,7 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 				passes[passIdx].execute(cmd, currentFrame);
 			}
 		}
-	} while (e = e->next);
+	} while ((e = e->next));
 }
 
 void resize(Renderer *renderer)

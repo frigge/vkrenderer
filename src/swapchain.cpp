@@ -59,8 +59,11 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 
 void Swapchain::setup(Device &device)
 {
-	if (!checkSupport(device.physicalDevice, device.surface))
-		throw std::runtime_error("no swapchain support\n");
+	if (!checkSupport(device.physicalDevice, device.surface)) {
+		fprintf(stderr, "no swapchain support\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
 
 	auto extent = details.capabilities.currentExtent;
 	width       = extent.width;
@@ -90,8 +93,11 @@ void Swapchain::setup(Device &device)
 	    .setClipped(VK_TRUE);
 
 	printf("creating swapchain with %u images\n", imageCount);
-	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface))
-		throw std::runtime_error("getSurfaceSupportKHR failed");
+	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface)) {
+		fprintf(stderr, "getSurfaceSupportKHR failed\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
 
 	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
 	vkGetSwapchainImagesKHR((VkDevice)device.dev,

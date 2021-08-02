@@ -1675,9 +1675,11 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 						// cant put in the last one either? need to add a new
 						// pass
 						// TODO
-						throw std::runtime_error(
+						fprintf(stderr,
 						    "cannot have layout trainsitions between two "
-						    "graphics passes as of now");
+						    "graphics passes as of now\n");
+						assert(false);
+						exit(EXIT_FAILURE);
 					} else {
 						graph.renderPassNodes[lastUsage.renderPassNodeIdx]
 						    .post_transitions.add({transition, i});

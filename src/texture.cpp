@@ -170,7 +170,9 @@ struct TextureUncompressed : public Texture
 			// s *= 1; 
 			break;
 		default:
-			throw std::runtime_error("texture format not supported");
+			fprintf(stderr, "texture format not supported\n");
+			assert(false);
+			exit(EXIT_FAILURE);
 		}
 		mipmapSizes.add(s);
 		mipmapWidth.add(width);
