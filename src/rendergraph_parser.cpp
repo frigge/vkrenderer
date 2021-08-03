@@ -374,10 +374,11 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				}
 			}
 			else {
-				String msg;
-				msg.format("Unknown key: %s", kv.key.begin());
-				report_error_and_exit(
-				    report_parser_error(kv.value_parser, msg.begin()));
+				report_error_and_exit(report_parser_error(
+				    kv.value_parser,
+				    String()
+				        .format("Unknown key: %s", kv.key.begin())
+				        .begin()));
 			}
 		}
 	}
@@ -390,6 +391,13 @@ void parse_shader_nodes(Graph &graph, Parser &parser)
 		auto &shaderNode = graph.getShaderNode(node.name.begin());
 		for (const auto &kv : node.settings) {
 			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value.begin();
+			else {
+				report_error_and_exit(report_parser_error(
+				    kv.value_parser,
+				    String()
+				        .format("Unknown key: %s", kv.key.begin())
+				        .begin()));
+			}
 		}
 	}
 }
