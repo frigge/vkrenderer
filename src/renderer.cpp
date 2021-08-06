@@ -154,3 +154,8 @@ uint32_t Renderer::prepareDraw()
 	waitForLastFrame();
 	return imageIndex.value;
 }
+
+void Renderer::waitIdle()
+{
+	ctx.waitIdle();
+}

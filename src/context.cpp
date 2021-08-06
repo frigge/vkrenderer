@@ -1,3 +1,4 @@
+#include <vulkan/vulkan_core.h>
 #include <string>
 #include <fstream>
 
@@ -19,23 +20,58 @@
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
 
+void printQueueFamilyFlags(VkQueueFamilyProperties properties)
+{
+	if (properties.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+		printf("Graphics, ");
+	}
+	if (properties.queueFlags & VK_QUEUE_COMPUTE_BIT) {
+		printf("Compute, ");
+	}
+	if (properties.queueFlags & VK_QUEUE_TRANSFER_BIT) {
+		printf("Transfer, ");
+	}
+	if (properties.queueFlags & VK_QUEUE_PROTECTED_BIT) {
+		printf("Protected, ");
+	}
+	if (properties.queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) {
+		printf("SparseBinding\n");
+	}
+}
+
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 {
-	std::vector<vk::QueueFamilyProperties> queueFamilies =
-	    physicalDevice.getQueueFamilyProperties();
+	Array<VkQueueFamilyProperties> queueFamilies;
+	uint32_t queueFamilyCnt;
+	vkGetPhysicalDeviceQueueFamilyProperties(
+	    (VkPhysicalDevice)physicalDevice, &queueFamilyCnt, nullptr);
+	queueFamilies.resize(queueFamilyCnt);
+	vkGetPhysicalDeviceQueueFamilyProperties((VkPhysicalDevice)physicalDevice,
+	                                         &queueFamilyCnt,
+	                                         queueFamilies.begin());
+
 	printf("found %lu QueueFamilies\n", queueFamilies.size());
+	uint32_t bestFamily = ~0u;
+	VkFlags fittingFamily = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT |
+							 VK_QUEUE_TRANSFER_BIT;
 	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
 		auto fam = queueFamilies[i];
-		if (fam.queueFlags &
-		    (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute |
-		     vk::QueueFlagBits::eTransfer)) {
-			return i;
+		printf("Queue Family %i: ", i);
+		printQueueFamilyFlags(fam);
+		if ((fam.queueFlags & fittingFamily) == fittingFamily) {
+			printf("it fits\n");
+			bestFamily = i;
 		}
 	}
-	fprintf(stderr, "could not find suitable queue family\n");
-	assert(false);
-	exit(EXIT_FAILURE);
-	return ~0u;
+	if (bestFamily == ~0u) {
+		fprintf(stderr, "could not find suitable queue family\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
+
+	printf("found fitting queue family %i\n", bestFamily);
+	
+	return bestFamily;
 }
 
 vk::PhysicalDevice findPhysicalDevice(
@@ -408,7 +444,6 @@ Device::Device(const char **extensions, const size_t extensionCount) :
 Device::~Device()
 {
 	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
-	// dev.destroyCommandPool(commandPool);
 	reset();
 
 #ifdef DEBUG
@@ -418,14 +453,10 @@ Device::~Device()
 	vmaDestroyAllocator(vma_allocator);
 
 	vkDestroySurfaceKHR((VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
-	// instance.destroySurfaceKHR(surface);
 	vkDestroyDescriptorPool((VkDevice)dev, (VkDescriptorPool)descriptorPool, nullptr);
-	// dev.destroyDescriptorPool(descriptorPool);
 
 	vkDestroyDevice((VkDevice)dev, nullptr);
-	// dev.destroy();
 	vkDestroyInstance((VkInstance)instance, nullptr);
-	// instance.destroy();
 }
 
 void Device::setupDevice()
@@ -438,6 +469,8 @@ void Device::setupDevice()
 	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
 	wantedDeviceFeatures.independentBlend               = VK_TRUE;
 	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
+
+	//MoltonVK neither supports double nor geometry shaders
 	#ifndef __APPLE__
 	wantedDeviceFeatures.shaderFloat64                  = VK_TRUE;
 	wantedDeviceFeatures.geometryShader                 = VK_TRUE;
@@ -534,7 +567,7 @@ void Device::setupDevice()
 
 	dev = physicalDevice.createDevice(createInfo).value;
 
-	graphicsQueue = dev.getQueue(defaultDeviceIdx, 0);
+	graphicsQueue = dev.getQueue(defaultDeviceIdx, queueFamily);
 	presentQueue  = graphicsQueue;
 }
 
@@ -594,9 +627,31 @@ vk::PresentModeKHR Device::getPresentMode()
 vk::PhysicalDevice findPhysicalDevice(
     vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures);
 
+
+
+void Device::waitIdle()
+{
+	const char *err = nullptr;
+	switch (vkDeviceWaitIdle((VkDevice)dev)) {
+	case VK_ERROR_OUT_OF_HOST_MEMORY:
+		err = "VK_ERROR_OUT_OF_HOST_MEMORY";
+		break;
+	case VK_ERROR_OUT_OF_DEVICE_MEMORY:
+		err = "VK_ERROR_OUT_OF_DEVICE_MEMORY";
+		break;
+	case VK_ERROR_DEVICE_LOST: err = "VK_ERROR_DEVICE_LOST"; break;
+	default: break;
+	}
+
+	if (err) {
+		fprintf(stderr, "ERROR: %s\n", err);
+		exit(EXIT_FAILURE);
+	}
+}
+
 void Device::reset()
 {
-	dev.waitIdle();
+	waitIdle();
 	swapchain.reset(*this);
 }
 

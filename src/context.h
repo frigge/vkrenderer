@@ -57,15 +57,15 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
+	void waitIdle();
 
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
 	                                    uint32_t          width,
 	                                    uint32_t          height,
 	                                    vk::DeviceSize    offset);
 
-	void setupCommandPool();
-
 	//private methods
+	void setupCommandPool();
 	void setupDescriptorPool();
 
 	VulkanFunctions functions;
@@ -90,7 +90,6 @@ struct Device
 	uint32_t storageBufferDescriptorCnt{0};
 	uint32_t accelerationStructureDescriptorCnt{0};
 	uint32_t storageImageDescriptorCnt{0};
-
 	uint32_t descriptorSetCnt{0};
 
 	vk::DescriptorPool descriptorPool;
@@ -100,6 +99,7 @@ struct Device
 	Swapchain swapchain;
 
 	vk::Queue graphicsQueue;
+	vk::Queue computeQueue;
 	vk::Queue presentQueue;
 
 	SimpleVulkanAllocator   simple_allocator;
