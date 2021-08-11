@@ -234,16 +234,12 @@ void GraphicsPipeline::initInputAssembly()
 
 void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 {
-	if(scissors.empty() || viewports.empty()) {
-		scissors.resize(1);
-		viewports.resize(1);
-		scissors[0].setExtent({width, height});
-		viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
-	}
+	scissors[0].setExtent({width, height});
+	viewports[0].setWidth(width).setHeight(height).setMaxDepth(1.f);
 	viewportState.setViewportCount(1)
-	    .setPViewports(viewports.begin())
+	    .setPViewports(viewports)
 	    .setScissorCount(1)
-	    .setPScissors(scissors.begin());
+	    .setPScissors(scissors);
 }
 
 void GraphicsPipeline::bind(vk::CommandBuffer cmd,
@@ -251,17 +247,8 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd,
                             uint32_t          height)
 {
 	cmd.bindPipeline(bindPoint, pipeline);
-
-	uint32_t viewportCount = numViewports ? numViewports : viewports.size() - viewportOffset;
-	uint32_t scissorCount = numScissors ? numScissors : scissors.size() - scissorOffset;
-
-    viewportState.setPViewports(viewports.begin() + viewportOffset);
-    viewportState.setViewportCount(viewportCount);
-    viewportState.setPScissors(scissors.begin() + scissorOffset);
-    viewportState.setScissorCount(scissorCount);
-
-    cmd.setViewport(0,  viewportCount, viewports.begin() + viewportOffset);
-    cmd.setScissor(0, viewportCount, scissors.begin() + scissorOffset);
+	cmd.setViewport(0, viewportCnt, viewports);
+	cmd.setScissor(0, viewportCnt, scissors);
 }
 
 void GraphicsPipeline::initRasterizer()
@@ -296,7 +283,6 @@ void GraphicsPipeline::initDynamicState()
 {
 	dynamicState.add(vk::DynamicState::eViewport);
 	dynamicState.add(vk::DynamicState::eScissor);
-	// dynamicState.add(vk::DynamicState::eLineWidth);
 
 	dynamicStateInfo.setDynamicStateCount(dynamicState.size())
 	    .setPDynamicStates(dynamicState.begin());

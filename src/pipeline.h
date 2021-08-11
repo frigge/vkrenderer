@@ -4,6 +4,8 @@
 #include <unordered_map>
 #include "context.h"
 
+#define MAX_DEV_VIEWPORTS 16u
+
 struct BlendFactors
 {
 	vk::BlendFactor src{vk::BlendFactor::eSrcAlpha};
@@ -136,11 +138,9 @@ struct GraphicsPipeline : Pipeline
 	vk::PipelineColorBlendStateCreateInfo        colorBlending;
 	Array<vk::PipelineColorBlendAttachmentState> colorBlendAttachments;
 	vk::PipelineDynamicStateCreateInfo           dynamicStateInfo;
-	Array<vk::Viewport>                          viewports;
-	Array<vk::Rect2D>                            scissors;
-	uint32_t                                     viewportOffset = 0;
-	uint32_t                                     numViewports   = 0;
-	uint32_t                                     scissorOffset  = 0;
-	uint32_t                                     numScissors    = 0;
+	vk::Viewport                                 viewports[MAX_DEV_VIEWPORTS];
+	vk::Rect2D                                   scissors[MAX_DEV_VIEWPORTS];
+	uint32_t                                     viewportCnt = 1;
+	uint32_t                                     scissorCnt  = 1;
 	Array<vk::DynamicState>                      dynamicState;
 };
