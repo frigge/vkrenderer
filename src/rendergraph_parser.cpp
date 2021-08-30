@@ -46,6 +46,7 @@ NodeType parse_node_type(const Node &node)
 
 vk::Format parse_format(StringView str)
 {
+	if (str == "r8u") return vk::Format::eR8Uint;
 	if (str == "r8") return vk::Format::eR8Unorm;
 	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
 
