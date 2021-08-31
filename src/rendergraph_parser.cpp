@@ -152,7 +152,7 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 {
 	for (const auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Buffer) continue;
-		for (const auto &kv : node.settings) {
+		for (const auto &kv : node.settings.list) {
 			auto &bufferNode = graph.getBufferNode(node.name.begin());
 			if (kv.key == "size") {
 				size_t size     = parse_int(kv.value);
@@ -189,7 +189,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_AccelerationStructure) continue;
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			kv.value_parser.str = kv.value;
 			auto &accelerationStructureNode =
 			    graph.getAccelerationStructureNode(node.name.begin());
@@ -231,7 +231,7 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Image) continue;
 		auto &imageNode = graph.getImageNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "size") {
 				int dim = 0;
 				for (kv.value_parser.str = kv.value;
@@ -294,7 +294,7 @@ void parse_vertexattribute_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_VertexAttribute) continue;
 		auto &vertexAttribute = graph.getVertexAttributeNode(node.name.begin());
 
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "format") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -332,7 +332,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_Asset) continue;
 
 		auto &asset = graph.getAssetNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "transformations") {
 				asset.transformationBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
@@ -390,7 +390,7 @@ void parse_shader_nodes(Graph &graph, Parser &parser)
 	for (const auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Shader) continue;
 		auto &shaderNode = graph.getShaderNode(node.name.begin());
-		for (const auto &kv : node.settings) {
+		for (const auto &kv : node.settings.list) {
 			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value.begin();
 			else {
 				report_error_and_exit(report_parser_error(
@@ -409,7 +409,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_DescriptorSet) continue;
 		auto &descriptorSetNode =
 		    graph.getDescriptorSetNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			uint32_t bindingOffset = descriptorSetNode.descriptors.size();
 
 			if (kv.key == "ubos") {
@@ -638,7 +638,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Pipeline) continue;
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			auto &pipelineNode = graph.getPipelineNode(node.name.begin());
 			if (kv.key == "assets") {
 				for (kv.value_parser.str = kv.value;
@@ -771,7 +771,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_RenderPass) continue;
 		uint32_t renderPassNodeIdx = graph.renderPassNodeMap[node.name.begin()];
 		auto &renderPassNode = graph.renderPassNodes[renderPassNodeIdx];
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			kv.value_parser.str = kv.value;
 			if (kv.key == "depthimage") {
 				renderPassNode.depthImageIdx =
