@@ -48,6 +48,7 @@ vk::Format parse_format(StringView str)
 {
 	if (str == "r8u") return vk::Format::eR8Uint;
 	if (str == "r8") return vk::Format::eR8Unorm;
+	if (str == "rg8") return vk::Format::eR8G8Snorm;
 	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
 
 	if (str == "r16u") return vk::Format::eR16Uint;
