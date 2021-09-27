@@ -168,7 +168,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 					                                 : defaultSampler)
 					    .setImageView(images[offset + j])
 					    .setImageLayout(
-					        vk::ImageLayout::eShaderReadOnlyOptimal);
+					        vk::ImageLayout::eGeneral);
 					break;
 				}
 				default: break;

@@ -14,8 +14,19 @@ struct BlendFactors
 
 struct ShaderModule
 {
-	void create(vk::Device device, Array<uint32_t> byteCode);
-	vk::UniqueShaderModule module;
+	ShaderModule(vk::Device device);
+	ShaderModule(const ShaderModule &other) = delete;
+	ShaderModule(ShaderModule &&other);
+
+	~ShaderModule();
+
+	ShaderModule &operator=(const ShaderModule &other) = delete;
+	ShaderModule &operator=(ShaderModule &&other);
+
+	void create(Array<uint32_t> byteCode);
+
+	vk::Device       device;
+	vk::ShaderModule module;
 };
 
 struct Pipeline
@@ -45,7 +56,7 @@ struct Pipeline
 	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
 	vk::Device                               device;
-	vk::UniquePipelineLayout                 pipelineLayout;
+	vk::PipelineLayout                       pipelineLayout;
 	vk::Pipeline                             pipeline;
 	vk::PipelineBindPoint                    bindPoint;
 	Array<ShaderInfo>                        shaders;
@@ -61,7 +72,7 @@ struct ComputePipeline : Pipeline
 	{
 	}
 
-	void init(Device &                              device,
+	void init(Device &                       device,
 	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 };
 
@@ -83,7 +94,7 @@ struct RaytracingPipeline : Pipeline
 	{
 	}
 
-	void init(Device &                             device,
+	void init(Device &                       device,
 	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 
 	uint32_t maxRecursionDepth{0};
@@ -100,12 +111,12 @@ struct GraphicsPipeline : Pipeline
 
 	using Pipeline::Pipeline;
 
-	void init(Device &                             device,
-	          vk::RenderPass                       renderPass,
+	void init(Device &                       device,
+	          vk::RenderPass                 renderPass,
 	          Array<vk::DescriptorSetLayout> descriptorSetLayouts,
-	          uint32_t                             width,
-	          uint32_t                             height,
-	          bool                                 depth);
+	          uint32_t                       width,
+	          uint32_t                       height,
+	          bool                           depth);
 
 	void initInputAssembly();
 	void initViewport(uint32_t width, uint32_t height);

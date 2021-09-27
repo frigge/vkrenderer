@@ -171,12 +171,12 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	float translate[2];
 	translate[0] = -1.0f - draw_data->DisplayPos.x * scale[0];
 	translate[1] = -1.0f - draw_data->DisplayPos.y * scale[1];
-	cmd.pushConstants(*pipeline.pipelineLayout,
+	cmd.pushConstants(pipeline.pipelineLayout,
 	                  vk::ShaderStageFlagBits::eAllGraphics,
 	                  sizeof(float) * 0,
 	                  sizeof(float) * 2,
 	                  scale);
-	cmd.pushConstants(*pipeline.pipelineLayout,
+	cmd.pushConstants(pipeline.pipelineLayout,
 	                  vk::ShaderStageFlagBits::eAllGraphics,
 	                  sizeof(float) * 2,
 	                  sizeof(float) * 2,

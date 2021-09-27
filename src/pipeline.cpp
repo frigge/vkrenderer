@@ -1,4 +1,4 @@
-#include "vulkan_include.h"
+
 
 #include "glm_include.h"
 #include <glm/gtc/matrix_transform.hpp>
@@ -7,12 +7,41 @@
 
 #include "pipeline.h"
 
-void ShaderModule::create(vk::Device device, Array<uint32_t> byteCode)
+ShaderModule::ShaderModule(vk::Device device) :
+	device(device)    
+{
+}
+
+ShaderModule::ShaderModule(ShaderModule &&other) :
+	device(other.device),
+	module(other.module)
+{
+	other.device = nullptr;
+	other.module = nullptr;
+}
+
+ShaderModule::~ShaderModule()
+{
+	if (module) device.destroyShaderModule(module);
+}
+
+ShaderModule &ShaderModule::operator=(ShaderModule &&other)
+{
+	device = other.device;
+	module = other.module;
+
+	other.device = nullptr;
+	other.module = nullptr;
+
+	return *this;
+}
+
+void ShaderModule::create(Array<uint32_t> byteCode)
 {
 	vk::ShaderModuleCreateInfo shaderInfo;
 	shaderInfo.setCodeSize(byteCode.size() * sizeof(uint32_t))
 	    .setPCode(reinterpret_cast<uint32_t *>(byteCode.begin()));
-	module = device.createShaderModuleUnique(shaderInfo);
+	module = device.createShaderModule(shaderInfo).value;
 }
 
 Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
@@ -22,7 +51,7 @@ Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
 
 Pipeline::Pipeline(Pipeline &&other) :
     device(other.device),
-    pipelineLayout(std::move(other.pipelineLayout)),
+    pipelineLayout(other.pipelineLayout),
     pipeline(other.pipeline),
 	bindPoint(other.bindPoint),
     shaders(std::move(other.shaders)),
@@ -34,19 +63,22 @@ Pipeline::Pipeline(Pipeline &&other) :
 
 Pipeline::~Pipeline()
 {
-	if (pipeline)
+	if (pipeline) {
 		vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
+		vkDestroyPipelineLayout(
+		    (VkDevice)device, (VkPipelineLayout)pipelineLayout, nullptr);
+	}
 }
 
 Pipeline& Pipeline::operator=(Pipeline &&other)
 {
-    device = other.device;
-    pipelineLayout = std::move(other.pipelineLayout);
-    pipeline = other.pipeline;
-	bindPoint = other.bindPoint;
-    shaders = std::move(other.shaders);
-    pushConstants = std::move(other.pushConstants);
-    shaderStages = std::move(other.shaderStages);
+	device         = other.device;
+	pipelineLayout = other.pipelineLayout;
+	pipeline       = other.pipeline;
+	bindPoint      = other.bindPoint;
+	shaders        = std::move(other.shaders);
+	pushConstants  = std::move(other.pushConstants);
+	shaderStages   = std::move(other.shaderStages);
 
 	other.pipeline = nullptr;
 	return *this;
@@ -64,7 +96,7 @@ void Pipeline::init(Device &                             device,
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
 		    .setPPushConstantRanges(pushConstants.begin());
 
-	pipelineLayout = device.dev.createPipelineLayoutUnique(pipelineLayoutInfo);
+	pipelineLayout = device.dev.createPipelineLayout(pipelineLayoutInfo).value;
 
 	for (auto &shader : shaders) {
 		vk::PipelineShaderStageCreateInfo info;
@@ -103,7 +135,7 @@ void ComputePipeline::init(
 	Pipeline::init(device, descriptorSetLayouts);
 
 	vk::ComputePipelineCreateInfo createInfo;
-	createInfo.setStage(shaderStages[0]).setLayout(*pipelineLayout);
+	createInfo.setStage(shaderStages[0]).setLayout(pipelineLayout);
 	vkCreateComputePipelines(device.dev,
 	                         vk::PipelineCache(),
 	                         1,
@@ -172,7 +204,7 @@ void RaytracingPipeline::init(
 		.setMaxRecursionDepth(maxRecursionDepth)
 		.setGroupCount(shaderGroups.size())
 		.setPGroups(shaderGroups.begin())
-		.setLayout(*pipelineLayout);
+		.setLayout(pipelineLayout);
 
 	device.dldi.vkCreateRayTracingPipelinesNV(
 	    device.dev,
@@ -305,7 +337,7 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	    .setPColorBlendState(&colorBlending)
 	    .setPDepthStencilState(&depthTest)
 	    .setPDynamicState(&dynamicStateInfo)
-	    .setLayout(*pipelineLayout)
+	    .setLayout(pipelineLayout)
 	    .setBasePipelineIndex(-1)
 	    .setRenderPass(renderPass)
 	    .setSubpass(0);

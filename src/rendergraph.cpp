@@ -52,7 +52,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	if (img.levels > tx.levels() && compute_mipmaps) {
 		img.createMipmaps(cmd.cmd, vk::Filter::eLinear, img.levels);
 	}
-	transition.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+	transition.newLayout = vk::ImageLayout::eGeneral;
 	img.setLayout(cmd.cmd, transition);
 }
 
@@ -474,7 +474,7 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              uint32_t          i)
 {
 	cmd.bindDescriptorSets(pipeline->bindPoint,
-	                       *pipeline->pipelineLayout,
+	                       pipeline->pipelineLayout,
 	                       setIdx,
 	                       renderer->descriptorSets[idx].sets[i],
 	                       {});
@@ -602,7 +602,7 @@ void ImageNode::createArrayElement(Graph *                 graph,
 			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
 
-			vk::ImageLayout newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 				newLayout = vk::ImageLayout::eGeneral;
@@ -613,7 +613,7 @@ void ImageNode::createArrayElement(Graph *                 graph,
 
 			if (depthImage) {
 				graph->imageStore[idx[i]].setDepthLayout(
-				    cmd.cmd, vk::ImageLayout::eShaderReadOnlyOptimal);
+				    cmd.cmd, vk::ImageLayout::eGeneral);
 			} else {
 				graph->imageStore[idx[i]].setLayout(cmd.cmd, newLayout);
 			}
@@ -676,7 +676,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				    objectNameInfo, renderer->ctx.dldi);
 #endif
 				vk::ImageLayout newLayout =
-				    vk::ImageLayout::eShaderReadOnlyOptimal;
+				    vk::ImageLayout::eGeneral;
 				if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
 				    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
 					newLayout = vk::ImageLayout::eGeneral;
@@ -688,7 +688,7 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 				if (depthImage) {
 					graph->imageStore[imageIdx].setDepthLayout(
 					    cmd.cmd,
-					    vk::ImageLayout::eShaderReadOnlyOptimal);
+					    vk::ImageLayout::eGeneral);
 				} else {
 					graph->imageStore[imageIdx].setLayout(cmd.cmd, newLayout);
 				}
@@ -849,14 +849,14 @@ void ShaderNode::init(Renderer *renderer)
 	printf("Init Shader Module: %s\n", name.begin());
 
 	if (idx < ~0u) {
-		renderer->shaderModules[idx] = ShaderModule();
+		renderer->shaderModules[idx] = ShaderModule(renderer->ctx.dev);
 	} else {
 		idx = renderer->shaderModules.size();
-		renderer->shaderModules.add(ShaderModule());
+		renderer->shaderModules.add(ShaderModule(renderer->ctx.dev));
 	}
 	
 	auto &module = renderer->shaderModules[idx];
-	module.create(renderer->ctx.dev, readShader(byteCodeFileName.begin()));
+	module.create(readShader(byteCodeFileName.begin()));
 }
 
 void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
@@ -992,7 +992,7 @@ void PipelineNode::init(Graph *   graph,
 		auto &shaderNode = graph->shaderNodes[shaderInfo.idx];
 		auto &module = renderer->shaderModules[shaderNode.idx];
 
-		p->shaders.add({*module.module,
+		p->shaders.add({module.module,
 		                shaderInfo.stage,
 		                shaderInfo.entry.begin(),
 		                shaderInfo.specializationInfo,
@@ -1109,7 +1109,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 												renderer->ctx.dldi);
 	vk::DebugUtilsObjectNameInfoEXT layoutNameInfo(
 		vk::ObjectType::ePipelineLayout,
-		(uint64_t)VkPipelineLayout(*pipeline->pipelineLayout),
+		(uint64_t)VkPipelineLayout(pipeline->pipelineLayout),
 		name.begin());
 	renderer->ctx.dev.setDebugUtilsObjectNameEXT(layoutNameInfo,
 												renderer->ctx.dldi);
@@ -1575,7 +1575,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 						                     .imageIdx]
 						    .add({idx,
 						          pIdx,
-						          vk::ImageLayout::eShaderReadOnlyOptimal});
+						          vk::ImageLayout::eGeneral});
 					} else if (descriptor.type ==
 					           vk::DescriptorType::eStorageImage) {
 						graph
@@ -1612,7 +1612,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 				                     .imageIdx]
 				    .add({e.queue.last(),
 				          outputPipelineIdx,
-				          vk::ImageLayout::eShaderReadOnlyOptimal});
+				          vk::ImageLayout::eGeneral});
 			}
 		}
 	}
@@ -1675,11 +1675,11 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 						// cant put in the last one either? need to add a new
 						// pass
 						// TODO
-						fprintf(stderr,
-						    "cannot have layout trainsitions between two "
-						    "graphics passes as of now\n");
-						assert(false);
-						exit(EXIT_FAILURE);
+						// fprintf(stderr,
+						//     "cannot have layout trainsitions between two "
+						//     "graphics passes as of now\n");
+						// assert(false);
+						// exit(EXIT_FAILURE);
 					} else {
 						graph.renderPassNodes[lastUsage.renderPassNodeIdx]
 						    .post_transitions.add({transition, i});
