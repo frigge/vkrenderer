@@ -15,7 +15,7 @@
 	url = https://github.com/c42f/tinyformat
 [submodule "libs/include/container"]
 	path = libs/include/container
-	url = https://git.cg.cs.tu-bs.de/Sascha/utility_headers.git
+	url = gogs@git.cg.cs.tu-bs.de:Sascha/utility_headers.git
 [submodule "libs/include/fmt"]
 	path = libs/include/fmt
 	url = https://github.com/fmtlib/fmt
