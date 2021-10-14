@@ -195,6 +195,23 @@ vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
 	return barrier;
 }
 
+void Image::copyToBuffer(vk::CommandBuffer cmd, vk::Buffer buffer) const
+{
+	auto barrier      = Image::getMemoryBarrier(image, 1);
+	barrier.oldLayout = vk::ImageLayout::eGeneral;
+	barrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
+	memoryBarrier(cmd, barrier);
+	vk::BufferImageCopy region;
+	region.setImageExtent({width, height, depth});
+	region.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+	    .setLayerCount(1);
+	cmd.copyImageToBuffer(
+	    image, vk::ImageLayout::eTransferSrcOptimal, buffer, {region});
+	barrier.oldLayout = vk::ImageLayout::eTransferSrcOptimal;
+	barrier.newLayout = vk::ImageLayout::eGeneral;
+	memoryBarrier(cmd, barrier);
+}
+
 void Image::memoryBarrier(vk::CommandBuffer      cmd,
                           vk::ImageMemoryBarrier barrier,
                           vk::PipelineStageFlags srcStages,

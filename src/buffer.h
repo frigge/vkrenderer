@@ -16,6 +16,7 @@ struct set_buffer_allocation_helper
 	static void set(Allocation allocation, Buffer &buffer);
 };
 
+struct Image;
 //TODO inherit from BufferRef to make accessing the vkbuffer a little less awkward
 struct Buffer
 {
@@ -67,6 +68,8 @@ struct Buffer
 	//TODO map, unmap and memoryBarrier should be members of BufferRef
 	void *map();
 	void  unmap();
+
+	void copyToImage(vk::CommandBuffer cmd, const Image &image) const;
 
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =

@@ -1165,21 +1165,22 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		height = renderer->ctx.swapchain.height;
 	}
 
+	bool isGraphicsPass = false;
+	for (auto &pipelineIdx : pipelines) {
+		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
+		if (pipelineNode.type == PipelineType::Graphics)
+			isGraphicsPass = true;
+	}
 	if (idx == ~0u) {
 		idx = renderer->passes.size();
-		renderer->passes.add(RenderPass(name.begin()));
+		renderer->passes.add(RenderPass(name.begin(), isGraphicsPass));
 	} else {
-		renderer->passes[idx] = RenderPass(name.begin());
+		renderer->passes[idx] = RenderPass(name.begin(), isGraphicsPass);
 	}
 
 	auto &pass = renderer->passes[idx];
 	pass.enabled = enabled;
 
-	for (auto &pipelineIdx : pipelines) {
-		auto &pipelineNode = graph->pipelineNodes[pipelineIdx];
-		if (pipelineNode.type == PipelineType::Graphics)
-			pass.isGraphicsPass = true;
-	}
 	pass.clearSettings = clearSettings;
 
 	for (auto &outputIdx : outputs) {
@@ -1259,12 +1260,14 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	    renderer->ctx, width, height, views, depthImages);
 
 #ifdef DEBUG
-	vk::DebugUtilsObjectNameInfoEXT rpNameInfo(
-	    vk::ObjectType::eRenderPass,
-	    (uint64_t)VkRenderPass(*renderer->passes[idx].renderPass),
-	    name.begin());
-	renderer->ctx.dev.setDebugUtilsObjectNameEXT(rpNameInfo,
-	                                              renderer->ctx.dldi);
+	if (isGraphicsPass) {
+		vk::DebugUtilsObjectNameInfoEXT rpNameInfo(
+		    vk::ObjectType::eRenderPass,
+		    (uint64_t)VkRenderPass(*renderer->passes[idx].renderPass),
+		    name.begin());
+		renderer->ctx.dev.setDebugUtilsObjectNameEXT(rpNameInfo,
+		                                             renderer->ctx.dldi);
+	}
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		vk::DebugUtilsObjectNameInfoEXT cmdNameInfo(
 		    vk::ObjectType::eCommandBuffer,

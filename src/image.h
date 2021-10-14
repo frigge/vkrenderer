@@ -59,8 +59,12 @@ struct Image
 
 	static void memoryBarrier(vk::CommandBuffer      cmd,
 	                          vk::ImageMemoryBarrier barrier,
-	                          vk::PipelineStageFlags srcStages,
-	                          vk::PipelineStageFlags dstStages);
+	                          vk::PipelineStageFlags srcStages =
+	                              vk::PipelineStageFlagBits::eAllCommands,
+	                          vk::PipelineStageFlags dstStages =
+	                              vk::PipelineStageFlagBits::eAllCommands);
+	
+	void copyToBuffer(vk::CommandBuffer cmd, vk::Buffer buffer) const;
 
 	static void setLayout(vk::CommandBuffer cmd,
 	                      vk::Image         image,

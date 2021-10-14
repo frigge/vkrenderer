@@ -3,8 +3,8 @@
 
 #include "renderpass.h"
 
-RenderPass::RenderPass(std::string name)
-	: name(name)
+RenderPass::RenderPass(std::string name, bool graphics)
+	: name(name), isGraphicsPass(graphics)
 {
 }
 
@@ -16,6 +16,9 @@ void RenderPass::init(Device &             device,
 {
 	width = w;
 	height = h;
+	setupCommandBuffers(device);
+
+	if(!isGraphicsPass) return;
 
 	depthImages = depth;
 
@@ -48,7 +51,6 @@ void RenderPass::init(Device &             device,
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);
-	setupCommandBuffers(device);
 }
 
 void Pass::setupCommandBuffers(Device &device)
@@ -181,6 +183,8 @@ void RenderPass::setupFramebuffers(Device &device)
 			attachments.add(depthImages[i]);
 
 		assert(layers < 2048);
+		assert(width < ~0u);
+		assert(height < ~0u);
 
 		vk::FramebufferCreateInfo    framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())

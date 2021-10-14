@@ -42,7 +42,7 @@ struct Pass
 struct RenderPass : Pass
 {
 	RenderPass() = default;
-	RenderPass(std::string name);
+	RenderPass(std::string name, bool graphics);
 
 	//methods
 	void init(Device &             device,

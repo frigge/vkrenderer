@@ -1,3 +1,4 @@
+#include "image.h"
 #include "buffer.h"
 
 template<>
@@ -102,6 +103,27 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
 	                      vk::AccessFlagBits::eMemoryWrite);
 	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
 }
+
+
+void Buffer::copyToImage(vk::CommandBuffer cmd, const Image &image) const
+{
+	auto barrier      = Image::getMemoryBarrier(image.image, 1);
+	barrier.oldLayout = vk::ImageLayout::eGeneral;
+	barrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
+	Image::memoryBarrier(cmd, barrier);
+	vk::BufferImageCopy region;
+	region.setImageExtent({image.width, image.height, image.depth});
+	region.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+	    .setLayerCount(1);
+	cmd.copyBufferToImage(ref.vkbuffer,
+	                      image.image,
+	                      vk::ImageLayout::eTransferDstOptimal,
+	                      {region});
+	barrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
+	barrier.newLayout = vk::ImageLayout::eGeneral;
+	Image::memoryBarrier(cmd, barrier);
+}
+
 
 BufferMapper::BufferMapper(Buffer &buffer) :
 	    buffer(buffer)
