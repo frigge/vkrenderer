@@ -863,7 +863,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					imageNode.inherit_swapchain_resolution =
 					    ImageNode::RENDERPASS;
 					imageNode.renderPassIdx       = renderPassNodeIdx;
-					imageNode.per_swapchain_image = true;
+					// imageNode.per_swapchain_image = true;
 					renderPassNode.outputs.add(imageNodeIdx);
 				}
 			}
