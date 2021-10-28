@@ -114,7 +114,6 @@ struct DescriptorSetNode : Node
 
 struct VertexAttributeNode : Node
 {
-	uint32_t          size{0};
 	Array<vk::Format> formats;
 	uint32_t          bufferIdx;
 };
@@ -203,14 +202,17 @@ struct AssetNode : Node
 
 	Array<uint32_t> vertexAttributes;
 
+	//TODO this really should vanish from the rendergraph completely.
+	//only acceleration structures reference this still. Need to find a way
+	//to get rid of that.
 	geometryloader::Scene objects;
-	uint32_t              indexBufferIdx;
-	uint32_t              transformationBufferIdx;
-	vk::IndexType         indexType{vk::IndexType::eUint32};
 
-	// TODO move all Buffers to BufferNodes to make it more consistent
+	vk::IndexType         indexType{vk::IndexType::eUint32};
+	uint32_t              objectCount{1};
+
+	uint32_t transformationBufferIdx{~0u};
+	uint32_t indexBufferIdx{~0u};
 	uint32_t indirectBufferIdx{~0u};
-	uint32_t objectCount{1};
 };
 
 struct ShaderNode : Node
@@ -220,13 +222,6 @@ struct ShaderNode : Node
 	uint32_t idx{~0u};
 
 	String byteCodeFileName;
-};
-
-enum class BufferType
-{
-	None,
-	Uniform,
-	Storage
 };
 
 struct BufferNode : Node

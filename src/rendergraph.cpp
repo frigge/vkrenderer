@@ -707,9 +707,12 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 		}
 	}
 
-	auto &indexBufferNode = graph->bufferNodes[indexBufferIdx];
-	if (indexBufferNode.size > 0 && indexBufferNode.buffers.empty())
-		indexBufferNode.create(graph, renderer);
+	if (indexBufferIdx < ~0u) {
+		auto &indexBufferNode = graph->bufferNodes[indexBufferIdx];
+		if (indexBufferNode.size > 0 && indexBufferNode.buffers.empty())
+			indexBufferNode.create(graph, renderer);
+	}
+	
 }
 
 void AssetNode::bindAttributes(Graph *           graph,
