@@ -320,6 +320,7 @@ struct RenderPassNode : Node
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
 	Array<uint32_t> outputs;
+	Array<uint32_t> outputMipLevels;
 	uint32_t        depthImageIdx{~0u};
 	Array<uint32_t> pipelines;
 	Array<uint32_t> dependencies;

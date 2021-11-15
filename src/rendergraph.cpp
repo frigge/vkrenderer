@@ -1220,8 +1220,9 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			if (outputImageNode.name == "swapchain") {
 				views.add(renderer->ctx.swapchain.views[i].get());
 			} else {
-				uniqueViews.add(graph->imageStore[outputImageNode.idx[i]]
-				                    .createUniqueView());
+				uniqueViews.add(
+				    graph->imageStore[outputImageNode.idx[i]].createUniqueView(
+				        outputMipLevels[j]));
 				views.add(uniqueViews.last().get());
 			}
 		}

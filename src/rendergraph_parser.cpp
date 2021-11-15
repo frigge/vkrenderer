@@ -198,7 +198,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				auto idx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 
 				graph.bufferNodes[idx].usage |=
@@ -209,14 +209,14 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				accelerationStructureNode.asset =
 				    get_node_idx(graph.assetNodeMap,
 				                 "AssetNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 			}
 			if (kv.key == "transformations") {
 				auto idx =
 					get_node_idx(graph.bufferNodeMap,
 					             "BufferNode",
-					             get_name(parser, node, kv.value),
+					              kv.value,
 					             report_parser_error(kv.value_parser, ""));
 				
 				graph.bufferNodes[idx].usage |=
@@ -310,7 +310,7 @@ void parse_vertexattribute_nodes(Graph &graph, Parser &parser)
 				vertexAttribute.bufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, bufferName),
+				                  bufferName,
 				                 report_parser_error(kv.value_parser, ""));
 
 				auto &bufferNode = graph.bufferNodes[vertexAttribute.bufferIdx];
@@ -338,13 +338,13 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				asset.transformationBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 			} else if (kv.key == "indirect_buffer") {
 				asset.indirectBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 
 				auto &indirectBufferNode =
@@ -354,7 +354,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				asset.indexBufferIdx = get_node_idx(
 				    graph.bufferNodeMap,
 				    "BufferNode",
-				    get_name(parser, node, kv.value),
+				     kv.value,
 				    report_parser_error(kv.value_parser, ""));
 
 				auto &indexBufferNode = graph.bufferNodes[asset.indexBufferIdx];
@@ -371,7 +371,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 					asset.vertexAttributes.add(
 					    get_node_idx(graph.vertexAttributeNodes.map,
 					                 "VertexAttributeNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, "")));
 				}
 			}
@@ -420,7 +420,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto bufferNodeIdx =
 					    get_node_idx(graph.bufferNodeMap,
 					                 "BufferNode",
-					                 get_name(parser, node, str_name),
+					                  str_name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
@@ -444,7 +444,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto bufferNodeIdx =
 					    get_node_idx(graph.bufferNodeMap,
 					                 "BufferNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
@@ -504,7 +504,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto imageIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 get_name(parser, node, nameToken.str),
+					                  nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
 					graph.imageNodes[imageIdx].usage |=
@@ -548,19 +548,17 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						                  parse_next_token(kv.value_parser),
 						                  Token::Type::CloseAngleBracket);
 					}
-					vk::ShaderStageFlags shaderStages =
-					    parse_shader_stage_flags(kv.value_parser);
-
 					auto imageIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 get_name(parser, node, nameToken.str),
+					                  nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
-					// graph.imageNodes[imageIdx].storage = true;
+					vk::ShaderStageFlags shaderStages =
+					    parse_shader_stage_flags(kv.value_parser);
+
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
 
-					// Note: In case of more mipLevelCount > 0, descriptor size is subject to change during DescriptorNode::init()
 					descriptorSetNode.descriptors.add(
 					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
@@ -580,7 +578,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					descriptorSetNode.descriptors.add(
 					    {get_node_idx(graph.accelerationStructureNodeMap,
 					                  "AccelerationStructureNode",
-					                  get_name(parser, node, name),
+					                   name,
 					                  report_parser_error(kv.value_parser, "")),
 					     bindingOffset++,
 					     vk::DescriptorType::eAccelerationStructureNV,
@@ -648,7 +646,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					uint32_t assetNodeIdx =
 					    get_node_idx(graph.assetNodeMap,
 					                 "AssetNode",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 					pipelineNode.assets.add(assetNodeIdx);
 				}
@@ -687,7 +685,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					auto idx =
 					    get_node_idx(graph.shaderNodeMap,
 					                 "Shader",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto stage_parser = kv.value_parser;
@@ -731,7 +729,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					auto idx =
 					    get_node_idx(graph.descriptorSetNodeMap,
 					                 "DescriptorSet",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 					pipelineNode.descriptorSets.add(idx);
 					++graph.descriptorSetNodes[idx].usage_cnt;
@@ -778,7 +776,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				renderPassNode.depthImageIdx =
 				    get_node_idx(graph.imageNodeMap,
 				                 "ImageNode",
-				                 get_name(parser, node, kv.value),
+				                 kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 				auto &imageNode =
 				    graph.imageNodes[renderPassNode.depthImageIdx];
@@ -813,7 +811,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					uint32_t depIdx =
 					    get_node_idx(graph.renderPassNodeMap,
 					                 "RenderPass",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 					renderPassNode.dependencies.add(depIdx);
 				}
@@ -844,18 +842,27 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				// the last "outputs" wins
 				renderPassNode.outputs.clear();
 				for (; kv.value_parser.i < kv.value.size();) {
-					auto   name = parse_next_token(kv.value_parser).str;
-					String node_name;
-					if (name == "swapchain")
-						node_name = "swapchain";
-					else
-						node_name = get_name(
-						    parser, node, StringView(name.begin(), name.size()));
-					auto imageNodeIdx =
+					String name = String(parse_next_token(kv.value_parser).str);
+					auto   imageNodeIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 node_name,
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
+
+					uint32_t baseMipLevel = 0;
+					if (peek_next_token(kv.value_parser).type ==
+					    Token::Type::OpenAngleBracket) {
+						skip_next_token(kv.value_parser);
+
+						auto mipToken = parse_next_token(kv.value_parser);
+						assert_token_type(
+						    kv.value_parser, mipToken, Token::Type::Number);
+						baseMipLevel = parse_int(mipToken.str);
+
+						assert_token_type(kv.value_parser,
+						                  parse_next_token(kv.value_parser),
+						                  Token::Type::CloseAngleBracket);
+					}
 
 					auto &imageNode = graph.imageNodes[imageNodeIdx];
 					// imageNode.color_attachment = true;
@@ -865,6 +872,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					imageNode.renderPassIdx       = renderPassNodeIdx;
 					// imageNode.per_swapchain_image = true;
 					renderPassNode.outputs.add(imageNodeIdx);
+					renderPassNode.outputMipLevels.add(baseMipLevel);
 				}
 			}
 
@@ -875,7 +883,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 					auto pipeline_idx =
 					    get_node_idx(graph.pipelineNodeMap,
 					                 "PipelineNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, ""));
 					renderPassNode.pipelines.add(pipeline_idx);
 					auto &pipelineNode = graph.pipelineNodes[pipeline_idx];
