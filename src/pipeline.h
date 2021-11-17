@@ -134,7 +134,7 @@ struct GraphicsPipeline : Pipeline
 	void addVertexBinding(uint32_t stride);
 	void addVertexAttribute(uint32_t binding, vk::Format format, size_t offset);
 
-	void bind(vk::CommandBuffer cmd, uint32_t width, uint32_t height);
+	void bind(vk::CommandBuffer cmd);
 
 	// data member
 	vk::PipelineVertexInputStateCreateInfo     vertexInputInfo;

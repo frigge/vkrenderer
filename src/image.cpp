@@ -160,7 +160,7 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 	viewInfo.setImage(image).setViewType(viewType).setFormat(format);
 	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
 	viewInfo.subresourceRange.levelCount =
-	    std::min(levels - baseMipLevel, mipLevelCount);
+	    std::min(std::max(int(levels) - int(baseMipLevel), int(mipLevelCount)), 1);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
 	viewInfo.subresourceRange.layerCount     = layers;
 

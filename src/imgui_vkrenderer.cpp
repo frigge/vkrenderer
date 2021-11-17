@@ -182,7 +182,8 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	                  sizeof(float) * 2,
 	                  translate);
 
-	pipeline.bind(cmd, fb_width, fb_height);
+	pipeline.viewports[0].setWidth(fb_width).setHeight(fb_height);
+	pipeline.bind(cmd);
 	imguiAssetNode.bindAttributes(&graph, &renderer, i, cmd);
 
 	pipelineNode.bindDescriptorSets(&graph, &renderer, i, cmd);

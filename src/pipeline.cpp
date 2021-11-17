@@ -274,9 +274,7 @@ void GraphicsPipeline::initViewport(uint32_t width, uint32_t height)
 	    .setPScissors(scissors);
 }
 
-void GraphicsPipeline::bind(vk::CommandBuffer cmd,
-                            uint32_t          width,
-                            uint32_t          height)
+void GraphicsPipeline::bind(vk::CommandBuffer cmd)
 {
 	cmd.bindPipeline(bindPoint, pipeline);
 	cmd.setViewport(0, viewportCnt, viewports);
