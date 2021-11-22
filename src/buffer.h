@@ -175,7 +175,7 @@ struct CommandBuffer
 	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
 	void end();
-	void submit();
+	void submit(vk::Fence fence = nullptr);
 	void wait();
 
 	vk::Device        device;

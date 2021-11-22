@@ -221,11 +221,11 @@ void CommandBuffer::end()
 	cmd.end();
 }
 
-void CommandBuffer::submit()
+void CommandBuffer::submit(vk::Fence fence)
 {
 	vk::SubmitInfo submitInfo;
 	submitInfo.setCommandBufferCount(1).setPCommandBuffers(&cmd);
-	queue.submit(submitInfo, nullptr);
+	queue.submit(submitInfo, fence);
 }
 
 void CommandBuffer::reset() {
