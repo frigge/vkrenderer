@@ -400,16 +400,16 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 				    name.begin());
 			} else {
 				Array<vk::ImageView> imageViews;
-				bool depth = false;
+				bool is_depth = false;
 				for (size_t i = 0; i < imageNode.idx.size(); i++) {
 					auto &image = graph->imageStore[imageNode.idx[i]];
-					depth = image.format == vk::Format::eD32Sfloat;
+					is_depth = image.format == vk::Format::eD32Sfloat;
 					uniqueViews.add(image.createUniqueView(
 					    imageMeta.baseMipLevel, imageMeta.mipLevelCount));
 					imageViews.add(uniqueViews.last().get());
 				}
 				descriptorSet.addTextureBinding(
-				    renderer->ctx, imageViews, desc.shaderStages, depth);
+				    renderer->ctx, imageViews, desc.shaderStages, is_depth);
 			}
 			break;
 		}
