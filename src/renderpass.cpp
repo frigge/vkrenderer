@@ -47,7 +47,7 @@ void RenderPass::init(Device &             device,
 	    .setDependencyCount(1)
 	    .setPDependencies(&dependency);
 
-	renderPass = device.dev.createRenderPassUnique(renderPassInfo);
+	renderPass = device.dev.createRenderPassUnique(renderPassInfo).value;
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);
