@@ -1,5 +1,6 @@
 #include <fstream>
 #include "vulkan_include.h"
+#include "queue.h"
 #include "rendergraph.h"
 
 using namespace RenderGraph;
@@ -1061,10 +1062,17 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			shaderBindingTable = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
-			                            shaders.size() * raytracingProperties.shaderGroupHandleSize,
-			                            vk::BufferUsageFlagBits::eRayTracingNV,
-			                            HostVisible::flags);
+			size_t handleSize =
+			    std::ceil(
+			        float(raytracingProperties.shaderGroupHandleSize) /
+			        float(raytracingProperties.shaderGroupBaseAlignment)) *
+			    raytracingProperties.shaderGroupBaseAlignment;
+
+			shaderBindingTable = Buffer(
+			    VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			    shaders.size() * handleSize,
+			    vk::BufferUsageFlagBits::eRayTracingNV,
+			    HostVisible::flags);
 
 			BufferMapper mapper(shaderBindingTable);
 			renderer->ctx.dev.getRayTracingShaderGroupHandlesNV(
@@ -1078,23 +1086,19 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 			for (uint32_t i = 0; i < shaders.size(); ++i) {
 				if (vk::ShaderStageFlags(shaders[i].stage) &
 				    vk::ShaderStageFlagBits::eClosestHitNV) {
-					hitShaderOffset =
-					    i * raytracingProperties.shaderGroupHandleSize;
+					hitShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
 				    vk::ShaderStageFlagBits::eAnyHitNV) {
-					hitShaderOffset =
-					    i * raytracingProperties.shaderGroupHandleSize;
+					hitShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
 				    vk::ShaderStageFlagBits::eMissNV) {
-					missShaderOffset =
-					    i * raytracingProperties.shaderGroupHandleSize;
+					missShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
 				    vk::ShaderStageFlagBits::eRaygenNV) {
-					raygenShaderOffset =
-					    i * raytracingProperties.shaderGroupHandleSize;
+					raygenShaderOffset = i * handleSize;
 				}
 			}
 
@@ -1134,9 +1138,10 @@ void PipelineNode::bindDescriptorSets(Graph *            graph,
                                       uint32_t           i,
                                       vk::CommandBuffer  cmd)
 {
+	auto *pipeline = getPipeline(renderer);
 	for (size_t j = 0; j < descriptorSets.size(); ++j) {
 		graph->descriptorSetNodes[descriptorSets[j]].bind(
-		    cmd, graph, renderer, getPipeline(renderer), j, i);
+		    cmd, graph, renderer, pipeline, j, i);
 	}
 }
 
@@ -1222,7 +1227,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			} else {
 				uniqueViews.add(
 				    graph->imageStore[outputImageNode.idx[i]].createUniqueView(
-				        outputMipLevels[j]));
+				        outputMipLevels[j], 1));
 				views.add(uniqueViews.last().get());
 			}
 		}
@@ -1282,6 +1287,27 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		                                             renderer->ctx.dldi);
 	}
 #endif
+}
+
+void RenderPassNode::addOutput(Graph &  graph,
+                               uint32_t imageNodeIdx,
+                               uint32_t mipLevel)
+{
+	auto &imageNode = graph.imageNodes[imageNodeIdx];
+	imageNode.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+	imageNode.inherit_swapchain_resolution = ImageNode::RENDERPASS;
+
+	// Assume that at least level 0 needs to always be set as a
+	// renderPass output and only inherit resolution from that pass.
+	if (mipLevel == 0)
+		//TODO this is kinda ugly ... but "idx" refers to the actual
+		//RenderPass stored on the Renderer, not this object. And the
+		//actual RenderPass is not yet created, even though the idx will
+		//most likely eventually be the same. Maybe we should give in and
+		//start to assume a 1 to 1 mapping everywhere.
+		imageNode.renderPassIdx = graph.renderPassNodeMap[name];
+	outputs.add(imageNodeIdx);
+	outputMipLevels.add(mipLevel);
 }
 
 void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
@@ -1702,7 +1728,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 
 uint32_t Graph::createRenderQueue(const String &entry)
 {
-	Stack<uint32_t, 16> renderPassStack;
+	Queue<uint32_t, 16> renderPassQueue;
 
 	//find output node and map images of renderpass outputs to the
 	//renderpasses in which they're written to
@@ -1713,15 +1739,15 @@ uint32_t Graph::createRenderQueue(const String &entry)
 	queues.add(RenderQueueElement());
 	auto &e = queues.last();
 
-	renderPassStack.push(entryIdx);
+	renderPassQueue.push(entryIdx);
 
 	Array<uint32_t> renderQueue;
 	//fill remaining queue recursively
-	while (!renderPassStack.empty()) {
-		auto idx = renderPassStack.pop();
+	while (!renderPassQueue.empty()) {
+		auto idx = renderPassQueue.pop();
 		renderQueue.add(idx);
 		for (uint32_t depIdx : renderPassNodes[idx].dependencies) {
-			renderPassStack.push(depIdx);
+			renderPassQueue.push(depIdx);
 		}
 	}
 

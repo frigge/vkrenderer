@@ -10,7 +10,6 @@
 #include "hashmap.h"
 #include "ordered_hashmap.h"
 #include "list.h"
-#include "stack.h"
 
 //TODO: move resources entirely to the renderer to make the whole
 //rendergraph a lightweight representation of a potential rendering
@@ -318,6 +317,8 @@ struct RenderPassNode : Node
 	void buildDependencyList(
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
+
+	void addOutput(Graph &graph, uint32_t imageNodeIdx, uint32_t mipLevel);
 
 	Array<uint32_t> outputs;
 	Array<uint32_t> outputMipLevels;

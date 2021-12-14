@@ -528,36 +528,35 @@ void Device::setupDevice()
 
 	findSupportedDeviceExtensions(supportedDeviceExtensions, physicalDevice);
 	Array<const char *> enabledDeviceExtensions;
-	enableDeviceExtension(
-	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
-	enableDeviceExtension(
-	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_ray_tracing");
-	enableDeviceExtension(supportedDeviceExtensions,
-	                      enabledDeviceExtensions,
-	                      "VK_KHR_shader_draw_parameters");
-	enableDeviceExtension(supportedDeviceExtensions,
-	                      enabledDeviceExtensions,
-	                      "VK_KHR_get_memory_requirements2");
+	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
+	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_ray_tracing");
+	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_shader_draw_parameters");
+	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_get_memory_requirements2");
+	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_mesh_shader");
 
 	vk::DeviceCreateInfo createInfo = {};
 	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?
-	auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
+	auto features =
+	    physicalDevice
+	        .getFeatures2<vk::PhysicalDeviceFeatures2,
 	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
-						  vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	                      vk::PhysicalDeviceDescriptorIndexingFeatures,
+	                      vk::PhysicalDeviceMeshShaderFeaturesNV>();
 
-	auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
-	diFeatures.runtimeDescriptorArray = VK_TRUE;
+	// auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+	// diFeatures.runtimeDescriptorArray = VK_TRUE;
 
-	auto daFeatures = features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
-	daFeatures.bufferDeviceAddress = VK_TRUE;
-	daFeatures.setPNext(&diFeatures);
+	// auto daFeatures = features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
+	// daFeatures.bufferDeviceAddress = VK_TRUE;
+	// daFeatures.setPNext(&diFeatures);
 
-	createInfo.setPNext(&daFeatures);
+	std::get<0>(features).features = wantedDeviceFeatures;
+	createInfo.setPNext(&std::get<0>(features));
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
+	// createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
 
 	createInfo.enabledExtensionCount   = uint32_t(enabledDeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();

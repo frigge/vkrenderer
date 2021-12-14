@@ -124,6 +124,8 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
     if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
+    if (str == "task") return vk::ShaderStageFlagBits::eTaskNV;
+    if (str == "mesh") return vk::ShaderStageFlagBits::eMeshNV;
 
 	String msg;
 	msg.format("Unknown Shader Stage: %s", String(str).begin());
@@ -864,15 +866,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 						                  Token::Type::CloseAngleBracket);
 					}
 
-					auto &imageNode = graph.imageNodes[imageNodeIdx];
-					// imageNode.color_attachment = true;
-					imageNode.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-					imageNode.inherit_swapchain_resolution =
-					    ImageNode::RENDERPASS;
-					imageNode.renderPassIdx       = renderPassNodeIdx;
-					// imageNode.per_swapchain_image = true;
-					renderPassNode.outputs.add(imageNodeIdx);
-					renderPassNode.outputMipLevels.add(baseMipLevel);
+					renderPassNode.addOutput(graph, imageNodeIdx, baseMipLevel);
 				}
 			}
 

@@ -31,11 +31,21 @@ void RenderPass::init(Device &             device,
 	if (depth.size() > 0)
 	    subpass.setPDepthStencilAttachment(&depthAttachmentRef);
 
-	vk::SubpassDependency dependency;
-	dependency.setSrcSubpass(VK_SUBPASS_EXTERNAL)
+	vk::SubpassDependency dependencies[2];
+	dependencies[0].setSrcSubpass(VK_SUBPASS_EXTERNAL)
 	    .setDstSubpass(0)
 	    .setSrcStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
 	    .setDstStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
+	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
+	                      vk::AccessFlagBits::eColorAttachmentWrite);
+
+	dependencies[1]
+	    .setDstSubpass(0)
+	    .setSrcSubpass(0)
+	    .setSrcStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
+	    .setDstStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
+	    .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
+	                      vk::AccessFlagBits::eColorAttachmentWrite)
 	    .setDstAccessMask(vk::AccessFlagBits::eColorAttachmentRead |
 	                      vk::AccessFlagBits::eColorAttachmentWrite);
 
@@ -44,8 +54,9 @@ void RenderPass::init(Device &             device,
 	    .setPAttachments(attachments.begin())
 	    .setSubpassCount(1)
 	    .setPSubpasses(&subpass)
-	    .setDependencyCount(1)
-	    .setPDependencies(&dependency);
+	    .setDependencyCount(sizeof(dependencies) /
+	                        sizeof(vk::SubpassDependency))
+	    .setPDependencies(dependencies);
 
 	renderPass = device.dev.createRenderPassUnique(renderPassInfo);
 
