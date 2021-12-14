@@ -58,7 +58,7 @@ void RenderPass::init(Device &             device,
 	                        sizeof(vk::SubpassDependency))
 	    .setPDependencies(dependencies);
 
-	renderPass = device.dev.createRenderPassUnique(renderPassInfo);
+	renderPass = device.dev.createRenderPassUnique(renderPassInfo).value;
 
 	framebufferOutputs = views;
 	setupFramebuffers(device);

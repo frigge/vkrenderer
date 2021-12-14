@@ -71,7 +71,7 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 		layoutInfo.setBindingCount(bindings.size())
 		    .setPBindings(bindings.begin());
 
-		layout = device.dev.createDescriptorSetLayoutUnique(layoutInfo);
+		layout = device.dev.createDescriptorSetLayoutUnique(layoutInfo).value;
 	}
 }
 

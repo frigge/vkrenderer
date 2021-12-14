@@ -99,7 +99,7 @@ void Swapchain::setup(Device &device)
 		exit(EXIT_FAILURE);
 	}
 
-	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
+	swapchain = device.dev.createSwapchainKHRUnique(createInfo).value;
 	vkGetSwapchainImagesKHR((VkDevice)device.dev,
 	                        (VkSwapchainKHR)*swapchain,
 	                        &imageCount,
