@@ -62,6 +62,9 @@ vk::Format parse_format(StringView str)
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
+	if (str == "r32i") return vk::Format::eR32Sint;
+	if (str == "r32u") return vk::Format::eR32Uint;
+
 	printf("Unknown format: %s\n", String(str).begin());
 	assert(false);
 	exit(EXIT_FAILURE);

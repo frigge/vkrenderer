@@ -181,7 +181,7 @@ void AccelerationStructureNode::buildAccelerationStructure(
 	memoryBarrier.srcAccessMask =
 	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
 	memoryBarrier.dstAccessMask =
-	    vk::AccessFlagBits::eAccelerationStructureReadNV;
+	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
 
 	if (!tl_only) {
 		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
@@ -1062,11 +1062,12 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 		                                            renderer->ctx.dldi);
 
 		{
-			size_t handleSize =
-			    std::ceil(
-			        float(raytracingProperties.shaderGroupHandleSize) /
-			        float(raytracingProperties.shaderGroupBaseAlignment)) *
-			    raytracingProperties.shaderGroupBaseAlignment;
+			// size_t handleSize =
+			//     std::ceil(
+			//         float(raytracingProperties.shaderGroupHandleSize) /
+			//         float(raytracingProperties.shaderGroupBaseAlignment)) *
+			//     raytracingProperties.shaderGroupBaseAlignment;
+			size_t handleSize = raytracingProperties.shaderGroupHandleSize;
 
 			shaderBindingTable = Buffer(
 			    VmaVulkanAllocation{renderer->ctx.vma_allocator},

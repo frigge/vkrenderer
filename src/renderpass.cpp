@@ -42,6 +42,7 @@ void RenderPass::init(Device &             device,
 	dependencies[1]
 	    .setDstSubpass(0)
 	    .setSrcSubpass(0)
+		.setDependencyFlags(vk::DependencyFlagBits::eByRegion)
 	    .setSrcStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
 	    .setDstStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput)
 	    .setSrcAccessMask(vk::AccessFlagBits::eColorAttachmentRead |

@@ -541,6 +541,8 @@ void Device::setupDevice()
 	        .getFeatures2<vk::PhysicalDeviceFeatures2,
 	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
 	                      vk::PhysicalDeviceDescriptorIndexingFeatures,
+	                      vk::PhysicalDevice8BitStorageFeatures,
+	                      // vk::PhysicalDevice8BitStorageFeaturesKHR,
 	                      vk::PhysicalDeviceMeshShaderFeaturesNV>();
 
 	// auto diFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
