@@ -891,6 +891,8 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 						size = sizeof(uint32_t);
 					} else if (format == vk::Format::eR32G32B32Sfloat) {
 						size = sizeof(float) * 3;
+					} else if (format == vk::Format::eR32G32B32A32Sfloat) {
+						size = sizeof(float) * 4;
 					} else if (format == vk::Format::eR32G32Sfloat) {
 						size = sizeof(float) * 2;
 					}
