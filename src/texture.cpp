@@ -147,6 +147,8 @@ struct TextureUncompressed : public Texture
 	}
 
 	TextureUncompressed(uint32_t width, uint32_t height, VkFormat f)
+//	    todo replace with this?
+//	    : TextureUncompressed(width, height, 1, f)
 	{
 		format = f;
 		size_t s{width * height};
@@ -181,6 +183,54 @@ struct TextureUncompressed : public Texture
 		levels = 1;
 	}
 
+	TextureUncompressed(uint32_t width, uint32_t height, uint32_t levels, VkFormat f)
+	{
+		format = f;
+		this->levels = levels;
+
+		size_t total_size = 0;
+		size_t channel_size;
+		switch (f) {
+		case VK_FORMAT_R8G8B8A8_SNORM:
+			channel_size *= sizeof(char) * 4;
+			break;
+		case VK_FORMAT_R8G8B8A8_UNORM:
+			channel_size *= sizeof(char) * 4;
+			break;
+		case VK_FORMAT_R32G32B32A32_SFLOAT:
+			channel_size *= sizeof(float) * 4;
+			break;
+		case VK_FORMAT_R32_SFLOAT:
+			channel_size *= sizeof(float) * 1;
+			break;
+		case VK_FORMAT_R32G32_SFLOAT:
+			channel_size *= sizeof(float) * 2;
+			break;
+		case VK_FORMAT_R8_UNORM:
+			// channel_size *= 1;
+			break;
+		default:
+			fprintf(stderr, "texture format not supported\n");
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+		
+		uint32_t level_width = width, level_height = height;
+		for (uint32_t l = 0; l < levels; ++l) {
+			uint32_t level_size = channel_size * level_width * level_height;
+			total_size += level_size;
+			
+			mipmapSizes.add(level_size);
+			mipmapWidth.add(level_width);
+			mipmapHeight.add(level_height);
+			
+			level_width /= 2;
+			level_height /= 2;
+		}
+
+		tx.resize(total_size);
+	}
+
 	size_t size(int level) const override
 	{
 		if (level == -1)
@@ -203,9 +253,14 @@ struct TextureUncompressed : public Texture
 
 }  // namespace Impl
 
-Texture::Texture() {}
+Texture::Texture() = default;
 Texture::Texture(uint32_t width, uint32_t height, VkFormat format) :
     m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, format)}
+{
+}
+
+Texture::Texture(uint32_t width, uint32_t height, uint32_t levels, VkFormat format) :
+    m_pimpl{std::make_unique<Impl::TextureUncompressed>(width, height, levels, format)}
 {
 }
 

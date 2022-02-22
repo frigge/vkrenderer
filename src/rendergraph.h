@@ -35,6 +35,11 @@ void uploadTexture(Renderer *renderer,
                    Texture & tx,
                    Image &   img,
                    bool      compute_mipmaps = true);
+
+void downloadTexture(Renderer *renderer,
+                     Texture & tx,
+                     Image &   img);
+
 void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
 struct Node
