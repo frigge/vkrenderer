@@ -224,8 +224,8 @@ struct TextureUncompressed : public Texture
 			mipmapWidth.add(level_width);
 			mipmapHeight.add(level_height);
 			
-			level_width /= 2;
-			level_height /= 2;
+			level_width = level_width >> 1;
+			level_height = level_height >> 1;
 		}
 
 		tx.resize(total_size);
