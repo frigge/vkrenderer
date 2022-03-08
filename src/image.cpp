@@ -434,3 +434,80 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
                          vk::PipelineStageFlagBits::eAllCommands,
                          vk::PipelineStageFlagBits::eAllCommands);
 }
+
+void copy_image(vk::CommandBuffer cmd, Image &src, Image &dst)
+{
+	using StageFlags  = vk::PipelineStageFlagBits;
+	using AccessFlags = vk::AccessFlagBits;
+
+	assert(src.width == dst.width && src.height == dst.height &&
+	       src.depth == dst.depth && src.levels == dst.levels);
+
+	auto srcBarrier = Image::getMemoryBarrier(src.image, 1);
+	srcBarrier.setSrcAccessMask(AccessFlags::eMemoryWrite)
+	    .setDstAccessMask(AccessFlags::eTransferRead)
+	    .setOldLayout(src.layout)
+	    .setNewLayout(vk::ImageLayout::eTransferSrcOptimal);
+
+	cmd.pipelineBarrier(StageFlags::eAllCommands,
+	                    StageFlags::eTransfer,
+	                    {},
+	                    {},
+	                    {},
+	                    {srcBarrier});
+
+	auto dstBarrier = Image::getMemoryBarrier(dst.image, 1);
+	dstBarrier
+	    .setSrcAccessMask(AccessFlags::eMemoryWrite | AccessFlags::eMemoryRead)
+	    .setDstAccessMask(AccessFlags::eTransferWrite)
+	    .setOldLayout(vk::ImageLayout::eUndefined)
+	    .setNewLayout(vk::ImageLayout::eTransferDstOptimal);
+
+	cmd.pipelineBarrier(StageFlags::eAllCommands,
+	                    StageFlags::eTransfer,
+	                    {},
+	                    {},
+	                    {},
+	                    {dstBarrier});
+
+	
+	Array<vk::ImageCopy> region;
+	region.resize(src.levels);
+	for (int level = 0; level < src.levels; ++level) {
+		region[level].setExtent({(dst.width >> level), (dst.height >> level), 1});
+		region[level].srcSubresource.setLayerCount(1).setAspectMask(
+		    vk::ImageAspectFlagBits::eColor).setMipLevel(level);
+		region[level].dstSubresource.setLayerCount(1).setAspectMask(
+		    vk::ImageAspectFlagBits::eColor).setMipLevel(level);
+	}
+	cmd.copyImage(src.image,
+	              vk::ImageLayout::eTransferSrcOptimal,
+	              dst.image,
+	              vk::ImageLayout::eTransferDstOptimal,
+	              src.levels,
+	              region.begin());
+
+	srcBarrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
+	    .setNewLayout(src.layout)
+	    .setSrcAccessMask(AccessFlags::eTransferWrite)
+	    .setDstAccessMask(AccessFlags::eShaderRead);
+
+	cmd.pipelineBarrier(StageFlags::eTransfer,
+	                    StageFlags::eAllCommands,
+	                    {},
+	                    {},
+	                    {},
+	                    {srcBarrier});
+
+	dstBarrier.setSrcAccessMask(AccessFlags::eTransferWrite)
+	    .setDstAccessMask(AccessFlags::eShaderRead)
+	    .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
+	    .setNewLayout(dst.layout);
+
+	cmd.pipelineBarrier(StageFlags::eTransfer,
+	                    StageFlags::eAllCommands,
+	                    {},
+	                    {},
+	                    {},
+	                    {dstBarrier});
+}

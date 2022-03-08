@@ -93,3 +93,5 @@ struct Image
 	uint32_t        layers;
 	bool            cube{false};
 };
+
+void copy_image(vk::CommandBuffer cmd, Image &src, Image &dst);
