@@ -57,6 +57,56 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	img.setLayout(cmd.cmd, transition);
 }
 
+void RenderGraph::downloadTexture(Renderer *renderer,
+                                  Texture & tx,
+                                  Image &   img)
+{
+	auto device    = renderer->ctx.dev;
+	auto allocator = renderer->ctx.vma_allocator;
+	
+	Buffer stagingBuffer(VmaVulkanAllocation{allocator},
+	                     tx.size(),
+	                     vk::BufferUsageFlagBits::eTransferDst,
+	                     HostVisible::flags);
+
+	{
+		OneShotCommandBuffer cmd{renderer->ctx.dev,
+		                         renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+
+		auto prev_layout     = img.layout;
+		auto transition      = defaultTransition();
+		transition.newLayout = vk::ImageLayout::eTransferSrcOptimal;
+		img.setLayout(cmd.cmd, transition);
+
+		Array<vk::BufferImageCopy> copyRegions;
+		vk::DeviceSize             offset{0};
+		for (int i = 0; i < tx.levels(); ++i) {
+			copyRegions.add({});
+			copyRegions.last()
+			    .setBufferOffset(offset)
+			    .setImageExtent({tx.width(i), tx.height(i), 1})
+			    .imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+			    .setMipLevel(i)
+			    .setLayerCount(1);
+			offset += tx.size(i);
+		}
+
+		cmd.cmd.copyImageToBuffer(img.image,
+		                          vk::ImageLayout::eTransferSrcOptimal,
+		                          stagingBuffer.ref.vkbuffer,
+		                          copyRegions.size(),
+		                          copyRegions.begin());
+
+		transition.newLayout = vk::ImageLayout::eGeneral;
+		img.setLayout(cmd.cmd, transition);
+	}
+	{
+		BufferMapper mapper(stagingBuffer);
+		std::memcpy(tx.data(), mapper.data, stagingBuffer.info.size);
+	}
+}
+
 Array<uint32_t> readShader(const char *filepath)
 {
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
