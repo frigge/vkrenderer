@@ -94,4 +94,8 @@ struct Image
 	bool            cube{false};
 };
 
-void copy_image(vk::CommandBuffer cmd, Image &src, Image &dst);
+void copy_image(vk::CommandBuffer cmd,
+                Image &           src,
+                Image &           dst,
+                uint32_t          first_level = 0,
+                uint32_t          levels      = ~0u);

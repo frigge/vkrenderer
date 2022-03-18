@@ -435,13 +435,18 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
                          vk::PipelineStageFlagBits::eAllCommands);
 }
 
-void copy_image(vk::CommandBuffer cmd, Image &src, Image &dst)
+void copy_image(vk::CommandBuffer cmd,
+                Image &           src,
+                Image &           dst,
+                uint32_t          first_level,
+                uint32_t          levels)
 {
 	using StageFlags  = vk::PipelineStageFlagBits;
 	using AccessFlags = vk::AccessFlagBits;
 
+	levels = std::min(dst.levels, std::min(src.levels, levels));
 	assert(src.width == dst.width && src.height == dst.height &&
-	       src.depth == dst.depth && src.levels == dst.levels);
+	       src.depth == dst.depth);
 
 	auto srcBarrier = Image::getMemoryBarrier(src.image, 1);
 	srcBarrier.setSrcAccessMask(AccessFlags::eMemoryWrite)
@@ -473,18 +478,22 @@ void copy_image(vk::CommandBuffer cmd, Image &src, Image &dst)
 	
 	Array<vk::ImageCopy> region;
 	region.resize(src.levels);
-	for (int level = 0; level < src.levels; ++level) {
-		region[level].setExtent({(dst.width >> level), (dst.height >> level), 1});
-		region[level].srcSubresource.setLayerCount(1).setAspectMask(
-		    vk::ImageAspectFlagBits::eColor).setMipLevel(level);
-		region[level].dstSubresource.setLayerCount(1).setAspectMask(
-		    vk::ImageAspectFlagBits::eColor).setMipLevel(level);
+	for (int i = 0; i < levels; ++i) {
+		region[i].setExtent({(dst.width >> i), (dst.height >> i), 1});
+		region[i]
+		    .srcSubresource.setLayerCount(1)
+		    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i);
+		region[i]
+		    .dstSubresource.setLayerCount(1)
+		    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i);
 	}
 	cmd.copyImage(src.image,
 	              vk::ImageLayout::eTransferSrcOptimal,
 	              dst.image,
 	              vk::ImageLayout::eTransferDstOptimal,
-	              src.levels,
+	              levels,
 	              region.begin());
 
 	srcBarrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
