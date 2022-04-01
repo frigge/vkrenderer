@@ -192,22 +192,22 @@ struct TextureUncompressed : public Texture
 		size_t channel_size;
 		switch (f) {
 		case VK_FORMAT_R8G8B8A8_SNORM:
-			channel_size *= sizeof(char) * 4;
+			channel_size = sizeof(char) * 4;
 			break;
 		case VK_FORMAT_R8G8B8A8_UNORM:
-			channel_size *= sizeof(char) * 4;
+			channel_size = sizeof(char) * 4;
 			break;
 		case VK_FORMAT_R32G32B32A32_SFLOAT:
-			channel_size *= sizeof(float) * 4;
+			channel_size = sizeof(float) * 4;
 			break;
 		case VK_FORMAT_R32_SFLOAT:
-			channel_size *= sizeof(float) * 1;
+			channel_size = sizeof(float) * 1;
 			break;
 		case VK_FORMAT_R32G32_SFLOAT:
-			channel_size *= sizeof(float) * 2;
+			channel_size = sizeof(float) * 2;
 			break;
 		case VK_FORMAT_R8_UNORM:
-			// channel_size *= 1;
+			channel_size = 1;
 			break;
 		default:
 			fprintf(stderr, "texture format not supported\n");
