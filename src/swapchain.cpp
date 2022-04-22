@@ -1,6 +1,6 @@
-#include <vulkan/vulkan_core.h>
-#include "debug_helper.h"
 #include "context.h"
+
+#include "swapchain.h"
 
 void Swapchain::reset(Device &device)
 {
@@ -59,6 +59,7 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 
 void Swapchain::setup(Device &device)
 {
+	printf("Physical Device %p; Surface %p\n", device.physicalDevice, device.surface);
 	if (!checkSupport(device.physicalDevice, device.surface)) {
 		fprintf(stderr, "no swapchain support\n");
 		assert(false);

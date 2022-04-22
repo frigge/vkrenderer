@@ -13,6 +13,13 @@ void writeImage(const char *    filename,
                 uint32_t        w,
                 uint32_t        h);
 
+void writeRaw(const char *filename,
+              const void *data,
+              uint32_t    w,
+              uint32_t    h,
+              uint8_t     channels,
+              uint8_t     bytes_per_channel);
+
 ImageType loadImage(const char *filename,
                     int *       w,
                     int *       h,

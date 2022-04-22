@@ -115,7 +115,7 @@ vk::PhysicalDevice findPhysicalDevice(
 		exit(EXIT_FAILURE);
 	}
 
-	printf("Found device: %s\n", &deviceProperties.deviceName[0]);
+	printf("Found device: %s  (%p)\n", &deviceProperties.deviceName[0], physicalDevice);
 
 	return physicalDevice;
 }
@@ -142,18 +142,10 @@ void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
 	if (supportedInstanceExtensions.contains(extnamestr)) { extensions.add(extname); }
 }
 
-vk::Instance create_instance(vk::ApplicationInfo & appInfo,
-                             Array<const char *>   &layers,
-                             const char **         defaultExtensions,
-                             const size_t          extensionCount)
+vk::Instance create_instance(vk::ApplicationInfo &appInfo,
+                             Array<const char *> &layers,
+                             Array<const char *>  extensions)
 {
-	Array<const char *> enabledInstanceExtensions;
-
-	enabledInstanceExtensions.resize(extensionCount);
-	for (uint32_t i = 0; i < extensionCount; ++i) {
-		enabledInstanceExtensions[i] = defaultExtensions[i];
-	}
-
 	hashset<String>  supportedInstanceExtensions;
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
 
@@ -161,24 +153,22 @@ vk::Instance create_instance(vk::ApplicationInfo & appInfo,
 	layers.add("VK_LAYER_KHRONOS_validation");
 
 	enableInstanceExtension(supportedInstanceExtensions,
-	                        enabledInstanceExtensions,
+	                        extensions,
 	                        "VK_EXT_debug_utils");
 #endif
 
 	//Example
 	enableInstanceExtension(supportedInstanceExtensions,
-	                        enabledInstanceExtensions,
+	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
 
 	vk::InstanceCreateInfo instanceCreateInfo = {
 	    vk::InstanceCreateFlags(),
 	    &appInfo,
-	    uint32_t(layers.size()),  // uint32_t enabledLayerNameCount;
-	    layers.begin(),           // const char* const* ppEnabledLayerNames;
-	    uint32_t(enabledInstanceExtensions
-	                 .size()),  // uint32_t enabledExtensionNameCount;
-	    enabledInstanceExtensions
-	        .begin(),  // const char* const* ppEnabledExtensionNames;
+	    uint32_t(layers.size()),      // uint32_t enabledLayerNameCount;
+	    layers.begin(),               // const char* const* ppEnabledLayerNames;
+	    uint32_t(extensions.size()),  // uint32_t enabledExtensionNameCount;
+	    extensions.begin(),  // const char* const* ppEnabledExtensionNames;
 	};
 	// return vk::createInstance(instanceCreateInfo);
 	VkInstance instance;
@@ -422,13 +412,13 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
 	return VK_FALSE;
 }
 
-Device::Device(const char **extensions, const size_t extensionCount) :
+Device::Device(Array<const char*> extensions) :
     defaultDeviceIdx(0)
 {
 	appInfo.setPApplicationName("mtstudio")
 	    .setPEngineName("mtstudio")
 	    .setApiVersion(VKAPIVERSION);
-	instance = create_instance(appInfo, layers, extensions, extensionCount);
+	instance = create_instance(appInfo, layers, extensions);
 
 	setupDevice();
 	dldi.init(instance, dev);

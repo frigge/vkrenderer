@@ -59,6 +59,48 @@ void loadShort(const char *filename,
         exit(EXIT_FAILURE);
     }
 }
+
+ImageType loadRaw(const char *filename,
+             int *       w,
+             int *       h,
+             int *       channels,
+             int         nchannels,
+             void **     data)
+{
+	auto infile = fopen(filename, "rb");
+
+	struct {
+		uint32_t width;
+		uint32_t height;
+		uint8_t channels : 4;
+		uint8_t bytes_per_channel : 4;
+	} header;
+
+	fread(&header, sizeof(header), 1, infile);
+	size_t size = header.width * header.height * header.channels * header.bytes_per_channel;
+	*data = malloc(size);
+	fread(*data,
+	      header.width * header.height,
+	      header.channels * header.bytes_per_channel,
+	      infile);
+
+	*w = header.width;
+	*h = header.height;
+	*channels = header.channels;
+
+	//TODO this restriction can be lifted by manually padding with zeros
+	assert(nchannels == 0 || nchannels == header.channels);
+
+	switch(header.bytes_per_channel) {
+	case 1: return ImageType::BYTE;
+	case 2: return ImageType::SHORT;
+	case 4: return ImageType::FLOAT;
+	default:
+		fprintf(stderr, "unsupported data size: %i\n", header.bytes_per_channel);
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
+}
 }  // namespace
 
 ImageType loadImage(const char *filename,
@@ -68,6 +110,11 @@ ImageType loadImage(const char *filename,
                     int         nchannels,
                     void **     data)
 {
+	size_t len = strlen(filename);
+	
+	if (strstr(filename, ".raw")) {
+		return loadRaw(filename, w, h, channels, nchannels, data);
+	}
 	if (isFloat(filename)) {
 		loadFloat(filename, w, h, channels, nchannels, data);
 		return ImageType::FLOAT;
@@ -79,6 +126,25 @@ ImageType loadImage(const char *filename,
 		loadByte(filename, w, h, channels, nchannels, data);
 		return ImageType::BYTE;
 	}
+}
+
+void writeRaw(const char *filename,
+              const void *data,
+              uint32_t    w,
+              uint32_t    h,
+              uint8_t     channels,
+              uint8_t     bytes_per_channel)
+{
+	auto outfile = fopen(filename, "wb");
+	struct {
+		uint32_t width;
+		uint32_t height;
+		uint8_t channels : 4;
+		uint8_t bytes_per_channel : 4;
+	} header = { w, h, channels, bytes_per_channel};
+	fwrite(&header, sizeof(header), 1, outfile);
+	fwrite(data, bytes_per_channel * channels, w * h, outfile);
+	fclose(outfile);
 }
 
 void writeImage(const char *filename, const float* img, uint32_t w, uint32_t h, uint32_t channels)

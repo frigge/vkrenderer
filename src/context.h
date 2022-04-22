@@ -43,7 +43,7 @@ struct Device
 	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
 	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
 	                                         void *                                      pUserData);
-	Device(const char **extensions, const size_t extentionCount);
+	Device(Array<const char *> extensions);
 	~Device();
 
 	void checkAvailableExtensions();
@@ -70,7 +70,13 @@ struct Device
 
 	VulkanFunctions functions;
 
+	Swapchain swapchain;
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
+
+#ifdef DEBUG
+	hashmap<String, hashset<String>> validation_errors;
+#endif
+	hashset<String>     supportedDeviceExtensions;
 
 	//member data
 	Array<const char *> layers;
@@ -85,6 +91,21 @@ struct Device
 	vk::Device         dev;
 	vk::PhysicalDevice physicalDevice;
 
+	vk::DescriptorPool descriptorPool;
+
+	vk::CommandPool commandPool;
+
+
+	vk::Queue graphicsQueue;
+	vk::Queue computeQueue;
+	vk::Queue presentQueue;
+
+	vk::ApplicationInfo appInfo;
+
+	SimpleVulkanAllocator   simple_allocator;
+	CudaAccessibleAllocator cuda_accessible_allocator;
+	VmaAllocator            vma_allocator;
+
 	uint32_t uboDescriptorCnt{0};
 	uint32_t combinedImageSamplerDescriptorCnt{0};
 	uint32_t storageBufferDescriptorCnt{0};
@@ -92,26 +113,6 @@ struct Device
 	uint32_t storageImageDescriptorCnt{0};
 	uint32_t descriptorSetCnt{0};
 
-	vk::DescriptorPool descriptorPool;
-
-	vk::CommandPool commandPool;
-
-	Swapchain swapchain;
-
-	vk::Queue graphicsQueue;
-	vk::Queue computeQueue;
-	vk::Queue presentQueue;
-
-	SimpleVulkanAllocator   simple_allocator;
-	CudaAccessibleAllocator cuda_accessible_allocator;
-	VmaAllocator            vma_allocator;
-
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
-
-	hashset<String>     supportedDeviceExtensions;
-#ifdef DEBUG
-	hashmap<String, hashset<String>> validation_errors;
-#endif
-	vk::ApplicationInfo appInfo;
 };
