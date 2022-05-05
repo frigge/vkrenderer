@@ -150,8 +150,6 @@ vk::Instance create_instance(vk::ApplicationInfo &appInfo,
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
 
 #ifdef DEBUG
-	layers.add("VK_LAYER_KHRONOS_validation");
-
 	enableInstanceExtension(supportedInstanceExtensions,
 	                        extensions,
 	                        "VK_EXT_debug_utils");
@@ -363,55 +361,6 @@ bool isDeviceSuitable(
 
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-VKAPI_ATTR VkBool32 VKAPI_CALL Device::debugCallback(
-    VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
-    VkDebugUtilsMessageTypeFlagsEXT             messageType,
-    const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
-    void *                                      pUserData)
-{
-#ifdef DEBUG
-	const char *typeString{nullptr};
-	const char *severityString{nullptr};
-
-	switch (messageType) {
-	case VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT:
-		typeString = "General";
-		break;
-	case VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT:
-		typeString = "Validation";
-		break;
-	case VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT:
-		typeString = "Performance";
-		break;
-	default:
-		break;
-	}
-
-	for (int i = 0; i < pCallbackData->objectCount; ++i) {
-		auto *device = (Device*)pUserData;
-		const char *objName = pCallbackData->pObjects[i].pObjectName;
-		if (!objName) continue;
-		if (!device->validation_errors.contains(objName)) {
-			device->validation_errors.insert(objName, {});
-		}
-		device->validation_errors[objName].insert(pCallbackData->pMessage);
-	}
-
-	if (messageSeverity >= DEBUG_LEVEL) {
-			String message;
-			message.resize(1024);
-			message.format("[%s (%s)]: %s\n",
-				   typeString,
-				   pCallbackData->pMessageIdName,
-				   pCallbackData->pMessage);
-			printf("%s\n", message.begin());
-		    std::ofstream log("log", std::ios::out | std::ios::app);
-			log.write(message.begin(), message.size());
-	}
-#endif
-	return VK_FALSE;
-}
-
 Device::Device(Array<const char*> extensions) :
     defaultDeviceIdx(0)
 {
@@ -423,10 +372,6 @@ Device::Device(Array<const char*> extensions) :
 	setupDevice();
 	dldi.init(instance, dev);
 
-#ifdef DEBUG
-	setupDebugCallback();
-#endif
-
 	initAllocator();
 	setupCommandPool();
 }
@@ -435,10 +380,6 @@ Device::~Device()
 {
 	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
 	reset();
-
-#ifdef DEBUG
-	instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
-#endif
 
 	vmaDestroyAllocator(vma_allocator);
 
@@ -580,24 +521,6 @@ void Device::initAllocator()
 	cuda_accessible_allocator.device         = dev;
 	cuda_accessible_allocator.physicalDevice = physicalDevice;
 	cuda_accessible_allocator.dldi           = dldi;
-}
-
-void Device::setupDebugCallback()
-{
-	printf("validation layers enabled, setting up debug callback\n");
-	vk::DebugUtilsMessengerCreateInfoEXT createInfo;
-	createInfo
-	    .setMessageSeverity(vk::DebugUtilsMessageSeverityFlagBitsEXT::eVerbose |
-	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eInfo |
-	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-	                        vk::DebugUtilsMessageSeverityFlagBitsEXT::eError)
-	    .setMessageType(vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
-	                    vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
-	                    vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
-	    .setPfnUserCallback(debugCallback)
-		.setPUserData(this);
-
-	debugMessenger = instance.createDebugUtilsMessengerEXT(createInfo, nullptr, dldi).value;
 }
 
 vk::PresentModeKHR Device::getPresentMode()

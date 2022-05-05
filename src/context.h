@@ -38,11 +38,6 @@ struct SubmissionQueueElement
 
 struct Device
 {
-	static VKAPI_ATTR VkBool32 VKAPI_CALL
-	                           debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
-	                                         VkDebugUtilsMessageTypeFlagsEXT             messageType,
-	                                         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
-	                                         void *                                      pUserData);
 	Device(Array<const char *> extensions);
 	~Device();
 
@@ -73,9 +68,6 @@ struct Device
 	Swapchain swapchain;
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
-#ifdef DEBUG
-	hashmap<String, hashset<String>> validation_errors;
-#endif
 	hashset<String>     supportedDeviceExtensions;
 
 	//member data
