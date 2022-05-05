@@ -145,14 +145,17 @@ void Renderer::waitForLastFrame()
 
 uint32_t Renderer::prepareDraw()
 {
-	auto imageIndex = ctx.dev.acquireNextImageKHR(
-	    *ctx.swapchain.swapchain,
-	    ~0u,
-	    submissionQueueElements[currentFrame].waitSemaphore,
-	    nullptr);
+	uint32_t imageIndex = 2;
+	while (imageIndex > 1) {
+		imageIndex = ctx.dev.acquireNextImageKHR(
+			*ctx.swapchain.swapchain,
+			~0u,
+			submissionQueueElements[currentFrame].waitSemaphore,
+			nullptr).value;
+	}
 
 	waitForLastFrame();
-	return imageIndex.value;
+	return imageIndex;
 }
 
 void Renderer::waitIdle()
