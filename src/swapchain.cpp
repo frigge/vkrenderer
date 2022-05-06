@@ -74,6 +74,10 @@ void Swapchain::setup(Device &device)
 	auto presentMode = device.getPresentMode();
 
 	uint32_t imageCount = details.capabilities.minImageCount;
+	printf("Min Swapchain image count limits : [%i ... %i]\n",
+	       details.capabilities.minImageCount,
+	       details.capabilities.maxImageCount);
+
 	if (details.capabilities.maxImageCount > 0 &&
 	    imageCount > details.capabilities.maxImageCount) {
 		imageCount = details.capabilities.maxImageCount;

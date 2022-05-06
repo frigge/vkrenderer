@@ -183,7 +183,7 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 
 void RenderPass::setupFramebuffers(Device &device)
 {
-	int swapchainImageCnt = min(device.swapchain.images.size(), 2);
+	int swapchainImageCnt = std::min(device.swapchain.images.size(), 2ul);
 	int attachmentCnt = framebufferOutputs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 
 	for (int i = 0; i < swapchainImageCnt; ++i) {

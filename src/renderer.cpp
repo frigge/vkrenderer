@@ -6,6 +6,8 @@
 #include "vulkan_include.h"
 #include "renderer.h"
 
+int Renderer::MAX_FRAMES_IN_FLIGHT = 2;
+
 Renderer::Renderer(Array<const char*> extensions) : 
 	ctx(extensions) 
 {
@@ -27,6 +29,8 @@ Renderer::~Renderer()
 
 void Renderer::init()
 {
+	MAX_FRAMES_IN_FLIGHT =
+	    std::min(MAX_FRAMES_IN_FLIGHT, int(ctx.swapchain.images.size()));
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		submissionQueueElements.add({});
 		auto &element           = submissionQueueElements.last();
