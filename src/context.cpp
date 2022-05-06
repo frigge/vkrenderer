@@ -634,7 +634,7 @@ void Device::setupDescriptorPool()
 		vk::DescriptorPoolCreateInfo poolInfo;
 		poolInfo.setPoolSizeCount(poolSize.size())
 		    .setPPoolSizes(poolSize.begin());
-		poolInfo.setMaxSets(swapchain.images.size() * descriptorSetCnt);
+		poolInfo.setMaxSets(min(swapchain.images.size(), 2) * descriptorSetCnt);
 		descriptorPool = dev.createDescriptorPool(poolInfo).value;
 	}
 }
