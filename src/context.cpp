@@ -1,6 +1,7 @@
 #include <vulkan/vulkan_core.h>
 #include <string>
 #include <fstream>
+#include <algorithm>
 
 #include "glm_include.h"
 
@@ -634,7 +635,7 @@ void Device::setupDescriptorPool()
 		vk::DescriptorPoolCreateInfo poolInfo;
 		poolInfo.setPoolSizeCount(poolSize.size())
 		    .setPPoolSizes(poolSize.begin());
-		poolInfo.setMaxSets(std::min(swapchain.images.size(), 2ul) * descriptorSetCnt);
+		poolInfo.setMaxSets(std::min(swapchain.images.size(), size_t(2)) * descriptorSetCnt);
 		descriptorPool = dev.createDescriptorPool(poolInfo).value;
 	}
 }
