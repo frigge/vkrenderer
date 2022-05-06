@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "context.h"
 
 #include "swapchain.h"
@@ -97,7 +98,6 @@ void Swapchain::setup(Device &device)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
 
-	printf("creating swapchain with %u images\n", imageCount);
 	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface)) {
 		fprintf(stderr, "getSurfaceSupportKHR failed\n");
 		assert(false);
@@ -115,8 +115,11 @@ void Swapchain::setup(Device &device)
 	                        &imageCount,
 	                        (VkImage *)images.begin());
 
-	for (auto img : images) {
+	printf("created swapchain with %u images\n", imageCount);
+
+	for (uint32_t i = 0; i < std::min(imageCount, 2u); ++i) {
 		vk::ImageViewCreateInfo createInfo;
+		auto &img = images[i];
 		createInfo.setImage(img)
 		    .setViewType(vk::ImageViewType::e2D)
 		    .setFormat(format.format)
