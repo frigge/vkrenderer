@@ -98,7 +98,7 @@ void Swapchain::setup(Device &device)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
 
-	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface)) {
+	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface).value) {
 		fprintf(stderr, "getSurfaceSupportKHR failed\n");
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -125,6 +125,6 @@ void Swapchain::setup(Device &device)
 		    .setFormat(format.format)
 		    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
 
-		views.add(device.dev.createImageViewUnique(createInfo));
+		views.add(device.dev.createImageViewUnique(createInfo).value);
 	}
 }

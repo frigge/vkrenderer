@@ -295,8 +295,8 @@ void DescriptorSet::init(Device &device)
 {
 	setupDescriptorSetLayout(device);
 
-	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)));
-	samplers.add(device.dev.createSamplerUnique(depthSampler()));
+	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)).value);
+	samplers.add(device.dev.createSamplerUnique(depthSampler()).value);
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
