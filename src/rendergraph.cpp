@@ -945,6 +945,8 @@ void PipelineNode::initAsGraphicsPipeline(Graph *graph, Renderer *renderer)
 						size = sizeof(float) * 4;
 					} else if (format == vk::Format::eR32G32Sfloat) {
 						size = sizeof(float) * 2;
+					} else if (format == vk::Format::eR16G16Sfloat) {
+						size = sizeof(uint16_t) * 2;
 					}
 					pipeline.addVertexAttribute(binding, format, stride);
 					stride += size;
