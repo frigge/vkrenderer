@@ -123,7 +123,7 @@ vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount, b
 	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
 	//}
 
-	return device.createImageView(viewInfo);
+	return device.createImageView(viewInfo).value;
 }
 
 // TODO duplicate code
@@ -180,7 +180,7 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
 	//}
 
-	return device.createImageViewUnique(viewInfo);
+	return device.createImageViewUnique(viewInfo).value;
 }
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)

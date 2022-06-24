@@ -209,6 +209,6 @@ void RenderPass::setupFramebuffers(Device &device)
 		    .setLayers(layers);
 
 		framebuffer.fbs.add(
-		    device.dev.createFramebufferUnique(framebufferInfo));
+		    device.dev.createFramebufferUnique(framebufferInfo).value);
 	}
 }

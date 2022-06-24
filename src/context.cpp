@@ -79,7 +79,7 @@ vk::PhysicalDevice findPhysicalDevice(
     vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures)
 {
 	std::vector<vk::PhysicalDevice> devices =
-	    instance.enumeratePhysicalDevices();
+	    instance.enumeratePhysicalDevices().value;
 
 	if (devices.empty()) {
 		fprintf(stderr, "No GPU with Vulkan support available\n");
