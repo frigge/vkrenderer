@@ -200,8 +200,13 @@ void DescriptorSet::addTextureBinding(Device &             device,
                                       vk::ShaderStageFlags shaderStages,
                                       bool                 depth)
 {
-	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
-	device.combinedImageSamplerDescriptorCnt += images_.size();
+	uint32_t maxSamplers = device.physicalDevice.getProperties()
+		.limits.maxPerStageDescriptorSamplers;
+
+	auto imageCnt = std::min(uint32_t(images_.size()), maxSamplers);
+	auto cnt = imageCnt / Renderer::MAX_FRAMES_IN_FLIGHT;
+
+	device.combinedImageSamplerDescriptorCnt += imageCnt;
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
@@ -209,7 +214,10 @@ void DescriptorSet::addTextureBinding(Device &             device,
 	                 uint32_t(cnt),
 	                 depth});
 
-	for (const auto &img : images_) images.add(img);
+	for (uint32_t i = 0; i < imageCnt; ++i) {
+		const auto &img = images_[i];
+		images.add(img);
+	}
 }
 
 void DescriptorSet::addStorageImageBinding(Device &             device,
