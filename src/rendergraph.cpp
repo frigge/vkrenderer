@@ -524,6 +524,8 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              uint32_t          setIdx,
                              uint32_t          i)
 {
+	// TODO if this descriptorSetNode binds more textures than possible, we have
+	// to iterate through them and bind them individually
 	cmd.bindDescriptorSets(pipeline->bindPoint,
 	                       pipeline->pipelineLayout,
 	                       setIdx,

@@ -59,4 +59,6 @@ struct DescriptorSet
 	Array<vk::DescriptorSet>      sets;
 
 	Array<Descriptor> descriptors;
+
+	uint32_t bindingOffset{0};
 };
