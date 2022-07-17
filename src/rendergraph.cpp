@@ -1687,7 +1687,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	// so they're usually referenced in the output pipeline and used at
 	// the end of a frame.
 	auto &lastPass = graph.renderPassNodes[e.queue.last()];
-	if (!lastPass.pipelines.empty()) {
+	if (!lastPass.pipelines.empty() && lastPass.name == "imgui/imgui") {
 		auto  outputPipelineIdx  = lastPass.pipelines[0];
 		auto &outputPipelineNode = graph.pipelineNodes[outputPipelineIdx];
 		for (uint32_t i = 0; i < graph.descriptorSetNodes.size(); ++i) {
@@ -1710,7 +1710,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 	for (uint32_t i = 0; i < graph.imageUsages.size(); ++i) {
 		for (uint32_t j = 0; j < graph.imageUsages[i].size(); ++j) {
 			auto       currentUsage = graph.imageUsages[i][j];
-			ImageUsage lastUsage;
+			ImageUsage lastUsage = {~0u, ~0u};
 			if (j == 0) {
 				lastUsage                         = graph.imageUsages[i].last();
 				graph.imageNodes[i].initialLayout = lastUsage.neededLayout;
