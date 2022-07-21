@@ -1,5 +1,6 @@
 #pragma once
 
+#include "vulkan_include.h"
 #include "buffer.h"
 #include "image.h"
 #include "accelerationstructure.h"
@@ -9,7 +10,6 @@
 #include "hashmap.h"
 #include "ordered_hashmap.h"
 #include "list.h"
-#include "stack.h"
 
 //TODO: move resources entirely to the renderer to make the whole
 //rendergraph a lightweight representation of a potential rendering
@@ -34,6 +34,11 @@ void uploadTexture(Renderer *renderer,
                    Texture & tx,
                    Image &   img,
                    bool      compute_mipmaps = true);
+
+void downloadTexture(Renderer *renderer,
+                     Texture & tx,
+                     Image &   img);
+
 void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
 struct Node
@@ -63,7 +68,7 @@ struct AccelerationStructureNode : Node
 
 	Array<vk::GeometryNV> geometry;
 
-	std::vector<vk::AccelerationStructureNV> topLevelRefs;
+	Array<vk::AccelerationStructureNV> topLevelRefs;
 
 	uint32_t asset{~0u};
 };
@@ -103,17 +108,18 @@ struct DescriptorSetNode : Node
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
+	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
-	std::vector<Descriptor>    descriptors;
+	uint32_t                   usage_cnt{0};
+	Array<Descriptor>          descriptors;
 	Array<ImageViewMeta>       imageViewMeta;
 	Array<vk::UniqueImageView> uniqueViews;
 };
 
 struct VertexAttributeNode : Node
 {
-	uint32_t                size{0};
-	std::vector<vk::Format> formats;
-	uint32_t                bufferIdx;
+	Array<vk::Format> formats;
+	uint32_t          bufferIdx;
 };
 
 struct SamplerNode : Node
@@ -123,6 +129,16 @@ struct SamplerNode : Node
 struct ImageNode : Node
 {
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
+
+	void createArrayElement(Graph *                 graph,
+	                        Renderer *              renderer,
+	                        uint32_t                width,
+	                        uint32_t                height,
+	                        uint32_t                depth,
+	                        uint32_t                i,
+	                        vk::ImageAspectFlagBits imageAspect,
+	                        bool                    setLayout,
+	                        bool                    depthImage);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
 	uint32_t        width{0};
@@ -130,6 +146,7 @@ struct ImageNode : Node
 	uint32_t        depth{1};
 	uint32_t        levels{1};
 	uint32_t        array_size{1};
+	uint32_t        layers{1};
 	uint32_t        renderPassIdx{~0u}; //in case it is used as an output
 	vk::Format      format;
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
@@ -143,10 +160,9 @@ struct ImageNode : Node
 		RENDERPASS
 	};
 
-
 	InheritResolution inherit_swapchain_resolution{NONE};
 	bool              per_swapchain_image{false};
-	bool              cuda_visible{false};
+	bool              cube{false};
 };
 
 struct RenderPassNode;
@@ -167,33 +183,40 @@ struct AssetNode : Node
 	                       Buffer &        buffer)
 	{
 		if (!data.size()) return;
-		StagingBuffer stagingBuffer(
-		    VmaBufferAllocation{renderer->ctx.vma_allocator},
-		    data.size() * sizeof(T));
+		size_t size = data.size() * sizeof(T);
+		Buffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		                     size,
+		                     vk::BufferUsageFlagBits::eTransferSrc,
+		                     HostVisible::flags);
 
 		{
 			BufferMapper mapper(stagingBuffer);
-			std::memcpy(mapper.data, data.begin(), buffer.info.size);
+			std::memcpy(mapper.data, data.begin(), size);
 		}
 
 		{
 			OneShotCommandBuffer cmd{renderer->ctx.dev,
 			                         renderer->ctx.commandPool,
 			                         renderer->ctx.graphicsQueue};
-			copyBuffer(cmd.cmd, stagingBuffer.ref, buffer.ref);
+			cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
+			                   buffer.ref.vkbuffer,
+			                   {{0, 0, size}});
 		}
 	}
 
-	std::vector<uint32_t> vertexAttributes;
+	Array<uint32_t> vertexAttributes;
 
+	//TODO this really should vanish from the rendergraph completely.
+	//only acceleration structures reference this still. Need to find a way
+	//to get rid of that.
 	geometryloader::Scene objects;
-	uint32_t              indexBufferIdx;
-	uint32_t              transformationBufferIdx;
-	vk::IndexType         indexType{vk::IndexType::eUint32};
 
-	// TODO move all Buffers to BufferNodes to make it more consistent
-	uint32_t indirectBufferIdx;
-	uint32_t objectCount{1};
+	vk::IndexType         indexType{vk::IndexType::eUint32};
+	uint32_t              objectCount{1};
+
+	uint32_t transformationBufferIdx{~0u};
+	uint32_t indexBufferIdx{~0u};
+	uint32_t indirectBufferIdx{~0u};
 };
 
 struct ShaderNode : Node
@@ -203,13 +226,6 @@ struct ShaderNode : Node
 	uint32_t idx{~0u};
 
 	String byteCodeFileName;
-};
-
-enum class BufferType
-{
-	None,
-	Uniform,
-	Storage
 };
 
 struct BufferNode : Node
@@ -232,39 +248,12 @@ struct BufferNode : Node
 struct PipelineNode : Node
 {
 	void init(Graph *graph, Renderer *renderer);
-	void execute(Graph *           graph,
-	             Renderer *        renderer,
-	             uint32_t          i,
-	             vk::CommandBuffer cmd,
-	             uint32_t          width,
-	             uint32_t          height);
-
-	void executeGraphics(Graph *           graph,
-	                     Renderer *        renderer,
-	                     uint32_t          i,
-	                     vk::CommandBuffer cmd);
-
-	void executeCompute(Graph *           graph,
-	                    Renderer *        renderer,
-	                    uint32_t          i,
-	                    vk::CommandBuffer cmd);
-
-	void executeRaytracing(Graph *           graph,
-	                       Renderer *        renderer,
-	                       uint32_t          i,
-	                       vk::CommandBuffer cmd);
 
 	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
 	void initAsComputePipeline(Graph *graph, Renderer *renderer);
 	bool initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
 
 	void create(Graph *graph, Renderer *renderer);
-
-	void bindData(Graph *           graph,
-	              Renderer *        renderer,
-	              AssetNode &       assetNode,
-	              uint32_t          i,
-	              vk::CommandBuffer cmd);
 
 	void bindDescriptorSets(Graph *           graph,
 	                        Renderer *        renderer,
@@ -288,9 +277,9 @@ struct PipelineNode : Node
 		vk::ShaderStageFlags shaderStages;
 	};
 
-	std::vector<uint32_t>         assets;
-	std::vector<PushConstantDesc> pushConstants;
-	std::vector<uint32_t>         descriptorSets;
+	Array<uint32_t>         assets;
+	Array<PushConstantDesc> pushConstants;
+	Array<uint32_t>         descriptorSets;
 
 	struct ShaderInfo
 	{
@@ -311,7 +300,9 @@ struct PipelineNode : Node
 	size_t missShaderOffset{0};
 	size_t hitShaderOffset{0};
 
-	vk::PolygonMode polygonMode;
+	vk::PrimitiveTopology topology{vk::PrimitiveTopology::eTriangleList};
+	vk::PolygonMode       polygonMode{vk::PolygonMode::eFill};
+	vk::CullModeFlagBits  cullMode{vk::CullModeFlagBits::eNone};
 
 	float lineWidth{1};
 	bool  enabled{true};
@@ -326,21 +317,19 @@ struct RenderPassNode : Node
 	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
 	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
 
-	void fillCommandBuffer(Graph *graph, Renderer *renderer, uint32_t i);
-
 	void enable(Graph &graph, Renderer &renderer, bool enable);
-
-	void defaultDraw(Graph *graph, Renderer *renderer, uint32_t i);
 
 	void buildDependencyList(
 	    Graph *                                graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	std::vector<uint32_t> outputs;
-	bool                  depth{false};
-	uint32_t              depthImageIdx{~0u};
-	std::vector<uint32_t> pipelines;
-	Array<uint32_t>       dependencies;
+	void addOutput(Graph &graph, uint32_t imageNodeIdx, uint32_t mipLevel);
+
+	Array<uint32_t> outputs;
+	Array<uint32_t> outputMipLevels;
+	uint32_t        depthImageIdx{~0u};
+	Array<uint32_t> pipelines;
+	Array<uint32_t> dependencies;
 
 	struct TransitionInfo
 	{
@@ -354,10 +343,9 @@ struct RenderPassNode : Node
 	Array<TransitionInfo>      post_transitions;
 	Array<vk::UniqueImageView> uniqueViews;
 
-	bool customDraw = false;
-
 	uint32_t width{~0u};
 	uint32_t height{~0u};
+	uint32_t idx{~0u};
 	bool     inherit_swapchain_resolution{true};
 	bool     enabled{true};
 
@@ -383,7 +371,6 @@ struct Graph
 {
 	Graph();
 	void configureRenderer(Renderer *renderer);
-	void fillCommandBuffers(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 
 	void buildDependencyList();

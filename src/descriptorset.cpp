@@ -1,7 +1,6 @@
 #include "renderer.h"
 #include "descriptorset.h"
 
-//@EXERCISE_FN 07
 size_t totalDescriptorSetBindings(const DescriptorSet *set)
 {
 	return (set->images.size() + set->buffers.size() +
@@ -9,12 +8,9 @@ size_t totalDescriptorSetBindings(const DescriptorSet *set)
 		Renderer::MAX_FRAMES_IN_FLIGHT;
 }
 
-//@EXERCISE_METHOD 07
 DescriptorSet::DescriptorSet(Device &device) :
 	dev(device.dev)
 {
-	//we need the the total amount of descriptorSets to create a
-	//DescriptorPool.
 	device.descriptorSetCnt++;
 }
 
@@ -54,31 +50,20 @@ DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 	return *this;
 }
 
-//@EXERCISE_METHOD 07
-//Think of the DescriptorSetLayout as a struct definition. It just
-//describes the layout of the DescriptorSet. So for each descriptor,
-//the binding (used to access it in the shader), the type (texture,
-//uniform buffer, etc.), the count (for arrays) and the shader stage
-//in which you want to use it, are specified.
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
-	//if there are no bindings, there is nothing to do
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
 
 	Array<vk::DescriptorSetLayoutBinding> bindings;
 
 	for (const auto &descriptor : descriptors) {
-		//TODO add a vk::DescriptorSetLayoutBinding to the bindings
-		//Array and set the informtation mentioned above
-		//@EXERCISE
 		bindings.add({});
 		bindings.last()
 		    .setBinding(descriptor.binding)
 		    .setDescriptorType(descriptor.type)
 		    .setDescriptorCount(descriptor.count)
 		    .setStageFlags(descriptor.shaderStages);
-		//<==
 	}
 
 	if (!bindings.empty()) {
@@ -86,20 +71,32 @@ void DescriptorSet::setupDescriptorSetLayout(Device &device)
 		layoutInfo.setBindingCount(bindings.size())
 		    .setPBindings(bindings.begin());
 
-		layout = device.dev.createDescriptorSetLayoutUnique(layoutInfo);
+		layout = device.dev.createDescriptorSetLayoutUnique(layoutInfo).value;
 	}
 }
 
-//@EXERCISE_FN 07
-vk::SamplerCreateInfo defaultSampler()
+vk::SamplerCreateInfo defaultSampler(vk::Filter filter)
 {
 	vk::SamplerCreateInfo samplerInfo;
-	//The sampler is what enables us to query values from a
-	//texture. For now we will just use one sampler for everythin.
-	//TODO configure the sampler to use bilinear sampling, to repeat
-	//in u and v direction and clamp in w direction.
-	//@EXERCISE
 	samplerInfo.setCompareOp(vk::CompareOp::eAlways)
+		.setMagFilter(filter)
+		.setMinFilter(filter)
+		.setMipmapMode(vk::SamplerMipmapMode::eLinear)
+		.setAddressModeU(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeV(vk::SamplerAddressMode::eRepeat)
+		.setAddressModeW(vk::SamplerAddressMode::eClampToEdge)
+		.setMaxAnisotropy(1.0f)
+		.setMaxLod(12.0f)
+		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
+
+	return samplerInfo;
+}
+
+vk::SamplerCreateInfo depthSampler()
+{
+	vk::SamplerCreateInfo samplerInfo;
+	samplerInfo.setCompareOp(vk::CompareOp::eLess)
+		.setCompareEnable(true)
 		.setMagFilter(vk::Filter::eLinear)
 		.setMinFilter(vk::Filter::eLinear)
 		.setMipmapMode(vk::SamplerMipmapMode::eNearest)
@@ -109,17 +106,10 @@ vk::SamplerCreateInfo defaultSampler()
 		.setMaxAnisotropy(1.0f)
 		.setMaxLod(12.0f)
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
-	// <==
 
 	return samplerInfo;
 }
 
-//@EXERCISE_METHOD 07
-//Here we connect the descriptors to the actual data
-//they are referencing, e.g. which image is the texture in the shader
-//referencing etc. In the add*Binding methods, we gathered all the
-//necessary information. Now we apply this information to the
-//DescriptorSet.
 void DescriptorSet::updateDescriptorSets(Device &device)
 {
 	Array<vk::WriteDescriptorSet> descriptorWrites;
@@ -133,50 +123,28 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	Array<vk::WriteDescriptorSetAccelerationStructureNV> accelInfos;
 	accelInfos.resize(accelerationStructures.size());
 
-	//there is only one sampler
-	auto &sampler = *samplers.last();
+	auto &defaultSampler = *samplers[0];
+	auto &depthSampler   = *samplers[1];
 	for (const auto &descriptor : descriptors) {
-		//there are usually two copies. As always, one for the frame
-		//that is currently being rendered and one that is prepared
-		//for rendering. The data we want to connect has just as many
-		//copies for the very same reason
 		for (uint32_t i = 0; i < sets.size(); ++i) {
 			vk::WriteDescriptorSet desc;
-			//TODO specify the set, binding, type and count of this descriptor
-			//@EXERCISE
 			desc.setDstSet(sets[i])
 			    .setDstBinding(descriptor.binding)
 			    .setDescriptorType(descriptor.type)
 			    .setDescriptorCount(descriptor.count);
-			//<==
 
-			//offset into the stored list of buffers/images
 			uint32_t offset = descriptor.first + (descriptor.count * i);
 			for (uint32_t j = 0; j < descriptor.count; ++j) {
 				switch (descriptor.type) {
 				case vk::DescriptorType::eUniformBuffer:
 				case vk::DescriptorType::eStorageBuffer: {
-					//TODO set the (offset+j)th buffer stored in
-					//"buffers" and the range for the (offset+j)th
-					//bufferInfos element.
-					//@EXERCISE
 					bufferInfos[offset + j]
 					    .setBuffer(buffers[offset + j].vkbuffer)
 					    .setRange(buffers[offset + j].size)
 					    .setOffset(0);
-					//<==
 					break;
 				}
 				case vk::DescriptorType::eAccelerationStructureNV: {
-					//things work a little different for extensions
-					//because VkWriteDescriptorSet has no
-					//"pAccelerationStructureInfo" so we have to chain
-					//the acceleration structures individually to the
-					//"pNext" pointer of the
-					//VkWriteDescriptorSet. This is a common pattern
-					//for extensions in vulkan and the reason pretty
-					//much every structure in vulkan has a next
-					//pointer.
 					accelInfos[offset + j]
 					    .setPAccelerationStructures(
 					        &accelerationStructures[offset + j])
@@ -189,43 +157,23 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 					break;
 				}
 				case vk::DescriptorType::eStorageImage: {
-					//TODO set the (offset+j)th imageView as found in
-					//"images" for the (offset+j)th imageInfos
-					//element.  For imageInfos, you have to specify
-					//the imageLayout as well. We always want to
-					//access storageImages in the general layout.
-					//@EXERCISE
 					imageInfos[offset + j]
 					    .setImageView(images[offset + j])
 					    .setImageLayout(vk::ImageLayout::eGeneral);
-					//<==
 					break;
 				}
 				case vk::DescriptorType::eCombinedImageSampler: {
-					//TODO set the (offset+j)th imageView as found in
-					//"images" for the (offset+j)th imageInfos
-					//element.  For imageInfos, you have to specify
-					//the imageLayout as well. We always want to
-					//access sampled images (textures) in the optimal
-					//layout for readonly access from shaders.
-					//@EXERCISE
 					imageInfos[offset + j]
-					    .setSampler(sampler)
+					    .setSampler(descriptor.depth ? depthSampler
+					                                 : defaultSampler)
 					    .setImageView(images[offset + j])
 					    .setImageLayout(
-					        vk::ImageLayout::eShaderReadOnlyOptimal);
-					//<==
+					        vk::ImageLayout::eGeneral);
 					break;
 				}
 				default: break;
 				}
 
-				//here we add the respective bufferInfos and
-				//imageInfos structures to the
-				//vk::WriteDescriptorSet. Since it takes a pointer, we
-				//had to store all the bufferInfos and imageInfos in a
-				//big list, so that the memory doesn't vanish before
-				//we had a chance to update the actual DescriptorSet.
 				switch (descriptor.type) {
 				case vk::DescriptorType::eUniformBuffer:
 				case vk::DescriptorType::eStorageBuffer: {
@@ -243,31 +191,37 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 			}
 		}
 	}
-	//TODO perform the actual update (device.dev.updateDescriptorSet)
-	//passing in all the descriptorWrites.
-	//@EXERCISE
 	device.dev.updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.begin(), 0, nullptr);
-	//<==
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> images_,
-                                      vk::ShaderStageFlags shaderStages)
+                                      vk::ShaderStageFlags shaderStages,
+                                      bool                 depth)
 {
-	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
-	device.combinedImageSamplerDescriptorCnt += images_.size();
+	uint32_t maxSamplers = device.physicalDevice.getProperties()
+		.limits.maxPerStageDescriptorSamplers;
+
+	auto imageCnt = images_.size();
+	auto cnt = std::min(uint32_t(imageCnt / Renderer::MAX_FRAMES_IN_FLIGHT),
+	                    maxSamplers);
+	imageCnt *= Renderer::MAX_FRAMES_IN_FLIGHT;
+
+	device.combinedImageSamplerDescriptorCnt += imageCnt;
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
-	                 uint32_t(descriptors.size()),
+	                 bindingOffset++,
 	                 uint32_t(images.size()),
-	                 uint32_t(cnt)});
+	                 uint32_t(cnt),
+	                 depth});
 
-	for (const auto &img : images_) images.add(img);
+	for (uint32_t i = 0; i < imageCnt; ++i) {
+		const auto &img = images_[i];
+		images.add(img);
+	}
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::addStorageImageBinding(Device &             device,
                                            Array<vk::ImageView> images_,
                                            vk::ShaderStageFlags shaderStages)
@@ -276,14 +230,13 @@ void DescriptorSet::addStorageImageBinding(Device &             device,
 	device.storageImageDescriptorCnt += images_.size();
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
-	                 uint32_t(descriptors.size()),
+	                 bindingOffset++,
 	                 uint32_t(images.size()),
 	                 uint32_t(cnt)});
 
 	for (const auto &img : images_) images.add(img);
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::addUniformBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
@@ -292,13 +245,12 @@ void DescriptorSet::addUniformBufferBinding(Device &                device,
 	device.uboDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eUniformBuffer,
 	                       shaderStages,
-	                       uint32_t(descriptors.size()),
+						   bindingOffset++,
 	                       uint32_t(buffers.size()),
 	                       uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::addStorageBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
@@ -307,23 +259,22 @@ void DescriptorSet::addStorageBufferBinding(Device &                device,
 	device.storageBufferDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eStorageBuffer,
 	                 shaderStages,
-	                 uint32_t(descriptors.size()),
+					 bindingOffset++,
 	                 uint32_t(buffers.size()),
 	                 uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::addAccelerationStructureBinding(
-    Device &                                        device,
-    const std::vector<vk::AccelerationStructureNV> &accelStructs,
-    vk::ShaderStageFlags                            shaderStages)
+    Device &                                  device,
+    const Array<vk::AccelerationStructureNV> &accelStructs,
+    vk::ShaderStageFlags                      shaderStages)
 {
 	auto cnt = accelStructs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	device.accelerationStructureDescriptorCnt += accelStructs.size();
 	descriptors.add({vk::DescriptorType::eAccelerationStructureNV,
 	                 shaderStages,
-	                 uint32_t(descriptors.size()),
+					 bindingOffset++,
 	                 uint32_t(accelerationStructures.size()),
 	                 uint32_t(cnt)});
 	for (const auto &accel : accelStructs) {
@@ -331,40 +282,31 @@ void DescriptorSet::addAccelerationStructureBinding(
 	}
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::allocateDescriptorSets(Device &device)
 {
 	Array<vk::DescriptorSetLayout> layouts;
-	//We want one descriptor set per swapchain image, since we may
-	//want to render one or more frames at the same time. Since they
-	//both have the same layout, we simply make copies of the same
-	//one.
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		layouts.add(*layout);
 	}
 
 	vk::DescriptorSetAllocateInfo allocInfo;
 
-	//As alyways, we have two of everything for working on one thing
-	//while rendering the other thing.
-	//TODO fill the allocInfo and allocate the DescriptorSets. Set
-	//the pool, the amount of descriptorSets we want tow create and
-	//the layouts. Store the resulting sets in "descriptorSets".
-	//@EXERCISE
 	allocInfo.setDescriptorPool(device.descriptorPool)
 	    .setDescriptorSetCount(Renderer::MAX_FRAMES_IN_FLIGHT)
 	    .setPSetLayouts(layouts.begin());
 
-	sets = device.dev.allocateDescriptorSets(allocInfo);
+	sets.resize(Renderer::MAX_FRAMES_IN_FLIGHT);
+	vkAllocateDescriptorSets((VkDevice)device.dev,
+	                         (VkDescriptorSetAllocateInfo *)&allocInfo,
+	                         (VkDescriptorSet *)sets.begin());
 }
 
-//@EXERCISE_METHOD 07
 void DescriptorSet::init(Device &device)
 {
 	setupDescriptorSetLayout(device);
 
-	//we use just one bilinear sampler for everything
-	samplers.add(device.dev.createSamplerUnique(defaultSampler()));
+	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)).value);
+	samplers.add(device.dev.createSamplerUnique(depthSampler()).value);
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;

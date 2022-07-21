@@ -2,15 +2,12 @@
 #include "vulkan_include.h"
 #include "vkallocator.h"
 
+//TODO we should introduce a BufferRange struct as well with (Buffer(Ref?), offset, size)
 struct BufferRef
 {
 	vk::Buffer vkbuffer;
 	size_t     size;
 };
-
-void copyBuffer(vk::CommandBuffer cmd,
-                BufferRef         srcBuffer,
-                BufferRef         dstBuffer);
 
 struct Buffer;
 template<typename Allocation>
@@ -19,6 +16,8 @@ struct set_buffer_allocation_helper
 	static void set(Allocation allocation, Buffer &buffer);
 };
 
+struct Image;
+//TODO inherit from BufferRef to make accessing the vkbuffer a little less awkward
 struct Buffer
 {
 	Buffer() = default;
@@ -66,8 +65,11 @@ struct Buffer
 		vma_allocation.resize(ref.vkbuffer, newsize);
 	}
 
+	//TODO map, unmap and memoryBarrier should be members of BufferRef
 	void *map();
 	void  unmap();
+
+	void copyToImage(vk::CommandBuffer cmd, const Image &image) const;
 
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =
@@ -80,20 +82,6 @@ struct Buffer
 
 	CudaAccessibleBufferAllocation cuda_visible_allocation{nullptr};
 	VmaBufferAllocation      vma_allocation{nullptr};
-};
-
-struct StagingBuffer : Buffer
-{
-	template<typename Allocator>
-	StagingBuffer(Allocator allocator,
-	              size_t    size,
-	              VkFlags   memoryProperties = HostVisible::flags) :
-	    Buffer(allocator,
-	           size,
-	           vk::BufferUsageFlagBits::eTransferSrc,
-	           memoryProperties)
-	{
-	}
 };
 
 struct BufferMapper
@@ -181,17 +169,20 @@ struct CommandBuffer
 	CommandBuffer &operator=(CommandBuffer &&other);
 	void destroy();
 
+	void reset();
+
 	void begin(vk::CommandBufferBeginInfo beginInfo = {
 	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
 	void end();
-	void submit();
+	void submit(vk::Fence fence = nullptr);
 	void wait();
 
 	vk::Device        device;
 	vk::CommandPool   pool;
 	vk::CommandBuffer cmd;
 	vk::Queue         queue;
+    bool              initialized = false;
 };
 
 struct OneShotCommandBuffer : CommandBuffer

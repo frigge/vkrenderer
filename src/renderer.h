@@ -17,23 +17,22 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(const char **extensions, const size_t extCount);
 	Renderer(Array<String> const &instanceExtensions, vk::PhysicalDeviceFeatures& deviceFeatures);
 	~Renderer();
 	
 	void init();
-	void resize();
 
-	void draw(RenderQueueElement &queue);
+	bool draw(RenderQueueElement &queue);
 	void executeQueue(vk::CommandBuffer         cmd,
 	                  const RenderQueueElement &queue);
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
 	uint32_t prepareDraw();
-	void     present(uint32_t imageIndex);
+	bool     present(uint32_t imageIndex);
 
 	void waitForLastFrame();
+	void waitIdle();
 
 	Device ctx;
 
@@ -46,6 +45,7 @@ struct Renderer
 
 	Array<SubmissionQueueElement> submissionQueueElements;
 
-	static const int MAX_FRAMES_IN_FLIGHT{2};
 	uint32_t currentFrame{0};
+
+	static int MAX_FRAMES_IN_FLIGHT;
 };

@@ -90,6 +90,7 @@ if (WIN32)
   endif()
 endif()
 
+set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
 if (WITH_CUDA)
   set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ${MT_CUDA_USE_SEPARABLE_COMPILATION})
   target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES} cudart.lib)

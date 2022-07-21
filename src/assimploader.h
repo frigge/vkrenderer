@@ -9,9 +9,9 @@
 #include "glm_include.h"
 #endif //__GNUC__
 
-#include <vector>
 #include "hashmap.h"
 #include "str.h"
+#include "vec.h"
 
 struct VertexData
 {
@@ -35,6 +35,7 @@ struct MeshData
 	Array<uint32_t>  triangleCnt;
 	Array<String>    names;
 	Array<glm::mat4> transformations;
+	Array<BBox>		 boundingBoxes;
 };
 
 struct PBRTextureFileNames
@@ -42,8 +43,8 @@ struct PBRTextureFileNames
 	String albedo;
 	String specular;
 	String roughness;
-	String emit;
 	String normal;
+	String emit;
 };
 
 struct Meshes

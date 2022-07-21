@@ -1,50 +1,52 @@
-#include "debug_helper.h"
+#include <algorithm>
 #include "context.h"
 
-void Swapchain::reset()
+#include "swapchain.h"
+
+void Swapchain::reset(Device &device)
 {
 	swapchain.reset();
 	images.clear();
 	views.clear();
 }
 
-//@EXERCISE_METHOD 04
 bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
                              vk::SurfaceKHR     surface)
 {
-	//TODO fill the SwapchainSupportDetails structure found in lib/vkrenderer/swapchain.h
-	//with information queried from Vulkan
-	//@EXERCISE 
 	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
 	    physicalDevice,
 	    surface,
 	    (VkSurfaceCapabilitiesKHR *)&details.capabilities);
 
-	details.formats = physicalDevice.getSurfaceFormatsKHR(surface);
-	details.presentModes =
-	    physicalDevice.getSurfacePresentModesKHR(surface);
+	uint32_t cnt;
+	vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &cnt, nullptr);
+	details.formats.resize(cnt);
+	vkGetPhysicalDeviceSurfaceFormatsKHR(
+	    (VkPhysicalDevice)physicalDevice,
+	    (VkSurfaceKHR)surface,
+	    &cnt,
+	    (VkSurfaceFormatKHR *)details.formats.begin());
+
+	vkGetPhysicalDeviceSurfacePresentModesKHR(
+	    (VkPhysicalDevice)physicalDevice, (VkSurfaceKHR)surface, &cnt, nullptr);
+	details.presentModes.resize(cnt);
+	vkGetPhysicalDeviceSurfacePresentModesKHR(
+	    (VkPhysicalDevice)physicalDevice,
+	    (VkSurfaceKHR)surface,
+	    &cnt,
+	    (VkPresentModeKHR *)details.presentModes.begin());
 
 	auto formatCnt = details.formats.size();
 	auto presentCnt = details.presentModes.size();
-	// <==
 
 	printf("found %lu surface formats\n", formatCnt);
 	printf("found %lu presentModes\n", presentCnt);
-	//TODO return true if this device supports swapchains, so if there
-	//are supported present modes and formats
 
-	//@EXERCISE
 	return presentCnt > 0 && formatCnt > 0;
-	// <==
 }
 
-//@EXERCISE_METHOD 04
 vk::SurfaceFormatKHR Swapchain::getFormat()
 {
-	//TODO we want to work in just regular nonlinear srgb and have
-	//8bit bgra per pixel.  return the corresponding format if it is
-	//available. Otherwise just return the first one
-	//@EXERCISE
 	for (auto format : details.formats) {
 		if (format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear &&
 		    format.format == vk::Format::eB8G8R8A8Unorm) {
@@ -53,15 +55,17 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 	}
 
 	return details.formats[0];
-	// <==
 }
 
 
-//@EXERCISE_METHOD 04
 void Swapchain::setup(Device &device)
 {
-	if (!checkSupport(device.physicalDevice, device.surface))
-		throw std::runtime_error("no swapchain support\n");
+	printf("Physical Device %p; Surface %p\n", device.physicalDevice, device.surface);
+	if (!checkSupport(device.physicalDevice, device.surface)) {
+		fprintf(stderr, "no swapchain support\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
 
 	auto extent = details.capabilities.currentExtent;
 	width       = extent.width;
@@ -71,14 +75,16 @@ void Swapchain::setup(Device &device)
 	auto presentMode = device.getPresentMode();
 
 	uint32_t imageCount = details.capabilities.minImageCount;
+	printf("Min Swapchain image count limits : [%i ... %i]\n",
+	       details.capabilities.minImageCount,
+	       details.capabilities.maxImageCount);
+
 	if (details.capabilities.maxImageCount > 0 &&
 	    imageCount > details.capabilities.maxImageCount) {
 		imageCount = details.capabilities.maxImageCount;
 	}
 
 	vk::SwapchainCreateInfoKHR createInfo;
-	//TODO fill in the createInfo
-	//@EXERCISE 
 	createInfo.setSurface(device.surface)
 	    .setMinImageCount(imageCount)
 	    .setImageFormat(format.format)
@@ -91,27 +97,34 @@ void Swapchain::setup(Device &device)
 	    .setCompositeAlpha(vk::CompositeAlphaFlagBitsKHR::eOpaque)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
-	// <==
 
-	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface))
-		throw std::runtime_error("getSurfaceSupportKHR failed");
+	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface).value) {
+		fprintf(stderr, "getSurfaceSupportKHR failed\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
 
-	swapchain = device.dev.createSwapchainKHRUnique(createInfo);
-	images = device.dev.getSwapchainImagesKHR(*swapchain);
+	swapchain = device.dev.createSwapchainKHRUnique(createInfo).value;
+	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	                        (VkSwapchainKHR)*swapchain,
+	                        &imageCount,
+	                        nullptr);
+	images.resize(imageCount);
+	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	                        (VkSwapchainKHR)*swapchain,
+	                        &imageCount,
+	                        (VkImage *)images.begin());
 
-	//TODO create one imageview for each image in the swapchain and
-	//store it in the "views" vector. Note that there are
-	//"vk::UniqueImageView"s instrad if "vk::ImageView"s in the
-	//vector.
-	//@EXERCISE
-	for (auto img : images) {
+	printf("created swapchain with %u images\n", imageCount);
+
+	for (uint32_t i = 0; i < std::min(imageCount, 2u); ++i) {
 		vk::ImageViewCreateInfo createInfo;
+		auto &img = images[i];
 		createInfo.setImage(img)
 		    .setViewType(vk::ImageViewType::e2D)
 		    .setFormat(format.format)
 		    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
 
-		views.push_back(device.dev.createImageViewUnique(createInfo));
+		views.add(device.dev.createImageViewUnique(createInfo).value);
 	}
-	// <==
 }

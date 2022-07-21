@@ -51,12 +51,12 @@ void initImGui(GLFWwindow *        window,
 	auto &   fontImageNode         = graph.getImageNode("imgui/fonts");
 	auto &   fontDescriptorSetNode = graph.getDescriptorSetNode("imgui/imgui");
 	intptr_t fontDescriptorSetNodeIdx = graph.descriptorSetNodeMap["imgui/imgui"];
-	fontDescriptorSetNode.init(&graph, &renderer);
 
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
 	fontImageNode.create(&graph, &renderer);
+	// fontDescriptorSetNode.init(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;
 	RenderGraph::uploadTexture(&renderer, tx, graph.imageStore.last(), false);
@@ -83,7 +83,6 @@ void initImGui(GLFWwindow *        window,
 
 	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 
-	renderPassNode.customDraw = true;
 	ImGui_ImplGlfw_InitForVulkan(window, true);
 }
 }
@@ -95,10 +94,10 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &pipelineNode = graph.getPipelineNode("imgui/imgui");
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
-	auto cmd = pass.beginSubCommandBuffer(i);
+	auto     cmd = pass.beginSubCommandBuffer(i);
 	Deferred destroy_cmd([&cmd](){ cmd.end(); });
 
-	renderPassNode.preTransitions(&graph, &renderer, i);
+	// renderPassNode.preTransitions(&graph, &renderer, i);
 
 	ImGui::Render();
 	auto *draw_data = ImGui::GetDrawData();
@@ -124,6 +123,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
 	if (posBufferNode.buffers[i].ref.size < vertex_size) {
+		posBufferNode.size = vertex_size;
 		posBufferNode.buffers[i] =
 		    VertexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
@@ -132,6 +132,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	}
 
 	if (indexBufferNode.buffers[i].ref.size < index_size) {
+		indexBufferNode.size = index_size;
 		indexBufferNode.buffers[i] =
 		    IndexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
 		                index_size,
@@ -170,19 +171,20 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	float translate[2];
 	translate[0] = -1.0f - draw_data->DisplayPos.x * scale[0];
 	translate[1] = -1.0f - draw_data->DisplayPos.y * scale[1];
-	cmd.pushConstants(*pipeline.pipelineLayout,
+	cmd.pushConstants(pipeline.pipelineLayout,
 	                  vk::ShaderStageFlagBits::eAllGraphics,
 	                  sizeof(float) * 0,
 	                  sizeof(float) * 2,
 	                  scale);
-	cmd.pushConstants(*pipeline.pipelineLayout,
+	cmd.pushConstants(pipeline.pipelineLayout,
 	                  vk::ShaderStageFlagBits::eAllGraphics,
 	                  sizeof(float) * 2,
 	                  sizeof(float) * 2,
 	                  translate);
 
-	pipeline.bind(cmd, fb_width, fb_height);
-	pipelineNode.bindData(&graph, &renderer, imguiAssetNode, i, cmd);
+	pipeline.viewports[0].setWidth(fb_width).setHeight(fb_height);
+	pipeline.bind(cmd);
+	imguiAssetNode.bindAttributes(&graph, &renderer, i, cmd);
 
 	pipelineNode.bindDescriptorSets(&graph, &renderer, i, cmd);
 
@@ -235,5 +237,4 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 		global_idx_offset += cmd_list->IdxBuffer.Size;
 		global_vtx_offset += cmd_list->VtxBuffer.Size;
 	}
-	renderPassNode.fillCommandBuffer(&graph, &renderer, i);
 }

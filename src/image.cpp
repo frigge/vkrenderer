@@ -1,36 +1,56 @@
 #include "debug_helper.h"
 #include "image.h"
 
-template<>
-void set_image_allocation_helper<VmaImageAllocation &>::set(
-    VmaImageAllocation &allocation, Image &img)
+Image::Image(VmaAllocator         allocator,
+             vk::Device           device,
+             uint32_t             width,
+             uint32_t             height,
+             uint32_t             depth,
+             uint32_t             levels,
+             uint32_t             layers,
+             vk::Format           format,
+             vk::ImageUsageFlags  usage,
+             vk::ImageAspectFlags aspect) :
+    device(device),
+    allocator(allocator),
+    format(format),
+    width(width),
+    height(height),
+    depth(depth),
+    levels(levels),
+    layers(layers)
 {
-	img.vma_allocation = std::forward<VmaImageAllocation>(allocation);
-}
+	assert((VkFlags)format);
 
-template<>
-void set_image_allocation_helper<VmaImageAllocation>::set(
-    VmaImageAllocation allocation, Image &img)
-{
-	img.vma_allocation = std::forward<VmaImageAllocation>(allocation);
-}
+	vk::ImageCreateInfo info;
+	info.setImageType(
+	        depth > 1 ? vk::ImageType::e3D
+	                  : (width > 1 ? vk::ImageType::e2D : vk::ImageType::e1D))
+	    .setMipLevels(levels)
+	    .setArrayLayers(layers)
+	    .setFormat(format)
+	    .setInitialLayout(layout)
+	    .setUsage(usage)
+	    .setSharingMode(vk::SharingMode::eExclusive)
+	    .extent.setWidth(width)
+	    .setHeight(height)
+	    .setDepth(depth);
 
-template<>
-void set_image_allocation_helper<CudaAccessibleImageAllocation>::set(
-    CudaAccessibleImageAllocation allocation, Image &img)
-{
-	img.cuda_visible_allocation =
-	    std::forward<CudaAccessibleImageAllocation>(allocation);
-}
+	VmaAllocationCreateInfo createInfo = {};
+	createInfo.requiredFlags           = GPUVisible::flags;
 
-template<>
-void set_image_allocation_helper<CudaAccessibleImageAllocation&>::set(
-    CudaAccessibleImageAllocation &allocation, Image &img)
-{
-	img.cuda_visible_allocation =
-	    std::forward<CudaAccessibleImageAllocation>(allocation);
-}
+	VmaAllocationInfo allocInfo = {};
 
+	auto res = vmaCreateImage(allocator,
+	                          reinterpret_cast<VkImageCreateInfo *>(&info),
+	                          &createInfo,
+	                          reinterpret_cast<VkImage *>(&image),
+	                          &allocation,
+	                          &allocInfo);
+
+	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
+
+}
 
 Image::~Image()
 {
@@ -41,48 +61,51 @@ Image::Image(Image &&other) :
     format{other.format},
     image{other.image},
     device{other.device},
-    vma_allocation{other.vma_allocation},
-    cuda_visible_allocation{other.cuda_visible_allocation},
+    allocator{other.allocator},
+    allocation{other.allocation},
 
     layout{other.layout},
     width{other.width},
     height{other.height},
     depth{other.depth},
-    levels{other.levels}
+    levels{other.levels},
+    layers{other.layers}
 {
 	other.image = nullptr;
 }
 
 Image &Image::operator=(Image &&other)
 {
-	format                  = other.format;
-	image                   = other.image;
-	other.image             = nullptr;
-	device                  = other.device;
-	vma_allocation          = other.vma_allocation;
-	cuda_visible_allocation = other.cuda_visible_allocation;
+	format      = other.format;
+	image       = other.image;
+	other.image = nullptr;
+	device      = other.device;
+	allocator   = other.allocator;
+	allocation  = other.allocation;
 
 	layout = other.layout;
 	width  = other.width;
 	height = other.height;
 	depth  = other.depth;
 	levels = other.levels;
+	layers = other.layers;
 	return *this;
 }
 
-vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
+vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount, bool cubemap)
 {
 	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
 	viewInfo.setImage(image)
 	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
-	                           : vk::ImageViewType::e2D)
+	                           : (width > 1 ? vk::ImageViewType::e2D
+	                                        : vk::ImageViewType::e1D))
 	    .setFormat(format);
 	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
 	viewInfo.subresourceRange.levelCount =
 	    std::min(levels - baseMipLevel, mipLevelCount);
 	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = 1;
+	viewInfo.subresourceRange.layerCount     = layers;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (format) {
@@ -100,23 +123,46 @@ vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount)
 	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
 	//}
 
-	return device.createImageView(viewInfo);
+	return device.createImageView(viewInfo).value;
 }
 
 // TODO duplicate code
-vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipLevelCount)
+vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
+                                            uint32_t mipLevelCount,
+                                            bool     cubemap)
 {
 	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
-	viewInfo.setImage(image)
-	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
-	                           : vk::ImageViewType::e2D)
-	    .setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel   = baseMipLevel;
-	viewInfo.subresourceRange.levelCount =
-	    std::min(levels - baseMipLevel, mipLevelCount);
+	vk::ImageViewType       viewType =
+        depth > 1
+	              ? vk::ImageViewType::e3D
+	              : (width > 1 ? vk::ImageViewType::e2D : vk::ImageViewType::e1D);
+
+	if (cubemap) {
+		if (layers % 6 != 0) {
+			fprintf(stderr,
+			        "ERROR: cube maps must have an integer multiple of 6 "
+			        "layers, this one has %u",
+			        layers);
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+		if (layers > 6) {
+			viewType = vk::ImageViewType::eCubeArray;
+		} else {
+			viewType = vk::ImageViewType::eCube;
+		}
+	} else if (layers > 1) {
+		viewType = vk::ImageViewType::e2DArray;
+		if (width == 1) { viewType = vk::ImageViewType::e1DArray; }
+	}
+
+	viewInfo.setImage(image).setViewType(viewType).setFormat(format);
+	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
+	viewInfo.subresourceRange.levelCount = std::min(mipLevelCount, levels - baseMipLevel);
+	
 	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = 1;
+	viewInfo.subresourceRange.layerCount     = layers;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (format) {
@@ -134,10 +180,8 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel, uint32_t mipL
 	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
 	//}
 
-	return device.createImageViewUnique(viewInfo);
+	return device.createImageViewUnique(viewInfo).value;
 }
-
-
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
 {
@@ -149,6 +193,23 @@ vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
 	        {vk::ImageAspectFlagBits::eColor, 0, levels, 0, 1});
 
 	return barrier;
+}
+
+void Image::copyToBuffer(vk::CommandBuffer cmd, vk::Buffer buffer) const
+{
+	auto barrier      = Image::getMemoryBarrier(image, 1);
+	barrier.oldLayout = vk::ImageLayout::eGeneral;
+	barrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
+	memoryBarrier(cmd, barrier);
+	vk::BufferImageCopy region;
+	region.setImageExtent({width, height, depth});
+	region.imageSubresource.setAspectMask(vk::ImageAspectFlagBits::eColor)
+	    .setLayerCount(1);
+	cmd.copyImageToBuffer(
+	    image, vk::ImageLayout::eTransferSrcOptimal, buffer, {region});
+	barrier.oldLayout = vk::ImageLayout::eTransferSrcOptimal;
+	barrier.newLayout = vk::ImageLayout::eGeneral;
+	memoryBarrier(cmd, barrier);
 }
 
 void Image::memoryBarrier(vk::CommandBuffer      cmd,
@@ -223,11 +284,7 @@ void Image::setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
 
 void Image::destroy()
 {
-	if (vma_allocation.allocator) {
-		vma_allocation.destroy(image);
-	} else {
-		cuda_visible_allocation.destroy(image);
-	}
+	vmaDestroyImage(allocator, image, allocation);
 	image = nullptr;
 }
 
@@ -295,15 +352,15 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 		              {blit},
 		              filter);
 
-		// barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
-		// barrier.newLayout     = layout;
-		// barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
-		// barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
+		barrier.oldLayout     = vk::ImageLayout::eTransferSrcOptimal;
+		barrier.newLayout     = layout;
+		barrier.srcAccessMask = vk::AccessFlagBits::eTransferRead;
+		barrier.dstAccessMask = vk::AccessFlagBits::eMemoryRead;
 
-		// Image::memoryBarrier(cmd,
-		//                      barrier,
-		//                      vk::PipelineStageFlagBits::eTransfer,
-		//                      vk::PipelineStageFlagBits::eAllCommands);
+		Image::memoryBarrier(cmd,
+		                     barrier,
+		                     vk::PipelineStageFlagBits::eTransfer,
+		                     vk::PipelineStageFlagBits::eAllCommands);
 	}
 	barrier.subresourceRange.baseMipLevel = levels - 1;
 	barrier.oldLayout     = vk::ImageLayout::eTransferDstOptimal;
@@ -329,25 +386,31 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
 
     vk::ImageBlit blit;
 
-    blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
-    blit.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(width), static_cast<int32_t>(height), static_cast<int32_t>(depth)};
-    blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
-    blit.srcSubresource.baseArrayLayer = 0;
-    blit.srcSubresource.layerCount     = 1;
-    blit.srcSubresource.mipLevel       = 0;
+	blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
+	blit.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(width),
+	                                  static_cast<int32_t>(height),
+	                                  static_cast<int32_t>(depth)};
 
-    blit.dstOffsets[0]                 = vk::Offset3D{0, 0, 0};
-    blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(target.width), static_cast<int32_t>(target.height), static_cast<int32_t>(target.depth)};
-    blit.dstSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
-    blit.dstSubresource.baseArrayLayer = 0;
-    blit.dstSubresource.layerCount     = 1;
-    blit.dstSubresource.mipLevel       = 0;
+	blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
+	blit.srcSubresource.baseArrayLayer = 0;
+	blit.srcSubresource.layerCount     = 1;
+	blit.srcSubresource.mipLevel       = 0;
 
-    Image::memoryBarrier(cmd,
-                         srcBarrier,
-                         vk::PipelineStageFlagBits::eAllCommands,
-                         vk::PipelineStageFlagBits::eAllCommands);
-    Image::memoryBarrier(cmd,
+	blit.dstOffsets[0] = vk::Offset3D{0, 0, 0};
+	blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(target.width),
+	                                  static_cast<int32_t>(target.height),
+	                                  static_cast<int32_t>(target.depth)};
+
+	blit.dstSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
+	blit.dstSubresource.baseArrayLayer = 0;
+	blit.dstSubresource.layerCount     = 1;
+	blit.dstSubresource.mipLevel       = 0;
+
+	Image::memoryBarrier(cmd,
+	                     srcBarrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
+	Image::memoryBarrier(cmd,
                          dstBarrier,
                          vk::PipelineStageFlagBits::eAllCommands,
                          vk::PipelineStageFlagBits::eAllCommands);
@@ -369,4 +432,90 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
     Image::memoryBarrier(cmd, dstBarrier,
                          vk::PipelineStageFlagBits::eAllCommands,
                          vk::PipelineStageFlagBits::eAllCommands);
+}
+
+void copy_image(vk::CommandBuffer cmd,
+                Image &           src,
+                Image &           dst,
+                uint32_t          first_level,
+                uint32_t          levels)
+{
+	using StageFlags  = vk::PipelineStageFlagBits;
+	using AccessFlags = vk::AccessFlagBits;
+
+	levels = std::min(dst.levels, std::min(src.levels, levels));
+	assert(src.width == dst.width && src.height == dst.height &&
+	       src.depth == dst.depth);
+
+	auto srcBarrier = Image::getMemoryBarrier(src.image, 1);
+	srcBarrier.setSrcAccessMask(AccessFlags::eMemoryWrite)
+	    .setDstAccessMask(AccessFlags::eTransferRead)
+	    .setOldLayout(src.layout)
+	    .setNewLayout(vk::ImageLayout::eTransferSrcOptimal);
+
+	cmd.pipelineBarrier(StageFlags::eAllCommands,
+	                    StageFlags::eTransfer,
+	                    {},
+	                    {},
+	                    {},
+	                    {srcBarrier});
+
+	auto dstBarrier = Image::getMemoryBarrier(dst.image, 1);
+	dstBarrier
+	    .setSrcAccessMask(AccessFlags::eMemoryWrite | AccessFlags::eMemoryRead)
+	    .setDstAccessMask(AccessFlags::eTransferWrite)
+	    .setOldLayout(vk::ImageLayout::eUndefined)
+	    .setNewLayout(vk::ImageLayout::eTransferDstOptimal);
+
+	cmd.pipelineBarrier(StageFlags::eAllCommands,
+	                    StageFlags::eTransfer,
+	                    {},
+	                    {},
+	                    {},
+	                    {dstBarrier});
+
+	
+	Array<vk::ImageCopy> region;
+	region.resize(src.levels);
+	for (int i = 0; i < levels; ++i) {
+		region[i].setExtent({(dst.width >> i), (dst.height >> i), 1});
+		region[i]
+		    .srcSubresource.setLayerCount(1)
+		    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i);
+		region[i]
+		    .dstSubresource.setLayerCount(1)
+		    .setAspectMask(vk::ImageAspectFlagBits::eColor)
+		    .setMipLevel(i);
+	}
+	cmd.copyImage(src.image,
+	              vk::ImageLayout::eTransferSrcOptimal,
+	              dst.image,
+	              vk::ImageLayout::eTransferDstOptimal,
+	              levels,
+	              region.begin());
+
+	srcBarrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
+	    .setNewLayout(src.layout)
+	    .setSrcAccessMask(AccessFlags::eTransferWrite)
+	    .setDstAccessMask(AccessFlags::eShaderRead);
+
+	cmd.pipelineBarrier(StageFlags::eTransfer,
+	                    StageFlags::eAllCommands,
+	                    {},
+	                    {},
+	                    {},
+	                    {srcBarrier});
+
+	dstBarrier.setSrcAccessMask(AccessFlags::eTransferWrite)
+	    .setDstAccessMask(AccessFlags::eShaderRead)
+	    .setOldLayout(vk::ImageLayout::eTransferDstOptimal)
+	    .setNewLayout(dst.layout);
+
+	cmd.pipelineBarrier(StageFlags::eTransfer,
+	                    StageFlags::eAllCommands,
+	                    {},
+	                    {},
+	                    {},
+	                    {dstBarrier});
 }

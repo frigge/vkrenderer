@@ -13,7 +13,7 @@ void AccelerationStructureAllocator::allocate(
 
 {
 	*accelerationStructure = allocator->device.createAccelerationStructureNV(
-	    info, nullptr, allocator->dldi);
+	    info, nullptr, allocator->dldi).value;
 	vk::AccelerationStructureMemoryRequirementsInfoNV accMemInfo;
 	accMemInfo.setAccelerationStructure(*accelerationStructure);
 

@@ -99,7 +99,6 @@ private:
 		for (int i = 0; i < AI_MAX_NUMBER_OF_TEXTURECOORDS; ++i) {
 			if (aim->mTextureCoords[i]) {
 				coordsChannel = i;
-				uvs.resize(offset + aim->mNumVertices);
 				break;
 			}
 		}
@@ -115,14 +114,11 @@ private:
 		impscene.meshData.perMesh.firstVertex.add(offset);
 		impscene.meshData.perMesh.vertexCnt.add(aim->mNumVertices);
 		impscene.meshData.perMesh.triangleCnt.add(aim->mNumFaces);
+		impscene.meshData.perMesh.boundingBoxes.add(BBox());
 
 		impscene.meshData.meshMap.insert(
 		    name.begin(), impscene.meshData.perMesh.names.size());
 		impscene.meshData.perMesh.names.add(name);
-
-		verts.resize(offset + aim->mNumVertices);
-		normals.resize(offset + aim->mNumVertices);
-		tangents.resize(offset + aim->mNumVertices);
 
 		if (applyTransformations_) {
 			impscene.meshData.perMesh.transformations.add(glm::mat4(1));
@@ -153,18 +149,18 @@ private:
 			else if (renormalizeOrigins_) {
 				v -= glm::vec4(origin, 0);
 			}
-			verts[i + offset] = v.xyz();
+			verts.add(v.xyz());
+			impscene.meshData.perMesh.boundingBoxes.last() |= Vec3f{v.x, v.y, v.z};
 
-			normals[i + offset] = glm::vec3(
-			    aim->mNormals[i].x, aim->mNormals[i].y, aim->mNormals[i].z);
+			normals.add(glm::vec3(
+			    aim->mNormals[i].x, aim->mNormals[i].y, aim->mNormals[i].z));
 			if (aim->HasTangentsAndBitangents())
-				tangents[i + offset] = glm::vec3(aim->mTangents[i].x,
-				                                 aim->mTangents[i].y,
-				                                 aim->mTangents[i].z);
+				tangents.add(glm::vec3(aim->mTangents[i].x,
+				                       aim->mTangents[i].y,
+				                       aim->mTangents[i].z));
 			if (coordsChannel >= 0) {
-				uvs[i + offset] =
-				    glm::vec2(aim->mTextureCoords[coordsChannel][i].x,
-				              aim->mTextureCoords[coordsChannel][i].y);
+				uvs.add(glm::vec2(aim->mTextureCoords[coordsChannel][i].x,
+				                  aim->mTextureCoords[coordsChannel][i].y));
 			}
 		}
 
@@ -198,7 +194,7 @@ private:
 	{
 		size_t pos;
 		while ((pos = StringView(filename).find("\\")) < filename.size()) {
-			filename.replace("\\", "/");
+			filename = filename.replace("\\", "/");
 		}
 		return filename;
 	}

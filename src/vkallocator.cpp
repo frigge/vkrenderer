@@ -14,6 +14,12 @@
 # include <aclapi.h>
 #endif
 
+inline void cuda_missing() {
+	fprintf(stderr,
+	    "Called cuda only operation, but wasn't compiled with cuda!\n");
+	assert(false);
+	exit(EXIT_FAILURE);
+}
 
 #if defined(WIN32)
 struct WindowsSecurityDescriptor
@@ -169,8 +175,8 @@ inline void *get_mem_handle(vk::Device                           device,
 		fprintf(
 		    stderr,
 		    "ERROR: Failed to retrieve file descriptor from vulkan memory!");
-		throw std::runtime_error(
-		    "Failed to retrieve file descriptor from vulkan memory!");
+		assert(false);
+		exit(EXIT_FAILURE);
 	}
 	return (void *)(uintptr_t)fd;
 
@@ -395,7 +401,7 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	assert(err == cudaSuccess);
 
 #else
-	CUDA_MISSING();
+	cuda_missing();
 #endif
 }
 
@@ -408,7 +414,7 @@ void CudaAccessibleBufferAllocation::destroy(vk::Buffer buffer)
 	pAllocator->device.destroyBuffer(buffer, nullptr, pAllocator->dldi);
 	pAllocator->free(this);
 #else
-	CUDA_MISSING();
+	cuda_missing();
 #endif
 }
 
@@ -417,7 +423,7 @@ void CudaAccessibleBufferAllocation::map(void **data)
 #if defined(MT_WITH_CUDA)
 	vkMapMemory(pAllocator->device, vkDeviceMemory, 0, size, 0, data);
 #else
-	CUDA_MISSING();
+	cuda_missing();
 #endif
 }
 
@@ -513,7 +519,10 @@ VkAllocatorAllocation SimpleVulkanAllocator::allocate(
 	    .setMemoryTypeIndex(memoryTypeIdx);
 
 	VkAllocatorAllocation allocation;
-	allocation.memory = device.allocateMemory(allocInfo);
+	vkAllocateMemory((VkDevice)device,
+	                 (VkMemoryAllocateInfo *)&allocInfo,
+	                 nullptr,
+	                 (VkDeviceMemory*)&allocation.memory);
 	allocation.size   = memoryRequirements.size;
 	return allocation;
 }
@@ -523,7 +532,7 @@ void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
                                          size_t                size,
                                          VkFlags               memoryProperties)
 {
-	*buffer = device.createBuffer(info);
+	vkCreateBuffer((VkDevice)device, (VkBufferCreateInfo*)&info, nullptr, (VkBuffer*)buffer);
 	vk::MemoryRequirements memoryRequirements =
 	    device.getBufferMemoryRequirements(*buffer);
 	VkAllocatorAllocation allocation =
@@ -538,7 +547,7 @@ void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 	// device.freeMemory(allocation.memory);
 }
 
-void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
+void VmaVulkanAllocation::allocate(vk::BufferCreateInfo &info,
               VkFlags               memoryProperties,
               vk::Buffer *          pBufferOut)
 {
@@ -552,19 +561,19 @@ void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	                &allocInfo);
 }
 
-void VmaBufferAllocation::destroy(vk::Buffer buffer)
+void VmaVulkanAllocation::destroy(vk::Buffer buffer)
 {
 	vmaDestroyBuffer(allocator, buffer, allocation);
 }
 
-void VmaBufferAllocation::map(void **data)
+void VmaVulkanAllocation::map(void **data)
 {
 	vmaMapMemory(allocator, allocation, data);
 }
 
-void VmaBufferAllocation::unmap() { vmaUnmapMemory(allocator, allocation); }
+void VmaVulkanAllocation::unmap() { vmaUnmapMemory(allocator, allocation); }
 
-void VmaBufferAllocation::resize(vk::Buffer &buffer, size_t newsize)
+void VmaVulkanAllocation::resize(vk::Buffer &buffer, size_t newsize)
 {
 	vmaFreeMemory(allocator, allocation);
 	VmaAllocationInfo allocInfo = {};
@@ -572,26 +581,3 @@ void VmaBufferAllocation::resize(vk::Buffer &buffer, size_t newsize)
 	    allocator, buffer, &allocCreateInfo, &allocation, &allocInfo);
 	vmaBindBufferMemory(allocator, allocation, buffer);
 }
-
-void VmaImageAllocation::allocate(vk::ImageCreateInfo &info,
-                                  VkFlags              memoryProperties,
-                                  vk::Image *          pImageOut)
-{
-	allocCreateInfo.requiredFlags = memoryProperties;
-	VmaAllocationInfo allocInfo   = {};
-	auto res = vmaCreateImage(allocator,
-	                          reinterpret_cast<VkImageCreateInfo *>(&info),
-	                          &allocCreateInfo,
-	                          reinterpret_cast<VkImage *>(pImageOut),
-	                          &allocation,
-	                          &allocInfo);
-
-	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
-}
-
-void VmaImageAllocation::destroy(vk::Image img)
-{
-	vmaDestroyImage(allocator, img, allocation);
-}
-
-

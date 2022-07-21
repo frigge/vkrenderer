@@ -42,16 +42,11 @@ struct SubmissionQueueElement
 
 struct Device
 {
-	static VKAPI_ATTR VkBool32 VKAPI_CALL
-	debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
-	              VkDebugUtilsMessageTypeFlagsEXT             messageType,
-	              const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
-	              void *                                      pUserData);
 	Device(Array<String> const &       instanceExtensions,
 	       vk::PhysicalDeviceFeatures &deviceFeatures);
 	~Device();
 
-	// second stage to call after physical device extensions have been queried
+	// needs to be called after desired physical device extensions have been queried
 	void finishLogicalCreation(
 	    Array<String> const &             deviceExtensions,
 	    vk::PhysicalDeviceFeatures const &deviceFeatures);
@@ -60,7 +55,7 @@ struct Device
 	void initAllocator();
 	void setupDebugCallback();
 
-	void submit(const SubmissionQueueElement &element);
+	bool submit(const SubmissionQueueElement &element);
 
 	vk::PresentModeKHR getPresentMode();
 
@@ -69,27 +64,30 @@ struct Device
 	                 vk::PhysicalDeviceFeatures const &deviceFeatures);
 	void reset();
 	void resize();
+	void waitIdle();
 
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
 	                                    uint32_t          width,
 	                                    uint32_t          height,
 	                                    vk::DeviceSize    offset);
 
+	//private methods
 	void setupCommandPool();
-
-	// private methods
 	void setupDescriptorPool();
 
 	VulkanFunctions functions;
 
+	Swapchain swapchain;
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
-	// member data
+	hashset<String>     supportedDeviceExtensions;
+
+	//member data
 	Array<const char *> layers;
 
 	vk::Instance instance;
 
-	vk::DispatchLoaderDynamic  dldi;
+	vk::DispatchLoaderDynamic dldi;
 	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	vk::SurfaceKHR surface;
@@ -97,33 +95,28 @@ struct Device
 	vk::Device         dev;
 	vk::PhysicalDevice physicalDevice;
 
-	uint32_t uboDescriptorCnt{0};
-	uint32_t combinedImageSamplerDescriptorCnt{0};
-	uint32_t storageBufferDescriptorCnt{0};
-	uint32_t accelerationStructureDescriptorCnt{0};
-	uint32_t storageImageDescriptorCnt{0};
-
-	uint32_t descriptorSetCnt{0};
-
 	vk::DescriptorPool descriptorPool;
 
 	vk::CommandPool commandPool;
 
-	Swapchain swapchain;
 
 	vk::Queue graphicsQueue;
+	vk::Queue computeQueue;
 	vk::Queue presentQueue;
+
+	vk::ApplicationInfo appInfo;
 
 	SimpleVulkanAllocator   simple_allocator;
 	CudaAccessibleAllocator cuda_accessible_allocator;
 	VmaAllocator            vma_allocator;
 
+	uint32_t uboDescriptorCnt{0};
+	uint32_t combinedImageSamplerDescriptorCnt{0};
+	uint32_t storageBufferDescriptorCnt{0};
+	uint32_t accelerationStructureDescriptorCnt{0};
+	uint32_t storageImageDescriptorCnt{0};
+	uint32_t descriptorSetCnt{0};
+
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
-
-	hashset<String> supportedDeviceExtensions;
-#ifdef DEBUG
-	hashmap<String, hashset<String>> validation_errors;
-#endif
-	vk::ApplicationInfo appInfo;
 };

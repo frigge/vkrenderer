@@ -17,6 +17,7 @@ public:
 	Texture();
 
 	Texture(uint32_t width, uint32_t height, VkFormat format);
+	Texture(uint32_t width, uint32_t height, uint32_t levels, VkFormat format);
 	Texture(Texture &&other);
 
 	Texture(const String &filename);

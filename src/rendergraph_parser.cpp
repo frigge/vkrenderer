@@ -1,5 +1,6 @@
+#include "vulkan_include.h"
+
 #define PARSER_BASE_IMPL
-#include "parser_base.h"
 #include "rendergraph.h"
 #include "rendergraph_parser.h"
 #include "hashmap.h"
@@ -23,7 +24,8 @@ enum NodeType
 
 NodeType parse_node_type(const Node &node)
 {
-	if (node.type_string.empty()) return NODETYPE_Ignore;
+	if (node.type_string == "Include" || node.type_string.empty()) return NODETYPE_Ignore;
+	
 	if (node.type_string == "VertexAttribute") return NODETYPE_VertexAttribute;
 	if (node.type_string == "Asset") return NODETYPE_Asset;
 	if (node.type_string == "RenderPass") return NODETYPE_RenderPass;
@@ -44,7 +46,9 @@ NodeType parse_node_type(const Node &node)
 
 vk::Format parse_format(StringView str)
 {
+	if (str == "r8u") return vk::Format::eR8Uint;
 	if (str == "r8") return vk::Format::eR8Unorm;
+	if (str == "rg8") return vk::Format::eR8G8Snorm;
 	if (str == "rgba8") return vk::Format::eR8G8B8A8Unorm;
 
 	if (str == "r16u") return vk::Format::eR16Uint;
@@ -58,7 +62,20 @@ vk::Format parse_format(StringView str)
 	if (str == "rgb32") return vk::Format::eR32G32B32Sfloat;
 	if (str == "rgba32") return vk::Format::eR32G32B32A32Sfloat;
 
+	if (str == "r32i") return vk::Format::eR32Sint;
+	if (str == "r32u") return vk::Format::eR32Uint;
+
 	printf("Unknown format: %s\n", String(str).begin());
+	assert(false);
+	exit(EXIT_FAILURE);
+}
+
+vk::Filter parse_filter_type(StringView str)
+{
+	if (str == "linear") return vk::Filter::eLinear;
+	if (str == "nearest") return vk::Filter::eNearest;
+
+	printf("Unknown filter type: %s\n", String(str).begin());
 	assert(false);
 	exit(EXIT_FAILURE);
 }
@@ -110,6 +127,8 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
 	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
     if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
+    if (str == "task") return vk::ShaderStageFlagBits::eTaskNV;
+    if (str == "mesh") return vk::ShaderStageFlagBits::eMeshNV;
 
 	String msg;
 	msg.format("Unknown Shader Stage: %s", String(str).begin());
@@ -139,7 +158,7 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 {
 	for (const auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Buffer) continue;
-		for (const auto &kv : node.settings) {
+		for (const auto &kv : node.settings.list) {
 			auto &bufferNode = graph.getBufferNode(node.name.begin());
 			if (kv.key == "size") {
 				size_t size     = parse_int(kv.value);
@@ -176,7 +195,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_AccelerationStructure) continue;
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			kv.value_parser.str = kv.value;
 			auto &accelerationStructureNode =
 			    graph.getAccelerationStructureNode(node.name.begin());
@@ -184,7 +203,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				auto idx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 
 				graph.bufferNodes[idx].usage |=
@@ -195,14 +214,14 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				accelerationStructureNode.asset =
 				    get_node_idx(graph.assetNodeMap,
 				                 "AssetNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 			}
 			if (kv.key == "transformations") {
 				auto idx =
 					get_node_idx(graph.bufferNodeMap,
 					             "BufferNode",
-					             get_name(parser, node, kv.value),
+					              kv.value,
 					             report_parser_error(kv.value_parser, ""));
 				
 				graph.bufferNodes[idx].usage |=
@@ -218,7 +237,7 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Image) continue;
 		auto &imageNode = graph.getImageNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "size") {
 				int dim = 0;
 				for (kv.value_parser.str = kv.value;
@@ -235,6 +254,7 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 						    kv.value_parser, "Too many dimensions"));
 					}
 				}
+				imageNode.inherit_swapchain_resolution = ImageNode::NONE;
 			}
 			else if (kv.key == "levels") {
 				if (kv.value == "full" || kv.value == "all") {
@@ -242,9 +262,12 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				} else {
 					imageNode.levels = parse_int(kv.value);
 				}
-			}
-			else if (kv.key == "arraysize") {
+			} else if (kv.key == "cube") {
+				imageNode.cube = parse_bool(kv.value);
+			} else if (kv.key == "arraysize") {
 				imageNode.array_size = parse_int(kv.value);
+			} else if (kv.key == "layers") {
+				imageNode.layers = parse_int(kv.value);
 			} else if (kv.key == "format") {
 				imageNode.format = parse_format(kv.value);
 			} else if (kv.key == "transfer_destination") {
@@ -279,13 +302,13 @@ void parse_vertexattribute_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_VertexAttribute) continue;
 		auto &vertexAttribute = graph.getVertexAttributeNode(node.name.begin());
 
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "format") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto format =
 					    parse_format(parse_next_token(kv.value_parser).str);
-					vertexAttribute.formats.push_back(format);
+					vertexAttribute.formats.add(format);
 				}
 			}
 			else if (kv.key == "buffer") {
@@ -294,7 +317,7 @@ void parse_vertexattribute_nodes(Graph &graph, Parser &parser)
 				vertexAttribute.bufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, bufferName),
+				                  bufferName,
 				                 report_parser_error(kv.value_parser, ""));
 
 				auto &bufferNode = graph.bufferNodes[vertexAttribute.bufferIdx];
@@ -317,18 +340,18 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_Asset) continue;
 
 		auto &asset = graph.getAssetNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			if (kv.key == "transformations") {
 				asset.transformationBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 			} else if (kv.key == "indirect_buffer") {
 				asset.indirectBufferIdx =
 				    get_node_idx(graph.bufferNodeMap,
 				                 "BufferNode",
-				                 get_name(parser, node, kv.value),
+				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 
 				auto &indirectBufferNode =
@@ -338,7 +361,7 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				asset.indexBufferIdx = get_node_idx(
 				    graph.bufferNodeMap,
 				    "BufferNode",
-				    get_name(parser, node, kv.value),
+				     kv.value,
 				    report_parser_error(kv.value_parser, ""));
 
 				auto &indexBufferNode = graph.bufferNodes[asset.indexBufferIdx];
@@ -352,18 +375,19 @@ void parse_asset_nodes(Graph &graph, Parser &parser)
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value_parser.str.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
-					asset.vertexAttributes.push_back(
+					asset.vertexAttributes.add(
 					    get_node_idx(graph.vertexAttributeNodes.map,
 					                 "VertexAttributeNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, "")));
 				}
 			}
 			else {
-				String msg;
-				msg.format("Unknown key: %s", kv.key.begin());
-				report_error_and_exit(
-				    report_parser_error(kv.value_parser, msg.begin()));
+				report_error_and_exit(report_parser_error(
+				    kv.value_parser,
+				    String()
+				        .format("Unknown key: %s", kv.key.begin())
+				        .begin()));
 			}
 		}
 	}
@@ -374,8 +398,15 @@ void parse_shader_nodes(Graph &graph, Parser &parser)
 	for (const auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Shader) continue;
 		auto &shaderNode = graph.getShaderNode(node.name.begin());
-		for (const auto &kv : node.settings) {
+		for (const auto &kv : node.settings.list) {
 			if (kv.key == "path") shaderNode.byteCodeFileName = kv.value.begin();
+			else {
+				report_error_and_exit(report_parser_error(
+				    kv.value_parser,
+				    String()
+				        .format("Unknown key: %s", kv.key.begin())
+				        .begin()));
+			}
 		}
 	}
 }
@@ -386,7 +417,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_DescriptorSet) continue;
 		auto &descriptorSetNode =
 		    graph.getDescriptorSetNode(node.name.begin());
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			uint32_t bindingOffset = descriptorSetNode.descriptors.size();
 
 			if (kv.key == "ubos") {
@@ -396,16 +427,14 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto bufferNodeIdx =
 					    get_node_idx(graph.bufferNodeMap,
 					                 "BufferNode",
-					                 get_name(parser, node, str_name),
+					                  str_name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-					bufferNode.host_visible = true;
-					bufferNode.per_swapchain_image = true;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eUniformBuffer,
@@ -422,13 +451,13 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto bufferNodeIdx =
 					    get_node_idx(graph.bufferNodeMap,
 					                 "BufferNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto &bufferNode = graph.bufferNodes[bufferNodeIdx];
 					bufferNode.usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageBuffer,
@@ -482,13 +511,13 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto imageIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 get_name(parser, node, nameToken.str),
+					                  nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
 					graph.imageNodes[imageIdx].usage |=
 					    VK_IMAGE_USAGE_SAMPLED_BIT;
 
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eCombinedImageSampler,
@@ -519,26 +548,25 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 							auto range_end_token =
 							    parse_next_token(kv.value_parser);
 							uint32_t range_end = parse_int(range_end_token.str);
-							mipLevelCount = (std::max(1u, range_end - baseMipLevel));
+							assert(range_end > baseMipLevel);
+							mipLevelCount = range_end - baseMipLevel;
 						}
 						assert_token_type(kv.value_parser,
 						                  parse_next_token(kv.value_parser),
 						                  Token::Type::CloseAngleBracket);
 					}
-					vk::ShaderStageFlags shaderStages =
-					    parse_shader_stage_flags(kv.value_parser);
-
 					auto imageIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 get_name(parser, node, nameToken.str),
+					                  nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
-					// graph.imageNodes[imageIdx].storage = true;
+					vk::ShaderStageFlags shaderStages =
+					    parse_shader_stage_flags(kv.value_parser);
+
 					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
 
-					// Note: In case of more mipLevelCount > 0, descriptor size is subject to change during DescriptorNode::init()
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
 					     bindingOffset++,
 					     vk::DescriptorType::eStorageImage,
@@ -554,15 +582,18 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					auto name = parse_next_token(kv.value_parser).str;
 					vk::ShaderStageFlags shaderStages =
 					    parse_shader_stage_flags(kv.value_parser);
-					descriptorSetNode.descriptors.push_back(
+					descriptorSetNode.descriptors.add(
 					    {get_node_idx(graph.accelerationStructureNodeMap,
 					                  "AccelerationStructureNode",
-					                  get_name(parser, node, name),
+					                   name,
 					                  report_parser_error(kv.value_parser, "")),
 					     bindingOffset++,
 					     vk::DescriptorType::eAccelerationStructureNV,
 					     shaderStages});
 				}
+			}
+			else if (kv.key == "sampler") {
+				descriptorSetNode.samplerFilter = parse_filter_type(kv.value);
 			}
 			else {
 				String msg;
@@ -586,11 +617,34 @@ vk::PolygonMode parse_polygon_mode(ParserState &state, StringView str)
 	return vk::PolygonMode::eFill;
 }
 
+vk::CullModeFlagBits parse_cull_mode(ParserState &state, StringView str)
+{
+	if (str == "front") { return vk::CullModeFlagBits::eFront; }
+	if (str == "back") { return vk::CullModeFlagBits::eBack; }
+	String msg;
+	msg.format("Unknown Polygon Mode: %s", String(str).begin());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
+
+	return vk::CullModeFlagBits::eNone;
+}
+
+vk::PrimitiveTopology parse_topology(ParserState &state, StringView str)
+{
+	if (str == "triangle_list") { return vk::PrimitiveTopology::eTriangleList; }
+	if (str == "point_list") { return vk::PrimitiveTopology::ePointList; }
+	if (str == "line_list") { return vk::PrimitiveTopology::eLineList; }
+	if (str == "line_strip") { return vk::PrimitiveTopology::eLineStrip; }
+	String msg;
+	msg.format("Unknown Topology: %s", String(str).begin());
+	report_error_and_exit(report_parser_error(state, msg.begin()));
+	return {};
+}
+
 void parse_pipeline_nodes(Graph &graph, Parser &parser)
 {
 	for (auto &node : parser.nodes) {
 		if (node.type != NODETYPE_Pipeline) continue;
-		for (auto &kv : node.settings) {
+		for (auto &kv : node.settings.list) {
 			auto &pipelineNode = graph.getPipelineNode(node.name.begin());
 			if (kv.key == "assets") {
 				for (kv.value_parser.str = kv.value;
@@ -599,39 +653,38 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					uint32_t assetNodeIdx =
 					    get_node_idx(graph.assetNodeMap,
 					                 "AssetNode",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
-					pipelineNode.assets.emplace_back(assetNodeIdx);
+					pipelineNode.assets.add(assetNodeIdx);
 				}
-			}
-			else if (kv.key == "polygonmode") {
-				pipelineNode.polygonMode = parse_polygon_mode(kv.value_parser, kv.value);
-			}
-			else if (kv.key == "color_blend_factors") {
+			} else if (kv.key == "polygonmode") {
+				pipelineNode.polygonMode =
+				    parse_polygon_mode(kv.value_parser, kv.value);
+			} else if (kv.key == "cullmode") {
+				pipelineNode.cullMode = parse_cull_mode(kv.value_parser, kv.value);
+			} else if (kv.key == "topology") {
+				pipelineNode.topology =
+				    parse_topology(kv.value_parser, kv.value);
+			} else if (kv.key == "color_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.colorBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
 				pipelineNode.colorBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
-			}
-			else if (kv.key == "linewidth") {
+			} else if (kv.key == "linewidth") {
 				pipelineNode.lineWidth = std::atof(kv.value.begin());
-			}
-			else if (kv.key == "alpha_blend_factors") {
+			} else if (kv.key == "alpha_blend_factors") {
 				kv.value_parser.str = kv.value;
 				pipelineNode.alphaBlendFactors.src =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
 				pipelineNode.alphaBlendFactors.dst =
 				    parse_blendfactor(parse_next_token(kv.value_parser).str);
-			}
-			else if (kv.key == "type") {
+			} else if (kv.key == "type") {
 				pipelineNode.type = parse_pipeline_type(kv.value);
-			}
-			else if (kv.key == "maxrecursiondepth") {
+			} else if (kv.key == "maxrecursiondepth") {
 				pipelineNode.maxRecursionDepth =
 				    std::atoi(String(kv.value).begin());
-			}
-			else if (kv.key == "shaders") {
+			} else if (kv.key == "shaders") {
 				pipelineNode.shaders.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -639,7 +692,7 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					auto idx =
 					    get_node_idx(graph.shaderNodeMap,
 					                 "Shader",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 
 					auto stage_parser = kv.value_parser;
@@ -657,12 +710,10 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 					     parse_shader_stage(stage_parser, stage_parser.str),
 					     String(entry)});
 				}
-			}
-			else if (kv.key == "pushconstants") {
+			} else if (kv.key == "pushconstants") {
 				pipelineNode.pushConstants.clear();
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-
 					uint32_t size = std::atoi(
 					    String(parse_next_token(kv.value_parser).str).begin());
 
@@ -672,28 +723,29 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 						    kv.value_parser, "missing shader stage"));
 					stage_parser.str =
 					    parse_next_token(advance(kv.value_parser)).str;
-					pipelineNode.pushConstants.push_back(
+					pipelineNode.pushConstants.add(
 					    {size,
 					     parse_shader_stage(stage_parser, stage_parser.str)});
 				}
-			}
-			else if (kv.key == "descriptorsets") {
+			} else if (kv.key == "descriptorsets") {
 				pipelineNode.descriptorSets.clear();
+
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
 					auto idx =
 					    get_node_idx(graph.descriptorSetNodeMap,
 					                 "DescriptorSet",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
-					pipelineNode.descriptorSets.push_back(idx);
+					pipelineNode.descriptorSets.add(idx);
+					++graph.descriptorSetNodes[idx].usage_cnt;
 				}
-			}
-			else if (kv.key == "enabled") {
+			} else if (kv.key == "compute_threads") {
+				pipelineNode.compute_threads = parse_int(kv.value);
+			} else if (kv.key == "enabled") {
 				pipelineNode.enabled = parse_bool(kv.value);
-			}
-			else {
+			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.begin());
 				report_error_and_exit(
@@ -725,25 +777,34 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 		if (node.type != NODETYPE_RenderPass) continue;
 		uint32_t renderPassNodeIdx = graph.renderPassNodeMap[node.name.begin()];
 		auto &renderPassNode = graph.renderPassNodes[renderPassNodeIdx];
-		for (auto &kv : node.settings) {
-			if (kv.key == "depth") {
-				renderPassNode.depth = parse_bool(kv.value);
-			} else if (kv.key == "depthimage") {
+		for (auto &kv : node.settings.list) {
+			kv.value_parser.str = kv.value;
+			if (kv.key == "depthimage") {
 				renderPassNode.depthImageIdx =
 				    get_node_idx(graph.imageNodeMap,
 				                 "ImageNode",
-				                 get_name(parser, node, kv.value),
+				                 kv.value,
 				                 report_parser_error(kv.value_parser, ""));
 				auto &imageNode =
 				    graph.imageNodes[renderPassNode.depthImageIdx];
 				imageNode.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 				imageNode.inherit_swapchain_resolution = ImageNode::RENDERPASS;
 				imageNode.renderPassIdx                = renderPassNodeIdx;
+			} else if (kv.key == "inherit_swapchain_resolution") {
+				renderPassNode.inherit_swapchain_resolution = parse_bool(kv.value);
+			} else if (kv.key == "size") {
+				renderPassNode.width =
+				    parse_int(parse_next_token(kv.value_parser).str);
+				renderPassNode.height = renderPassNode.width;
+				if (peek_next_token(kv.value_parser).type == Token::Type::Number) {
+					renderPassNode.height =
+					    parse_int(parse_next_token(kv.value_parser).str);
+				}
+				renderPassNode.inherit_swapchain_resolution = false;
 			} else if (kv.key == "clearcolor") {
 				glm::vec4 col;
 				size_t    j{0};
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					col[j++] = std::atof(
 					    String(parse_next_token(kv.value_parser).str).begin());
 				}
@@ -752,20 +813,18 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "dependencies") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				for (; kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
 					uint32_t depIdx =
 					    get_node_idx(graph.renderPassNodeMap,
 					                 "RenderPass",
-					                 get_name(parser, node, name),
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 					renderPassNode.dependencies.add(depIdx);
 				}
 			}
 
 			else if (kv.key == "cleardepth") {
-				kv.value_parser.str = kv.value;
 				renderPassNode.clearSettings.clear_depth =
 				    ClearValueType::DontCare;
 				auto token = parse_next_token(kv.value_parser);
@@ -789,42 +848,45 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			else if (kv.key == "outputs") {
 				// the last "outputs" wins
 				renderPassNode.outputs.clear();
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
-					auto   name = parse_next_token(kv.value_parser).str;
-					String node_name;
-					if (name == "swapchain")
-						node_name = "swapchain";
-					else
-						node_name = get_name(
-						    parser, node, StringView(name.begin(), name.size()));
-					auto imageNodeIdx =
+				for (; kv.value_parser.i < kv.value.size();) {
+					String name = String(parse_next_token(kv.value_parser).str);
+					auto   imageNodeIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                 node_name,
+					                 name,
 					                 report_parser_error(kv.value_parser, ""));
 
-					auto &imageNode = graph.imageNodes[imageNodeIdx];
-					// imageNode.color_attachment = true;
-					imageNode.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-					imageNode.inherit_swapchain_resolution =
-					    ImageNode::RENDERPASS;
-					imageNode.renderPassIdx       = renderPassNodeIdx;
-					imageNode.per_swapchain_image = true;
-					renderPassNode.outputs.push_back(imageNodeIdx);
+					uint32_t baseMipLevel = 0;
+					if (peek_next_token(kv.value_parser).type ==
+					    Token::Type::OpenAngleBracket) {
+						skip_next_token(kv.value_parser);
+
+						auto mipToken = parse_next_token(kv.value_parser);
+						assert_token_type(
+						    kv.value_parser, mipToken, Token::Type::Number);
+						baseMipLevel = parse_int(mipToken.str);
+
+						assert_token_type(kv.value_parser,
+						                  parse_next_token(kv.value_parser),
+						                  Token::Type::CloseAngleBracket);
+					}
+
+					renderPassNode.addOutput(graph, imageNodeIdx, baseMipLevel);
 				}
 			}
 
 			else if (kv.key == "pipelines") {
-				for (kv.value_parser.str = kv.value;
-				     kv.value_parser.i < kv.value.size();) {
+				renderPassNode.pipelines.clear();
+				for (; kv.value_parser.i < kv.value.size();) {
 					auto name         = parse_next_token(kv.value_parser).str;
 					auto pipeline_idx =
 					    get_node_idx(graph.pipelineNodeMap,
 					                 "PipelineNode",
-					                 get_name(parser, node, name),
+					                  name,
 					                 report_parser_error(kv.value_parser, ""));
-					renderPassNode.pipelines.push_back(pipeline_idx);
+					renderPassNode.pipelines.add(pipeline_idx);
+					auto &pipelineNode = graph.pipelineNodes[pipeline_idx];
+					pipelineNode.renderPassIdx = renderPassNodeIdx;
 				}
 			} else {
 				String msg;
@@ -938,13 +1000,5 @@ Graph parse_render_graph(Parser &parser)
 
 	parse_renderpass_nodes(graph, parser);
 	return graph;
-}
-
-Graph load_render_graph(String filename, Array<String> search_paths)
-{
-	Parser parser;
-	parser.search_paths = search_paths;
-	parser.parse_file(filename);
-	return cfg::parse_render_graph(parser);
 }
 }
