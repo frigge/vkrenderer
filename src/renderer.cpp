@@ -1,13 +1,14 @@
-#include <vector>
-#include <string>
 #include <chrono>
+#include <string>
+#include <vector>
 
-#include "vulkan_include.h"
 #include "renderer.h"
+#include "vulkan_include.h"
 
 int Renderer::MAX_FRAMES_IN_FLIGHT = 2;
 
-Renderer::Renderer(Array<String> const &instanceExtensions, vk::PhysicalDeviceFeatures& deviceFeatures) :
+Renderer::Renderer(Array<const char *>        &instanceExtensions,
+                   vk::PhysicalDeviceFeatures &deviceFeatures) :
     ctx(instanceExtensions, deviceFeatures)
 {
 }
@@ -19,8 +20,10 @@ Renderer::~Renderer()
 		ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9);
 		vkDestroyFence((VkDevice)ctx.dev, (VkFence)element.fence, nullptr);
 		// ctx.dev.destroyFence(element.fence);
-		vkDestroySemaphore((VkDevice)ctx.dev, (VkSemaphore)element.waitSemaphore, nullptr);
-		vkDestroySemaphore((VkDevice)ctx.dev, (VkSemaphore)element.signalSemaphore, nullptr);
+		vkDestroySemaphore(
+		    (VkDevice)ctx.dev, (VkSemaphore)element.waitSemaphore, nullptr);
+		vkDestroySemaphore(
+		    (VkDevice)ctx.dev, (VkSemaphore)element.signalSemaphore, nullptr);
 		// ctx.dev.destroySemaphore(element.waitSemaphore);
 		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
@@ -32,7 +35,7 @@ void Renderer::init()
 	    std::min(MAX_FRAMES_IN_FLIGHT, int(ctx.swapchain.images.size()));
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		submissionQueueElements.add({});
-		auto &element           = submissionQueueElements.last();
+		auto &element = submissionQueueElements.last();
 
 		VkSemaphoreCreateInfo createInfo = {};
 		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -71,23 +74,21 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	do {
 		if (e->enabled) {
 			for (auto &passIdx : e->queue) {
-				//TODO move layout transitions to RenderQueueElement
-				//and record them here
+				// TODO move layout transitions to RenderQueueElement
+				// and record them here
 				passes[passIdx].execute(cmd, currentFrame);
 			}
 		}
 	} while ((e = e->next));
 }
 
-void resize(Renderer *renderer)
-{
-	renderer->ctx.resize();
-}
+void resize(Renderer *renderer) { renderer->ctx.resize(); }
 
 bool Renderer::present(uint32_t imageIndex)
 {
-	vk::PresentInfoKHR presentInfo;
-	SubmissionQueueElement &queueElement = submissionQueueElements[currentFrame];
+	vk::PresentInfoKHR      presentInfo;
+	SubmissionQueueElement &queueElement =
+	    submissionQueueElements[currentFrame];
 
 	presentInfo.setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&queueElement.signalSemaphore)
@@ -125,8 +126,8 @@ void Renderer::waitForLastFrame()
 	auto status = vkGetFenceStatus(
 	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
 
-	//1 second should be plenty. But just in case we have a very slow
-	//shader, try not to crash directly
+	// 1 second should be plenty. But just in case we have a very slow
+	// shader, try not to crash directly
 	VkResult res;
 	while ((res = vkWaitForFences(
 	            ctx.dev,
@@ -135,7 +136,8 @@ void Renderer::waitForLastFrame()
 	            VK_TRUE,
 	            1e10)) != VK_SUCCESS) {
 		if (res == VK_ERROR_DEVICE_LOST) {
-			fprintf(stderr, "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+			fprintf(stderr,
+			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
 			exit(EXIT_FAILURE);
 		}
 	}
@@ -150,18 +152,18 @@ uint32_t Renderer::prepareDraw()
 {
 	uint32_t imageIndex = 2;
 	while (imageIndex > 1) {
-		imageIndex = ctx.dev.acquireNextImageKHR(
-			*ctx.swapchain.swapchain,
-			~0u,
-			submissionQueueElements[currentFrame].waitSemaphore,
-			nullptr).value;
+		imageIndex =
+		    ctx.dev
+		        .acquireNextImageKHR(
+		            *ctx.swapchain.swapchain,
+		            ~0u,
+		            submissionQueueElements[currentFrame].waitSemaphore,
+		            nullptr)
+		        .value;
 	}
 
 	waitForLastFrame();
 	return imageIndex;
 }
 
-void Renderer::waitIdle()
-{
-	ctx.waitIdle();
-}
+void Renderer::waitIdle() { ctx.waitIdle(); }

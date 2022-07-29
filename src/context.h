@@ -1,28 +1,28 @@
 #pragma once
-#include "vulkan_include.h"
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
-#include "swapchain.h"
 #include "str.h"
+#include "swapchain.h"
+#include "vulkan_include.h"
 
 typedef bool (*get_device_extensions_fn)(
-    vk::PhysicalDevice          physicalDevice,
-    Array<String> &             deviceExtensionsOut);
+    vk::PhysicalDevice   physicalDevice,
+    Array<const char *> &deviceExtensionsOut);
 
 struct Device;
 
 bool VKR_DLL_EXPORT
 isDeviceSuitable(vk::PhysicalDevice               device,
                  const vk::PhysicalDeviceFeatures wantedDeviceFeatures,
-                 vk::PhysicalDeviceProperties *   properties);
+                 vk::PhysicalDeviceProperties    *properties);
 
-void findSupportedDeviceExtensions(hashset<String> &   extensions,
+void findSupportedDeviceExtensions(hashset<String>   &extensions,
                                    vk::PhysicalDevice physicalDevice);
 
 void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
-                           Array<const char *> & extensions,
-                           const char *          extname);
+                           Array<const char *>  &extensions,
+                           const char           *extname);
 
 struct VulkanFunctions
 {
@@ -42,13 +42,14 @@ struct SubmissionQueueElement
 
 struct Device
 {
-	Device(Array<String> const &       instanceExtensions,
+	Device(Array<const char *>        &instanceExtensions,
 	       vk::PhysicalDeviceFeatures &deviceFeatures);
 	~Device();
 
-	// needs to be called after desired physical device extensions have been queried
+	// needs to be called after desired physical device extensions have been
+	// queried
 	void finishLogicalCreation(
-	    Array<String> const &             deviceExtensions,
+	    Array<const char *> const        &deviceExtensions,
 	    vk::PhysicalDeviceFeatures const &deviceFeatures);
 
 	void checkAvailableExtensions();
@@ -60,7 +61,7 @@ struct Device
 	vk::PresentModeKHR getPresentMode();
 
 	void setupPhysicalDevice(vk::PhysicalDeviceFeatures &deviceFeatures);
-	void setupDevice(Array<String> const &             deviceExtension,
+	void setupDevice(Array<const char *> const        &deviceExtension,
 	                 vk::PhysicalDeviceFeatures const &deviceFeatures);
 	void reset();
 	void resize();
@@ -71,23 +72,23 @@ struct Device
 	                                    uint32_t          height,
 	                                    vk::DeviceSize    offset);
 
-	//private methods
+	// private methods
 	void setupCommandPool();
 	void setupDescriptorPool();
 
 	VulkanFunctions functions;
 
-	Swapchain swapchain;
+	Swapchain                               swapchain;
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
-	hashset<String>     supportedDeviceExtensions;
+	hashset<String> supportedDeviceExtensions;
 
-	//member data
+	// member data
 	Array<const char *> layers;
 
 	vk::Instance instance;
 
-	vk::DispatchLoaderDynamic dldi;
+	vk::DispatchLoaderDynamic  dldi;
 	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	vk::SurfaceKHR surface;
@@ -98,7 +99,6 @@ struct Device
 	vk::DescriptorPool descriptorPool;
 
 	vk::CommandPool commandPool;
-
 
 	vk::Queue graphicsQueue;
 	vk::Queue computeQueue;

@@ -245,5 +245,5 @@ OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();
 	submit();
-	device.waitIdle();
+	vkDeviceWaitIdle(device);
 }

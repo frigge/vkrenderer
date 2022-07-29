@@ -4,9 +4,12 @@
 #include <vk_mem_alloc.h>
 #include <list.h>
 
-#define CUDA_MISSING()\
-throw std::runtime_error(\
-        "Called cuda only operation, but wasn't compiled with cuda!");
+inline void cuda_missing() {
+	fprintf(stderr,
+	    "Called cuda only operation, but wasn't compiled with cuda!\n");
+	assert(false);
+	exit(EXIT_FAILURE);
+}
 
 struct HostVisible
 {
@@ -85,7 +88,7 @@ struct CudaAccessibleAllocator
 			//(void)err; //TODO just for debugging purposes
 		}
 #else
-		CUDA_MISSING();
+		cuda_missing();
 #endif
 	}
 

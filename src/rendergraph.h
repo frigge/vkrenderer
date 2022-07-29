@@ -1,43 +1,41 @@
 #pragma once
 
-#include "vulkan_include.h"
-#include "buffer.h"
-#include "image.h"
 #include "accelerationstructure.h"
-#include "texture.h"
 #include "assimploader.h"
-#include "renderer.h"
+#include "buffer.h"
 #include "hashmap.h"
-#include "ordered_hashmap.h"
+#include "image.h"
 #include "list.h"
+#include "ordered_hashmap.h"
+#include "renderer.h"
+#include "texture.h"
+#include "vulkan_include.h"
 
-//TODO: move resources entirely to the renderer to make the whole
-//rendergraph a lightweight representation of a potential rendering
-//system and have the constructed renderer including all of its
-//resources be entirely separate. This would hopefully simplify
-//creating and recreating rendergraphs on the fly
+// TODO: move resources entirely to the renderer to make the whole
+// rendergraph a lightweight representation of a potential rendering
+// system and have the constructed renderer including all of its
+// resources be entirely separate. This would hopefully simplify
+// creating and recreating rendergraphs on the fly
 
 namespace RenderGraph
 {
 uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
-                      const char *                     map_name,
+                      const char                      *map_name,
                       StringView                       key,
                       StringView                       error_message);
 
 struct Graph;
-bool enable_renderpass(Graph &     graph,
-                       Renderer &  renderer,
+bool enable_renderpass(Graph      &graph,
+                       Renderer   &renderer,
                        const char *name,
                        bool        enable);
 
 void uploadTexture(Renderer *renderer,
-                   Texture & tx,
-                   Image &   img,
+                   Texture  &tx,
+                   Image    &img,
                    bool      compute_mipmaps = true);
 
-void downloadTexture(Renderer *renderer,
-                     Texture & tx,
-                     Image &   img);
+void downloadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
@@ -53,8 +51,8 @@ struct AccelerationStructureNode : Node
 	void createBottomLevel(Graph *graph, Renderer *renderer);
 	void createTopLevel(Graph *graph, Renderer *renderer);
 	void buildAccelerationStructure(vk::CommandBuffer cmd,
-	                                Graph *           graph,
-	                                Renderer *        renderer,
+	                                Graph            *graph,
+	                                Renderer         *renderer,
 	                                bool              update,
 	                                bool              tl_only = false);
 
@@ -63,7 +61,7 @@ struct AccelerationStructureNode : Node
 
 	// TODO move all buffers to BufferNodes to make it more consistent
 	Buffer   scratchBuffer;
-	uint32_t instanceDataIdx = ~0u;
+	uint32_t instanceDataIdx    = ~0u;
 	uint32_t transformationsIdx = ~0u;
 
 	Array<vk::GeometryNV> geometry;
@@ -102,9 +100,9 @@ struct DescriptorSetNode : Node
 	void create(Renderer *renderer);
 
 	void bind(vk::CommandBuffer cmd,
-	          Graph *           graph,
-	          Renderer *        renderer,
-	          Pipeline *        pipeline,
+	          Graph            *graph,
+	          Renderer         *renderer,
+	          Pipeline         *pipeline,
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
@@ -130,8 +128,8 @@ struct ImageNode : Node
 {
 	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
 
-	void createArrayElement(Graph *                 graph,
-	                        Renderer *              renderer,
+	void createArrayElement(Graph                  *graph,
+	                        Renderer               *renderer,
 	                        uint32_t                width,
 	                        uint32_t                height,
 	                        uint32_t                depth,
@@ -147,10 +145,11 @@ struct ImageNode : Node
 	uint32_t        levels{1};
 	uint32_t        array_size{1};
 	uint32_t        layers{1};
-	uint32_t        renderPassIdx{~0u}; //in case it is used as an output
+	uint32_t        renderPassIdx{~0u};  // in case it is used as an output
 	vk::Format      format;
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags         usage;
+	bool            cuda_visible{false};
 	Array<uint32_t> idx;
 
 	enum InheritResolution
@@ -172,19 +171,19 @@ struct AssetNode : Node
 	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
-	void bindAttributes(Graph *           graph,
-	                    Renderer *        renderer,
+	void bindAttributes(Graph            *graph,
+	                    Renderer         *renderer,
 	                    uint32_t          i,
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer *      renderer,
+	static void uploadData(Renderer       *renderer,
 	                       const Array<T> &data,
-	                       Buffer &        buffer)
+	                       Buffer         &buffer)
 	{
 		if (!data.size()) return;
 		size_t size = data.size() * sizeof(T);
-		Buffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		Buffer stagingBuffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 		                     size,
 		                     vk::BufferUsageFlagBits::eTransferSrc,
 		                     HostVisible::flags);
@@ -206,13 +205,13 @@ struct AssetNode : Node
 
 	Array<uint32_t> vertexAttributes;
 
-	//TODO this really should vanish from the rendergraph completely.
-	//only acceleration structures reference this still. Need to find a way
-	//to get rid of that.
+	// TODO this really should vanish from the rendergraph completely.
+	// only acceleration structures reference this still. Need to find a way
+	// to get rid of that.
 	geometryloader::Scene objects;
 
-	vk::IndexType         indexType{vk::IndexType::eUint32};
-	uint32_t              objectCount{1};
+	vk::IndexType indexType{vk::IndexType::eUint32};
+	uint32_t      objectCount{1};
 
 	uint32_t transformationBufferIdx{~0u};
 	uint32_t indexBufferIdx{~0u};
@@ -255,13 +254,13 @@ struct PipelineNode : Node
 
 	void create(Graph *graph, Renderer *renderer);
 
-	void bindDescriptorSets(Graph *           graph,
-	                        Renderer *        renderer,
+	void bindDescriptorSets(Graph            *graph,
+	                        Renderer         *renderer,
 	                        uint32_t          i,
 	                        vk::CommandBuffer cmd);
 
-	void executePreTransitions(Graph *           graph,
-	                           Renderer *        renderer,
+	void executePreTransitions(Graph            *graph,
+	                           Renderer         *renderer,
 	                           vk::CommandBuffer cmd,
 	                           uint32_t          i);
 
@@ -272,7 +271,8 @@ struct PipelineNode : Node
 	uint32_t maxRecursionDepth;
 	uint32_t compute_threads{0};
 
-	struct PushConstantDesc {
+	struct PushConstantDesc
+	{
 		uint32_t             size;
 		vk::ShaderStageFlags shaderStages;
 	};
@@ -320,7 +320,7 @@ struct RenderPassNode : Node
 	void enable(Graph &graph, Renderer &renderer, bool enable);
 
 	void buildDependencyList(
-	    Graph *                                graph,
+	    Graph                                 *graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
 	void addOutput(Graph &graph, uint32_t imageNodeIdx, uint32_t mipLevel);
@@ -370,23 +370,23 @@ struct BufferUsage
 struct Graph
 {
 	Graph();
-	void configureRenderer(Renderer *renderer);
+	void     configureRenderer(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 
 	void buildDependencyList();
 
-	VertexAttributeNode &      getVertexAttributeNode(const String &name);
-	AssetNode &                getAssetNode(const String &name);
-	RenderPassNode &           getRenderPassNode(const String &name);
-	BufferNode &               getBufferNode(const String &name);
-	ShaderNode &               getShaderNode(const String &name);
-	ImageNode &                getImageNode(const String &name);
-	PipelineNode &             getPipelineNode(const String &name);
-	DescriptorSetNode &        getDescriptorSetNode(const String &name);
+	VertexAttributeNode       &getVertexAttributeNode(const String &name);
+	AssetNode                 &getAssetNode(const String &name);
+	RenderPassNode            &getRenderPassNode(const String &name);
+	BufferNode                &getBufferNode(const String &name);
+	ShaderNode                &getShaderNode(const String &name);
+	ImageNode                 &getImageNode(const String &name);
+	PipelineNode              &getPipelineNode(const String &name);
+	DescriptorSetNode         &getDescriptorSetNode(const String &name);
 	AccelerationStructureNode &getAccelerationStructureNode(const String &name);
 
-	//TODO replace hashmaps and Arrays with ordered_hashmap, which
-	//combines both
+	// TODO replace hashmaps and Arrays with ordered_hashmap, which
+	// combines both
 	hashmap<String, uint32_t> assetNodeMap;
 	hashmap<String, uint32_t> renderPassNodeMap;
 	hashmap<String, uint32_t> bufferNodeMap;

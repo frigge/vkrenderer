@@ -2,11 +2,11 @@
 
 #include "context.h"
 
-#include "renderpass.h"
-#include "descriptorset.h"
-#include "pipeline.h"
 #include "assimploader.h"
+#include "descriptorset.h"
 #include "list.h"
+#include "pipeline.h"
+#include "renderpass.h"
 
 struct RenderQueueElement
 {
@@ -17,14 +17,14 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(Array<String> const &instanceExtensions, vk::PhysicalDeviceFeatures& deviceFeatures);
+	Renderer(Array<const char *>        &instanceExtensions,
+	         vk::PhysicalDeviceFeatures &deviceFeatures);
 	~Renderer();
-	
+
 	void init();
 
 	bool draw(RenderQueueElement &queue);
-	void executeQueue(vk::CommandBuffer         cmd,
-	                  const RenderQueueElement &queue);
+	void executeQueue(vk::CommandBuffer cmd, const RenderQueueElement &queue);
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
