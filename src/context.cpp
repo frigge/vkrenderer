@@ -538,7 +538,7 @@ void Device::setupDevice(Array<const char*> const &wantedDeviceExtensions,
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
+	//createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
 
 	createInfo.enabledExtensionCount = uint32_t(enabledDeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
