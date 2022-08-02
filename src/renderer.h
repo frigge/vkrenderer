@@ -17,7 +17,7 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(Array<const char *>        &instanceExtensions,
+	Renderer(Array<String>              &instanceExtensions,
 	         vk::PhysicalDeviceFeatures &deviceFeatures);
 	~Renderer();
 

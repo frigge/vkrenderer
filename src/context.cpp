@@ -145,9 +145,10 @@ void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
 
 vk::Instance create_instance(vk::ApplicationInfo &appInfo,
                              Array<const char *> &layers,
-                             Array<const char *>  extensions)
+                             Array<String>       &wanted_extensions)
 {
-	hashset<String> supportedInstanceExtensions;
+	Array<const char *> extensions;
+	hashset<String>     supportedInstanceExtensions;
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
 
 #ifdef DEBUG
@@ -155,23 +156,27 @@ vk::Instance create_instance(vk::ApplicationInfo &appInfo,
 	    supportedInstanceExtensions, extensions, "VK_EXT_debug_utils");
 #endif
 
-	// Example
 	enableInstanceExtension(supportedInstanceExtensions,
 	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
 
-	vk::InstanceCreateInfo instanceCreateInfo = {
-	    vk::InstanceCreateFlags(),
-	    &appInfo,
-	    uint32_t(layers.size()),      // uint32_t enabledLayerNameCount;
-	    layers.begin(),               // const char* const* ppEnabledLayerNames;
-	    uint32_t(extensions.size()),  // uint32_t enabledExtensionNameCount;
-	    extensions.begin(),  // const char* const* ppEnabledExtensionNames;
-	};
-	// return vk::createInstance(instanceCreateInfo);
+	for (String const &cur : wanted_extensions) {
+		enableInstanceExtension(
+		    supportedInstanceExtensions, extensions, cur.begin());
+	}
+
+	VkInstanceCreateInfo instanceCreateInfo;
+	instanceCreateInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+	instanceCreateInfo.pNext = nullptr;
+	instanceCreateInfo.flags = 0;
+	instanceCreateInfo.pApplicationInfo        = (VkApplicationInfo *)&appInfo;
+	instanceCreateInfo.enabledLayerCount       = layers.size();
+	instanceCreateInfo.ppEnabledLayerNames     = layers.begin();
+	instanceCreateInfo.enabledExtensionCount   = extensions.size();
+	instanceCreateInfo.ppEnabledExtensionNames = extensions.begin();
+
 	VkInstance instance;
-	vkCreateInstance(
-	    (VkInstanceCreateInfo *)&instanceCreateInfo, nullptr, &instance);
+	vkCreateInstance(&instanceCreateInfo, nullptr, &instance);
 	return (vk::Instance)instance;
 }
 }  // namespace
@@ -361,7 +366,7 @@ bool isDeviceSuitable(vk::PhysicalDevice               device,
 
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-Device::Device(Array<const char *>        &instanceExtensions,
+Device::Device(Array<String>        &instanceExtensions,
                vk::PhysicalDeviceFeatures &deviceFeatures) :
     defaultDeviceIdx(0)
 {
@@ -393,7 +398,7 @@ Device::~Device()
 }
 
 void Device::finishLogicalCreation(
-    Array<const char*> const              &deviceExtensions,
+    Array<String> const              &deviceExtensions,
     vk::PhysicalDeviceFeatures const &deviceFeatures)
 {
 	setupDevice(deviceExtensions, deviceFeatures);
@@ -421,7 +426,7 @@ void Device::setupPhysicalDevice(
 	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
 }
 
-void Device::setupDevice(Array<const char*> const &wantedDeviceExtensions,
+void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
                          vk::PhysicalDeviceFeatures const &wantedDeviceFeatures)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
@@ -506,9 +511,9 @@ void Device::setupDevice(Array<const char*> const &wantedDeviceExtensions,
 #endif
 #endif
 
-	for (auto curExt : wantedDeviceExtensions) {
+	for (String const &curExt : wantedDeviceExtensions) {
 		enableDeviceExtension(
-		    supportedDeviceExtensions, enabledDeviceExtensions, curExt);
+		    supportedDeviceExtensions, enabledDeviceExtensions, curExt.begin());
 	}
 
 	vk::DeviceCreateInfo createInfo = {};

@@ -7,7 +7,7 @@
 
 int Renderer::MAX_FRAMES_IN_FLIGHT = 2;
 
-Renderer::Renderer(Array<const char *>        &instanceExtensions,
+Renderer::Renderer(Array<String>              &instanceExtensions,
                    vk::PhysicalDeviceFeatures &deviceFeatures) :
     ctx(instanceExtensions, deviceFeatures)
 {
