@@ -314,7 +314,7 @@ void CudaAccessibleAllocator::allocate(
 		allocInfo.setAllocationSize(memoryRequirements.size)
 		    .setMemoryTypeIndex(memoryTypeIdx)
 		    .setPNext(&exportMemoryAllocateInfoKHR);
-		vkDeviceMemOut = device.allocateMemory(allocInfo, nullptr, dldi);
+		vkDeviceMemOut = device.allocateMemory(allocInfo, nullptr, dldi).value;
 	}
 
 	// 2. acquire cuda external memory handle (importing it)
@@ -359,14 +359,14 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 
 #if defined(DEBUG)
 	check_buffer_properties(
-	    pAllocator, info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+	    pAllocator, (VkBufferCreateInfo)info, (VkExternalMemoryHandleTypeFlagBits)handleType);
 #endif
 
 	vk::ExternalMemoryBufferCreateInfo externalMemBufferCInfo{};
 	externalMemBufferCInfo.setHandleTypes(handleType);
 	info.setPNext(&externalMemBufferCInfo);
 	*pBufferOut =
-	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi);
+	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi).value;
 	vk::MemoryRequirements memoryRequirements =
 	    pAllocator->device.getBufferMemoryRequirements(*pBufferOut,
 	                                                   pAllocator->dldi);
@@ -440,14 +440,14 @@ void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
 
 #if defined(DEBUG)
 	check_image_properties(
-	    pAllocator, info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+	    pAllocator, (VkImageCreateInfo)info, (VkExternalMemoryHandleTypeFlagBits)handleType);
 #endif
 
 	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
 	externalMemImageCInfo.setHandleTypes(handleType);
 	info.setPNext(&externalMemImageCInfo);
 	*pImageOut =
-	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi);
+	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi).value;
 	vk::MemoryRequirements memReqs =
 	    pAllocator->device.getImageMemoryRequirements(*pImageOut,
 	                                                  pAllocator->dldi);
