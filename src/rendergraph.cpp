@@ -368,121 +368,96 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 
 	auto &descriptorSet = renderer->descriptorSets[idx];
 	for (auto desc : descriptors) {
+		const char *nodeType;
+		String      nodeName;
+		bool        added = true;
 		switch (desc.type) {
-		case vk::DescriptorType::eUniformBuffer: {
-			auto &bufferNode = graph->bufferNodes[desc.idx];
-			if (bufferNode.bufferRefs.empty()) {
-				printf(
-				    "WARNING: BufferNode \"%s\"'s buffers are not "
-				    "initialized\n\tFailed trying to add it to DescriptorSet "
-				    "%s\n",
-				    bufferNode.name.begin(),
-				    name.begin());
-			}
-			else {
-				descriptorSet.addUniformBufferBinding(
-					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
-			}
-			break;
-		}
+		case vk::DescriptorType::eUniformBuffer:
 		case vk::DescriptorType::eStorageBuffer: {
+			nodeType         = "BufferNode";
 			auto &bufferNode = graph->bufferNodes[desc.idx];
-			if (bufferNode.bufferRefs.empty()) {
-				printf(
-				    "WARNING: BufferNode \"%s\"'s buffers are not "
-				    "initialized\n\tFailed trying to add it to DescriptorSet "
-				    "%s\n",
-				    bufferNode.name.begin(),
-				    name.begin());
-			}
-			else {
-				descriptorSet.addStorageBufferBinding(
-					renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			nodeName         = bufferNode.name;
+			if (desc.type == vk::DescriptorType::eUniformBuffer) {
+				added = descriptorSet.addUniformBufferBinding(
+				    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
+			} else {
+				added = descriptorSet.addStorageBufferBinding(
+				    renderer->ctx, bufferNode.bufferRefs, desc.shaderStages);
 			}
 			break;
 		}
 		case vk::DescriptorType::eStorageImage: {
 			auto &imageMeta = imageViewMeta[desc.idx];
 			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
-			if (imageNode.idx.empty()) {
-				printf(
-				    "WARNING: ImageNode \"%s\"'s images are not "
-				    "initialized\n\tFailed trying to add it to DescriptorSet "
-				    "\"%s\"\n",
-				    imageNode.name.begin(),
-				    name.begin());
-			} else {
-
-				Array<vk::ImageView> imageViews;
-				{
-					for (size_t i = 0; i < imageNode.idx.size(); i++) {
-						auto &img = graph->imageStore[imageNode.idx[i]];
-						for (uint32_t lvlOffset = 0;
-						     lvlOffset < imageMeta.mipLevelCount;
-						     lvlOffset++) {
-							// If the requested level is one that exists, create
-							// a view for it.
-							if (imageMeta.baseMipLevel + lvlOffset <
-							    img.levels) {
-								uniqueViews.add(img.createUniqueView(
-								    imageMeta.baseMipLevel + lvlOffset, 1));
-							}
-							// Bind the last created view, usually the one for the requested level.
-							// If the requested level is out of range, defaults to highest mip level.
-							imageViews.add(uniqueViews.last().get());
+			nodeType        = "ImageNode";
+			nodeName        = imageNode.name;
+			Array<vk::ImageView> imageViews;
+			{
+				for (size_t i = 0; i < imageNode.idx.size(); i++) {
+					auto &img = graph->imageStore[imageNode.idx[i]];
+					for (uint32_t lvlOffset = 0;
+					     lvlOffset < imageMeta.mipLevelCount;
+					     lvlOffset++) {
+						// If the requested level is one that exists, create
+						// a view for it.
+						if (imageMeta.baseMipLevel + lvlOffset < img.levels) {
+							uniqueViews.add(img.createUniqueView(
+							    imageMeta.baseMipLevel + lvlOffset, 1));
 						}
+						// Bind the last created view, usually the one for the
+						// requested level. If the requested level is out of
+						// range, defaults to highest mip level.
+						imageViews.add(uniqueViews.last().get());
 					}
 				}
-
-				descriptorSet.addStorageImageBinding(
-				    renderer->ctx, imageViews, desc.shaderStages);
 			}
+
+			added = descriptorSet.addStorageImageBinding(
+			    renderer->ctx, imageViews, desc.shaderStages);
 			break;
 		}
 		case vk::DescriptorType::eCombinedImageSampler: {
 			auto &imageMeta = imageViewMeta[desc.idx];
 			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
-			if (imageNode.idx.empty()) {
-				printf(
-				    "WARNING: ImageNode \"%s\"'s images are not "
-				    "initialized\n\tFailed trying to add it to DescriptorSet "
-				    "\"%s\"\n",
-				    imageNode.name.begin(),
-				    name.begin());
-			} else {
-				Array<vk::ImageView> imageViews;
-				bool is_depth = false;
-				for (size_t i = 0; i < imageNode.idx.size(); i++) {
-					auto &image = graph->imageStore[imageNode.idx[i]];
-					is_depth = image.format == vk::Format::eD32Sfloat;
-					uniqueViews.add(image.createUniqueView(
-					    imageMeta.baseMipLevel, imageMeta.mipLevelCount));
-					imageViews.add(uniqueViews.last().get());
-				}
-				descriptorSet.addTextureBinding(
-				    renderer->ctx, imageViews, desc.shaderStages, is_depth);
+			nodeType         = "ImageNode";
+			nodeName         = imageNode.name;
+
+			Array<vk::ImageView> imageViews;
+			bool                 is_depth = false;
+			for (size_t i = 0; i < imageNode.idx.size(); i++) {
+				auto &image = graph->imageStore[imageNode.idx[i]];
+				is_depth    = image.format == vk::Format::eD32Sfloat;
+				uniqueViews.add(image.createUniqueView(
+				    imageMeta.baseMipLevel, imageMeta.mipLevelCount));
+				imageViews.add(uniqueViews.last().get());
 			}
+			added = descriptorSet.addTextureBinding(
+			    renderer->ctx, imageViews, desc.shaderStages, is_depth);
 			break;
 		}
 		case vk::DescriptorType::eAccelerationStructureNV: {
 			auto &accelerationStructureNode =
 			    graph->accelerationStructureNodes[desc.idx];
-			if (accelerationStructureNode.topLevelRefs.empty()) {
-				printf(
-				    "WARNING: AccelerationStructureNode \"%s\"'s toplevel "
-				    "acceleration structures are not "
-				    "initialized\n\tFailed trying to add it to DescriptorSet "
-				    "%s\n",
-				    accelerationStructureNode.name.begin(),
-				    name.begin());
-			} else {
-				descriptorSet.addAccelerationStructureBinding(
-				    renderer->ctx,
-				    accelerationStructureNode.topLevelRefs,
-				    desc.shaderStages);
-			}
+
+			nodeType         = "AccelerationStructureNode";
+			nodeName         = accelerationStructureNode.name;
+
+			added = descriptorSet.addAccelerationStructureBinding(
+			    renderer->ctx,
+			    accelerationStructureNode.topLevelRefs,
+			    desc.shaderStages);
 			break;
 		}
+		}
+		if (!added) {
+			printf(
+			    "WARNING: %s \"%s\"'s buffers are not "
+			    "initialized\n\tFailed trying to add it to "
+			    "DescriptorSet "
+			    "%s\n",
+			    nodeType,
+			    nodeName.begin(),
+			    name.begin());
 		}
 	}
 }

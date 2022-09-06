@@ -195,7 +195,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	    descriptorWrites.size(), descriptorWrites.begin(), 0, nullptr);
 }
 
-void DescriptorSet::addTextureBinding(Device &             device,
+bool DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> images_,
                                       vk::ShaderStageFlags shaderStages,
                                       bool                 depth)
@@ -206,12 +206,16 @@ void DescriptorSet::addTextureBinding(Device &             device,
 	auto imageCnt = images_.size();
 	auto cnt = std::min(uint32_t(imageCnt / Renderer::MAX_FRAMES_IN_FLIGHT),
 	                    maxSamplers);
+
+	uint32_t offset = bindingOffset++;
+	if (!cnt) return false;
+	
 	imageCnt *= Renderer::MAX_FRAMES_IN_FLIGHT;
 
 	device.combinedImageSamplerDescriptorCnt += imageCnt;
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
-	                 bindingOffset++,
+	                 offset,
 	                 uint32_t(images.size()),
 	                 uint32_t(cnt),
 	                 depth});
@@ -220,66 +224,87 @@ void DescriptorSet::addTextureBinding(Device &             device,
 		const auto &img = images_[i];
 		images.add(img);
 	}
+
+	return true;
 }
 
-void DescriptorSet::addStorageImageBinding(Device &             device,
+bool DescriptorSet::addStorageImageBinding(Device &             device,
                                            Array<vk::ImageView> images_,
                                            vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+	uint32_t offset = bindingOffset++;
+	if (!cnt) return false;
+
 	device.storageImageDescriptorCnt += images_.size();
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
-	                 bindingOffset++,
+	                 offset,
 	                 uint32_t(images.size()),
 	                 uint32_t(cnt)});
 
 	for (const auto &img : images_) images.add(img);
+	return true;
 }
 
-void DescriptorSet::addUniformBufferBinding(Device &                device,
+bool DescriptorSet::addUniformBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = buffers_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+
+	uint32_t offset = bindingOffset++;
+	if (!cnt) return false;
+
 	device.uboDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eUniformBuffer,
 	                       shaderStages,
-						   bindingOffset++,
+						   offset,
 	                       uint32_t(buffers.size()),
 	                       uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
+	return true;
 }
 
-void DescriptorSet::addStorageBufferBinding(Device &                device,
+bool DescriptorSet::addStorageBufferBinding(Device &                device,
                                             const Array<BufferRef> &buffers_,
                                             vk::ShaderStageFlags shaderStages)
 {
 	auto cnt = buffers_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+
+	uint32_t offset = bindingOffset++;
+	if (!cnt) return false;
+
 	device.storageBufferDescriptorCnt += buffers_.size();
 	descriptors.add({vk::DescriptorType::eStorageBuffer,
 	                 shaderStages,
-					 bindingOffset++,
+					 offset,
 	                 uint32_t(buffers.size()),
 	                 uint32_t(cnt)});
 	for (const auto &b : buffers_) { buffers.add(b); }
+	return true;
 }
 
-void DescriptorSet::addAccelerationStructureBinding(
+bool DescriptorSet::addAccelerationStructureBinding(
     Device &                                  device,
     const Array<vk::AccelerationStructureNV> &accelStructs,
     vk::ShaderStageFlags                      shaderStages)
 {
 	auto cnt = accelStructs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+
+	uint32_t offset = bindingOffset++;
+	if (!cnt) return false;
+
 	device.accelerationStructureDescriptorCnt += accelStructs.size();
 	descriptors.add({vk::DescriptorType::eAccelerationStructureNV,
 	                 shaderStages,
-					 bindingOffset++,
+					 offset,
 	                 uint32_t(accelerationStructures.size()),
 	                 uint32_t(cnt)});
 	for (const auto &accel : accelStructs) {
 		accelerationStructures.add(accel);
 	}
+	return true;
 }
 
 void DescriptorSet::allocateDescriptorSets(Device &device)
