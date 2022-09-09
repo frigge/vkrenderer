@@ -255,7 +255,9 @@ inline void check_buffer_properties(
 	externalBufferInfo.flags      = bufCInfo.flags;
 	externalBufferInfo.usage      = bufCInfo.usage;
 	externalBufferInfo.handleType = extMemHandleType;
-	VkExternalBufferProperties externalBufferProperties;
+	VkExternalBufferProperties externalBufferProperties = {};
+	externalBufferProperties.sType =
+	    VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
 	vkGetPhysicalDeviceExternalBufferProperties(pAllocator->physicalDevice,
 	                                            &externalBufferInfo,
 	                                            &externalBufferProperties);
