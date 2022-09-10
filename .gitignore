@@ -2,3 +2,5 @@
 /TAGS
 build/
 libs/include/glm/
+.notags
+tags
