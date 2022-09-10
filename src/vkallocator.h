@@ -4,6 +4,10 @@
 #include <vk_mem_alloc.h>
 #include <list.h>
 
+#if defined(MT_WITH_CUDA)
+#include <cuda_runtime_api.h>
+#endif
+
 inline void cuda_missing() {
 	fprintf(stderr,
 	    "Called cuda only operation, but wasn't compiled with cuda!\n");

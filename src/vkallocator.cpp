@@ -3,17 +3,16 @@
 #include "debug_helper.h"
 
 #if defined(MT_WITH_CUDA)
-# include "cuda_runtime_api.h"
+#include "cuda_runtime_api.h"
 #endif
 
 #if defined(WIN32)
 //# include <dxgi1_2.h>
-# include <VersionHelpers.h>
-# include <vulkan/vulkan_win32.h>
-# include <accctrl.h>
-# include <aclapi.h>
+#include <VersionHelpers.h>
+#include <accctrl.h>
+#include <aclapi.h>
+#include <vulkan/vulkan_win32.h>
 #endif
-
 
 #if defined(WIN32)
 struct WindowsSecurityDescriptor
@@ -118,13 +117,14 @@ inline cudaExternalMemoryHandleType vk_to_cuda_memory_handle_type(
 	case vk::ExternalMemoryHandleTypeFlagBits::eOpaqueFd:
 		return cudaExternalMemoryHandleTypeOpaqueFd;
 	default:
-		fprintf(stderr, "Unknown/Invalid vulkan external memory handle type to convert from!");
+		fprintf(stderr,
+		        "Unknown/Invalid vulkan external memory handle type to convert "
+		        "from!");
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 }
 #endif
-
 
 inline void *get_mem_handle(vk::Device                           device,
                             vk::DeviceMemory                     memory,
@@ -251,10 +251,10 @@ inline void check_buffer_properties(
 	VkPhysicalDeviceExternalBufferInfo externalBufferInfo;
 	externalBufferInfo.sType =
 	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
-	externalBufferInfo.pNext      = 0;
-	externalBufferInfo.flags      = bufCInfo.flags;
-	externalBufferInfo.usage      = bufCInfo.usage;
-	externalBufferInfo.handleType = extMemHandleType;
+	externalBufferInfo.pNext                            = 0;
+	externalBufferInfo.flags                            = bufCInfo.flags;
+	externalBufferInfo.usage                            = bufCInfo.usage;
+	externalBufferInfo.handleType                       = extMemHandleType;
 	VkExternalBufferProperties externalBufferProperties = {};
 	externalBufferProperties.sType =
 	    VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
@@ -339,16 +339,14 @@ void CudaAccessibleAllocator::allocate(
 			fprintf(
 			    stderr,
 			    "ERROR: Cuda failed to import vulkan as external memory!\n");
-			throw std::runtime_error(
-			    "Cuda failed to import vulkan as external memory!");
+			assert(false);
+			exit(EXIT_FAILURE);
 		}
 	}
 #else
 	cuda_missing();
 #endif
 }
-
-
 
 void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
                                               VkFlags     memoryProperties,
@@ -360,8 +358,9 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	    memory_handle_type();
 
 #if defined(DEBUG)
-	check_buffer_properties(
-	    pAllocator, (VkBufferCreateInfo)info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+	check_buffer_properties(pAllocator,
+	                        (VkBufferCreateInfo)info,
+	                        (VkExternalMemoryHandleTypeFlagBits)handleType);
 #endif
 
 	vk::ExternalMemoryBufferCreateInfo externalMemBufferCInfo{};
@@ -403,7 +402,6 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 #endif
 }
 
-
 void CudaAccessibleBufferAllocation::destroy(vk::Buffer buffer)
 {
 #if defined(MT_WITH_CUDA)
@@ -441,8 +439,9 @@ void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
 	vk::ExternalMemoryHandleTypeFlagBits const handleType{memory_handle_type()};
 
 #if defined(DEBUG)
-	check_image_properties(
-	    pAllocator, (VkImageCreateInfo)info, (VkExternalMemoryHandleTypeFlagBits)handleType);
+	check_image_properties(pAllocator,
+	                       (VkImageCreateInfo)info,
+	                       (VkExternalMemoryHandleTypeFlagBits)handleType);
 #endif
 
 	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
@@ -492,7 +491,6 @@ void CudaAccessibleImageAllocation::destroy(vk::Image img)
 	cuda_missing();
 #endif
 }
-
 
 VkAllocatorAllocation SimpleVulkanAllocator::allocate(
     vk::MemoryRequirements memoryRequirements, VkFlags memoryProperties)
@@ -548,8 +546,8 @@ void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)
 }
 
 void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
-              VkFlags               memoryProperties,
-              vk::Buffer *          pBufferOut)
+                                   VkFlags               memoryProperties,
+                                   vk::Buffer           *pBufferOut)
 {
 	allocCreateInfo.requiredFlags = memoryProperties;
 	VmaAllocationInfo allocInfo   = {};
@@ -584,16 +582,16 @@ void VmaBufferAllocation::resize(vk::Buffer &buffer, size_t newsize)
 
 void VmaImageAllocation::allocate(vk::ImageCreateInfo &info,
                                   VkFlags              memoryProperties,
-                                  vk::Image *          pImageOut)
+                                  vk::Image           *pImageOut)
 {
 	allocCreateInfo.requiredFlags = memoryProperties;
 	VmaAllocationInfo allocInfo   = {};
-	auto res = vmaCreateImage(allocator,
-	                          reinterpret_cast<VkImageCreateInfo *>(&info),
-	                          &allocCreateInfo,
-	                          reinterpret_cast<VkImage *>(pImageOut),
-	                          &allocation,
-	                          &allocInfo);
+	auto              res         = vmaCreateImage(allocator,
+                              reinterpret_cast<VkImageCreateInfo *>(&info),
+                              &allocCreateInfo,
+                              reinterpret_cast<VkImage *>(pImageOut),
+                              &allocation,
+                              &allocInfo);
 
 	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
 }
@@ -602,5 +600,4 @@ void VmaImageAllocation::destroy(vk::Image img)
 {
 	vmaDestroyImage(allocator, img, allocation);
 }
-
 
