@@ -244,7 +244,7 @@ void CudaAccessibleAllocator::allocate(
 		allocInfo.setAllocationSize(memoryRequirements.size)
 		    .setMemoryTypeIndex(memoryTypeIdx)
 		    .setPNext(&exportMemoryAllocateInfoKHR);
-		vkDeviceMemOut = device.allocateMemory(allocInfo, nullptr, dldi);
+		vkDeviceMemOut = device.allocateMemory(allocInfo, nullptr, dldi).value;
 	}
 
 	// 2. acquire cuda external memory handle (importing it)
@@ -300,7 +300,7 @@ void CudaAccessibleAllocation::allocate(vk::BufferCreateInfo &info,
 #if defined(MT_WITH_CUDA)
 	// 1. create buffer
 	*pBufferOut =
-	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi);
+	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi).value;
 	vk::MemoryRequirements memoryRequirements =
 	    pAllocator->device.getBufferMemoryRequirements(*pBufferOut,
 	                                                   pAllocator->dldi);
