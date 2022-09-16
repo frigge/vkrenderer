@@ -366,7 +366,7 @@ bool isDeviceSuitable(vk::PhysicalDevice               device,
 
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-Device::Device(Array<String>        &instanceExtensions,
+Device::Device(Array<String>              &instanceExtensions,
                vk::PhysicalDeviceFeatures &deviceFeatures) :
     defaultDeviceIdx(0)
 {
@@ -508,6 +508,10 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_external_memory_win32");
+#else
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_external_memory_fd");
 #endif
 #endif
 
@@ -543,7 +547,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	//createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
+	// createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
 
 	createInfo.enabledExtensionCount = uint32_t(enabledDeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
