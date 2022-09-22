@@ -110,7 +110,7 @@ bool Renderer::draw(RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
 	executeQueue(cmd, queue);
-	cmd.end();
+	CHECK_VK_ERROR(cmd.end());
 
 	auto &element = submissionQueueElements[currentFrame];
 	if (!ctx.submit(element)) {

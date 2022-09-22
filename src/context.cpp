@@ -53,7 +53,7 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 	printf("found %lu QueueFamilies\n", queueFamilies.size());
 	uint32_t bestFamily = ~0u;
 	VkFlags fittingFamily = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT |
-							 VK_QUEUE_TRANSFER_BIT;
+	                         VK_QUEUE_TRANSFER_BIT;
 	for (uint32_t i = 0; i < queueFamilies.size(); ++i) {
 		auto fam = queueFamilies[i];
 		printf("Queue Family %i: ", i);

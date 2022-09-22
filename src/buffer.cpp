@@ -124,6 +124,13 @@ void Buffer::copyToImage(vk::CommandBuffer cmd, const Image &image) const
 	Image::memoryBarrier(cmd, barrier);
 }
 
+void Buffer::copyTo(vk::CommandBuffer cmd, const BufferRef &buff, size_t offset, size_t size) const
+{
+	size = std::min(ref.size, std::min(size, buff.size));
+	cmd.copyBuffer(ref.vkbuffer,
+	               buff.vkbuffer,
+	               {{0, 0, size}});
+}
 
 BufferMapper::BufferMapper(Buffer &buffer) :
 	    buffer(buffer)
@@ -175,7 +182,7 @@ CommandBuffer::CommandBuffer(CommandBuffer &&other) :
 CommandBuffer::CommandBuffer(vk::Device      device,
                              vk::CommandPool pool,
                              vk::Queue       queue,
-							 vk::CommandBufferLevel level) :
+                             vk::CommandBufferLevel level) :
     device(device), pool(pool), queue(queue)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
@@ -218,7 +225,7 @@ void CommandBuffer::begin(vk::CommandBufferBeginInfo beginInfo)
 
 void CommandBuffer::end()
 {
-	cmd.end();
+	CHECK_VK_ERROR(cmd.end());
 }
 
 void CommandBuffer::submit(vk::Fence fence)
