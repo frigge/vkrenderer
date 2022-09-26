@@ -89,7 +89,7 @@ void Buffer::unmap()
 
 void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
                            vk::PipelineStageFlags srcStages,
-                           vk::PipelineStageFlags dstStages)
+                           vk::PipelineStageFlags dstStages) const
 {
 	vk::BufferMemoryBarrier barrier;
 	assert(ref.vkbuffer);
@@ -127,9 +127,8 @@ void Buffer::copyToImage(vk::CommandBuffer cmd, const Image &image) const
 void Buffer::copyTo(vk::CommandBuffer cmd, const BufferRef &buff, size_t offset, size_t size) const
 {
 	size = std::min(ref.size, std::min(size, buff.size));
-	cmd.copyBuffer(ref.vkbuffer,
-	               buff.vkbuffer,
-	               {{0, 0, size}});
+	memoryBarrier(cmd);
+	cmd.copyBuffer(ref.vkbuffer, buff.vkbuffer, {{0, 0, size}});
 }
 
 BufferMapper::BufferMapper(Buffer &buffer) :
