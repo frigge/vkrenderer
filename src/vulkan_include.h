@@ -27,3 +27,5 @@
 #endif // WIN32
 
 #include "vulkan/vulkan.hpp"
+
+#define CHECK_VK_ERROR(x) assert((VkResult)x == VK_SUCCESS)

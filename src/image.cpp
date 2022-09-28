@@ -460,7 +460,7 @@ void copy_image(vk::CommandBuffer cmd,
 	                    {},
 	                    {srcBarrier});
 
-	auto dstBarrier = Image::getMemoryBarrier(dst.image, 1);
+	auto dstBarrier = Image::getMemoryBarrier(dst.image, levels);
 	dstBarrier
 	    .setSrcAccessMask(AccessFlags::eMemoryWrite | AccessFlags::eMemoryRead)
 	    .setDstAccessMask(AccessFlags::eTransferWrite)
@@ -476,7 +476,7 @@ void copy_image(vk::CommandBuffer cmd,
 
 	
 	Array<vk::ImageCopy> region;
-	region.resize(src.levels);
+	region.resize(levels);
 	for (int i = 0; i < levels; ++i) {
 		region[i].setExtent({(dst.width >> i), (dst.height >> i), 1});
 		region[i]

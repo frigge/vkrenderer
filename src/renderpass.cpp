@@ -81,9 +81,9 @@ vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
 {
 	vk::CommandBufferBeginInfo       beginInfo;
 	vk::CommandBufferInheritanceInfo inheritanceInfo;
-	// vk::CommandBufferUsageFlags      usageFlags =
-	//     vk::CommandBufferUsageFlagBits::eSimultaneousUse;
-	vk::CommandBufferUsageFlags      usageFlags = {};
+	vk::CommandBufferUsageFlags      usageFlags =
+	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
+	// vk::CommandBufferUsageFlags      usageFlags = {};
 	if (isGraphicsPass) {
 		inheritanceInfo.setRenderPass(*renderPass)
 		    .setFramebuffer(*framebuffer.fbs[i]);
