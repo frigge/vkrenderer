@@ -24,21 +24,21 @@ struct DescriptorSet
 	DescriptorSet &operator=(const DescriptorSet &other) = delete;
 	DescriptorSet &operator=(DescriptorSet &&other);
 
-	void addUniformBufferBinding(Device &                device,
+	bool addUniformBufferBinding(Device &                device,
 	                             const Array<BufferRef> &buffers_,
 	                             vk::ShaderStageFlags    shaderStages);
-	void addTextureBinding(Device &             device,
+	bool addTextureBinding(Device &             device,
 	                       Array<vk::ImageView> images,
 	                       vk::ShaderStageFlags shaderStages,
 	                       bool                 depth = false);
 
-	void addStorageBufferBinding(Device &                device,
+	bool addStorageBufferBinding(Device &                device,
 	                             const Array<BufferRef> &buffers,
 	                             vk::ShaderStageFlags    shaderStages);
-	void addStorageImageBinding(Device &             device,
+	bool addStorageImageBinding(Device &             device,
 	                            Array<vk::ImageView> images_,
 	                            vk::ShaderStageFlags shaderStages);
-	void addAccelerationStructureBinding(
+	bool addAccelerationStructureBinding(
 	    Device &                                  device,
 	    const Array<vk::AccelerationStructureNV> &accelStructs,
 	    vk::ShaderStageFlags                      shaderStages);

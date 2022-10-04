@@ -177,9 +177,10 @@ struct AssetNode : Node
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
-	static void uploadData(Renderer       *renderer,
-	                       const Array<T> &data,
-	                       Buffer         &buffer)
+	static void uploadData(Renderer *   renderer,
+	                       ArrayView<T> data,
+	                       Buffer &     buffer,
+		                   size_t       offset = 0)
 	{
 		if (!data.size()) return;
 		size_t size = data.size() * sizeof(T);
@@ -212,6 +213,7 @@ struct AssetNode : Node
 
 	vk::IndexType indexType{vk::IndexType::eUint32};
 	uint32_t      objectCount{1};
+	uint32_t      vertexOffset{0};
 
 	uint32_t transformationBufferIdx{~0u};
 	uint32_t indexBufferIdx{~0u};

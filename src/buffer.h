@@ -70,12 +70,16 @@ struct Buffer
 	void  unmap();
 
 	void copyToImage(vk::CommandBuffer cmd, const Image &image) const;
+	void copyTo(vk::CommandBuffer cmd,
+	            const BufferRef &buff,
+	            size_t offset = 0,
+	            size_t size = ~0u) const;
 
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =
-	                       vk::PipelineStageFlagBits::eBottomOfPipe,
+	                       vk::PipelineStageFlagBits::eAllCommands,
 	                   vk::PipelineStageFlags dstStages =
-	                       vk::PipelineStageFlagBits::eTopOfPipe);
+	                       vk::PipelineStageFlagBits::eAllCommands) const;
 
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
@@ -176,7 +180,6 @@ struct CommandBuffer
 
 	void end();
 	void submit(vk::Fence fence = nullptr);
-	void wait();
 
 	vk::Device        device;
 	vk::CommandPool   pool;

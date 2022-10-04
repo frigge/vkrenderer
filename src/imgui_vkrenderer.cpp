@@ -95,7 +95,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
 	auto     cmd = pass.beginSubCommandBuffer(i);
-	Deferred destroy_cmd([&cmd](){ cmd.end(); });
+	Deferred destroy_cmd([&cmd](){ CHECK_VK_ERROR(cmd.end()); });
 
 	// renderPassNode.preTransitions(&graph, &renderer, i);
 

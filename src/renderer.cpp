@@ -1,6 +1,6 @@
-#include <chrono>
-#include <string>
 #include <vector>
+#include <string>
+#include <chrono>
 
 #include "renderer.h"
 #include "vulkan_include.h"
@@ -111,7 +111,7 @@ bool Renderer::draw(RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
 	executeQueue(cmd, queue);
-	cmd.end();
+	CHECK_VK_ERROR(cmd.end());
 
 	auto &element = submissionQueueElements[currentFrame];
 	if (!ctx.submit(element)) {
