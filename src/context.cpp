@@ -1,6 +1,6 @@
 #include <vulkan/vulkan_core.h>
-#include <string>
 #include <fstream>
+#include <string>
 
 #include <algorithm>
 #include <fstream>
@@ -191,6 +191,10 @@ void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
 	String extnamestr(extname);
 	if (supportedDeviceExtensions.contains(extnamestr)) {
 		extensions.add(extname);
+	} else {
+		fprintf(stderr,
+		        "WARNING: requested device extension not supported:\n\t%s\n",
+		        extname);
 	}
 }
 
@@ -572,7 +576,7 @@ void Device::initAllocator()
 	allocatorInfo.vulkanApiVersion       = VKAPIVERSION;
 	allocatorInfo.instance               = instance;
 	allocatorInfo.frameInUseCount        = 2;
-	//allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+	// allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 
 	simple_allocator.device         = dev;
