@@ -28,4 +28,8 @@
 
 #include "vulkan/vulkan.hpp"
 
-#define CHECK_VK_ERROR(x) assert((VkResult)x == VK_SUCCESS)
+#if defined(DEBUG)
+	#define CHECK_VK_ERROR(x) assert((VkResult)x == VK_SUCCESS)
+#else
+	#define CHECK_VK_ERROR(x) (void)x
+#endif
