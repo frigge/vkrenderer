@@ -24,6 +24,15 @@ inline ImageTransition defaultTransition()
 	    vk::ImageLayout::eGeneral};
 }
 
+struct ImageViewDesc
+{
+	uint32_t mipRangeStart   = 0u;
+	uint32_t mipRangeEnd     = ~0u;
+	uint32_t layerRangeStart = 0u;
+	uint32_t layerRangeEnd   = ~0u;
+	bool     cubemap         = false;
+};
+
 struct Image
 {
 	Image() = default;
@@ -47,12 +56,8 @@ struct Image
 
 	Image &operator=(Image &&other);
 
-	vk::ImageView       createView(uint32_t baseMipLevel  = 0,
-	                               uint32_t mipLevelCount = ~0,
-	                               bool     cubemap       = false);
-	vk::UniqueImageView createUniqueView(uint32_t baseMipLevel  = 0,
-	                                     uint32_t mipLevelCount = ~0,
-	                                     bool     cubemap       = false);
+	vk::ImageView       createView(ImageViewDesc desc);
+	vk::UniqueImageView createUniqueView(ImageViewDesc desc);
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);

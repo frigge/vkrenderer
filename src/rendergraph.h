@@ -96,6 +96,8 @@ struct DescriptorSetNode : Node
 		uint32_t imageIdx;
 		uint32_t baseMipLevel;
 		uint32_t mipLevelCount;
+		uint32_t layerRangeStart;
+		uint32_t layerRangeEnd;
 	};
 
 	void init(Graph *graph, Renderer *renderer);
@@ -239,8 +241,8 @@ struct BufferNode : Node
 	// TODO move buffers to the Graph's bufferStore
 	Array<Buffer>      buffers;
 	Array<BufferRef>   bufferRefs;
-	VkBufferUsageFlags usage;
-	size_t             size;
+	VkBufferUsageFlags usage{0};
+	size_t             size{0};
 	bool               external{false};
 	bool               per_swapchain_image{false};
 	bool               host_visible{false};

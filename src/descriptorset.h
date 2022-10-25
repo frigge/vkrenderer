@@ -51,7 +51,7 @@ struct DescriptorSet
 	vk::Device                         dev;
 	vk::Filter                         samplerFilter;
 	Array<vk::UniqueSampler>           samplers;
-	Array<vk::ImageView>               images;
+	Array<vk::ImageView>               views;
 	Array<BufferRef>                   buffers;
 	Array<vk::AccelerationStructureNV> accelerationStructures;
 

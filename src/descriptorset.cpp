@@ -3,7 +3,7 @@
 
 size_t totalDescriptorSetBindings(const DescriptorSet *set)
 {
-	return (set->images.size() + set->buffers.size() +
+	return (set->views.size() + set->buffers.size() +
 	        set->accelerationStructures.size()) /
 		Renderer::MAX_FRAMES_IN_FLIGHT;
 }
@@ -17,36 +17,35 @@ DescriptorSet::DescriptorSet(Device &device) :
 DescriptorSet::DescriptorSet(DescriptorSet &&other) :
 	dev(std::move(other.dev)),
 	samplers(std::move(other.samplers)),
-	images(std::move(other.images)),
+	views(std::move(other.views)),
 	buffers(std::move(other.buffers)),
 	accelerationStructures(std::move(other.accelerationStructures)),
 	layout(std::move(other.layout)),
 	sets(std::move(other.sets)),
 	descriptors(std::move(other.descriptors))
 {
-	other.images.clear();
+	other.views.clear();
 }
 
 DescriptorSet::~DescriptorSet()
 {
-	for (auto &view : images) {
+	for (auto &view : views) {
 		// vkDestroyImageView(dev, view, nullptr);
 	}
-	if (!images.empty())
-		images.clear();
+	if (!views.empty()) views.clear();
 }
 
 DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 {
 	dev                    = std::move(other.dev);
 	samplers               = std::move(other.samplers);
-	images                 = std::move(other.images);
+	views                  = std::move(other.views);
 	buffers                = std::move(other.buffers);
 	accelerationStructures = std::move(other.accelerationStructures);
 	layout                 = std::move(other.layout);
 	sets                   = std::move(other.sets);
 	descriptors            = std::move(other.descriptors);
-	other.images.clear();
+	other.views.clear();
 	return *this;
 }
 
@@ -117,7 +116,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	                         Renderer::MAX_FRAMES_IN_FLIGHT);
 
 	Array<vk::DescriptorImageInfo>  imageInfos;
-	imageInfos.resize(images.size());
+	imageInfos.resize(views.size());
 	Array<vk::DescriptorBufferInfo> bufferInfos;
 	bufferInfos.resize(buffers.size());
 	Array<vk::WriteDescriptorSetAccelerationStructureNV> accelInfos;
@@ -158,7 +157,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 				}
 				case vk::DescriptorType::eStorageImage: {
 					imageInfos[offset + j]
-					    .setImageView(images[offset + j])
+					    .setImageView(views[offset + j])
 					    .setImageLayout(vk::ImageLayout::eGeneral);
 					break;
 				}
@@ -166,7 +165,7 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 					imageInfos[offset + j]
 					    .setSampler(descriptor.depth ? depthSampler
 					                                 : defaultSampler)
-					    .setImageView(images[offset + j])
+					    .setImageView(views[offset + j])
 					    .setImageLayout(
 					        vk::ImageLayout::eGeneral);
 					break;
@@ -196,14 +195,14 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 }
 
 bool DescriptorSet::addTextureBinding(Device &             device,
-                                      Array<vk::ImageView> images_,
+                                      Array<vk::ImageView> views_,
                                       vk::ShaderStageFlags shaderStages,
                                       bool                 depth)
 {
 	uint32_t maxSamplers = device.physicalDevice.getProperties()
 		.limits.maxPerStageDescriptorSamplers;
 
-	auto imageCnt = images_.size();
+	auto imageCnt = views_.size();
 	auto cnt = std::min(uint32_t(imageCnt / Renderer::MAX_FRAMES_IN_FLIGHT),
 	                    maxSamplers);
 
@@ -216,34 +215,34 @@ bool DescriptorSet::addTextureBinding(Device &             device,
 	descriptors.add({vk::DescriptorType::eCombinedImageSampler,
 	                 shaderStages,
 	                 offset,
-	                 uint32_t(images.size()),
+	                 uint32_t(views.size()),
 	                 uint32_t(cnt),
 	                 depth});
 
 	for (uint32_t i = 0; i < imageCnt; ++i) {
-		const auto &img = images_[i];
-		images.add(img);
+		const auto &img = views_[i];
+		views.add(img);
 	}
 
 	return true;
 }
 
 bool DescriptorSet::addStorageImageBinding(Device &             device,
-                                           Array<vk::ImageView> images_,
+                                           Array<vk::ImageView> views_,
                                            vk::ShaderStageFlags shaderStages)
 {
-	auto cnt = images_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+	auto cnt = views_.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
 	uint32_t offset = bindingOffset++;
 	if (!cnt) return false;
 
-	device.storageImageDescriptorCnt += images_.size();
+	device.storageImageDescriptorCnt += views_.size();
 	descriptors.add({vk::DescriptorType::eStorageImage,
 	                 shaderStages,
 	                 offset,
-	                 uint32_t(images.size()),
+	                 uint32_t(views.size()),
 	                 uint32_t(cnt)});
 
-	for (const auto &img : images_) images.add(img);
+	for (const auto &img : views_) views.add(img);
 	return true;
 }
 

@@ -14,9 +14,9 @@ Renderer::Renderer(Array<const char*> extensions) :
 
 Renderer::~Renderer()
 {
-	ctx.dev.waitIdle();
+	waitIdle();
 	for (auto &element : submissionQueueElements) {
-		ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9);
+		CHECK_VK_ERROR(ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9));
 		vkDestroyFence((VkDevice)ctx.dev, (VkFence)element.fence, nullptr);
 		// ctx.dev.destroyFence(element.fence);
 		vkDestroySemaphore((VkDevice)ctx.dev, (VkSemaphore)element.waitSemaphore, nullptr);
@@ -161,7 +161,7 @@ uint32_t Renderer::prepareDraw()
 	return imageIndex;
 }
 
-void Renderer::waitIdle()
+void Renderer::waitIdle() const
 {
 	ctx.waitIdle();
 }

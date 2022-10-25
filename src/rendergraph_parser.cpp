@@ -465,8 +465,10 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 			else if (kv.key == "textures") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
-					uint32_t    baseMipLevel = 0;
-					auto nameToken = parse_next_token(kv.value_parser);
+					uint32_t baseMipLevel = 0;
+					uint32_t layer_start  = 0;
+					uint32_t layer_end    = ~0u;
+					auto     nameToken    = parse_next_token(kv.value_parser);
 					auto next_token = peek_next_token(kv.value_parser);
 					if (next_token.type == Token::Type::OpenAngleBracket) {
 						skip_next_token(kv.value_parser);
@@ -481,23 +483,28 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						                  parse_next_token(kv.value_parser),
 						                  Token::Type::CloseAngleBracket);
 					} else if (next_token.type ==
-					           Token::Type::OpenSquareBracket) {
-						report_error_and_exit(report_parser_error(
-						    kv.value_parser,
-						    "Array image layer access is not yet implemented"));
-
-						//TODO finish this (if we ever need it)
-						auto array_idx_token =
+					           Token::Type::OpenParens) {
+						skip_next_token(kv.value_parser);
+						auto layer_start_token =
 						    parse_next_token(kv.value_parser);
 
 						assert_token_type(kv.value_parser,
-						                  array_idx_token,
+						                  layer_start_token,
 						                  Token::Type::Number);
 
-						uint32_t array_idx = parse_int(array_idx_token.str);
+						layer_start = parse_int(layer_start_token.str);
+						auto next_token = parse_next_token(kv.value_parser);
+						if (next_token.type == Token::Type::Comma) {
+							auto layer_end_token = parse_next_token(kv.value_parser);
+							assert_token_type(kv.value_parser,
+							                  layer_end_token,
+							                  Token::Type::Number);
+							layer_end = parse_int(layer_end_token.str);
+						}
 						assert_token_type(kv.value_parser,
 						                  peek_next_token(kv.value_parser),
-						                  Token::Type::CloseSquareBracket);
+						                  Token::Type::CloseParens);
+						skip_next_token(kv.value_parser);
 					}
 					else {
 						assert_token_type(
@@ -522,7 +529,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					     shaderStages});
 
 					descriptorSetNode.imageViewMeta.add(
-					    {imageIdx, baseMipLevel, ~0u});
+					    {imageIdx, baseMipLevel, ~0u, layer_start, layer_end});
 				}
 			}
 			else if (kv.key == "storageimages") {

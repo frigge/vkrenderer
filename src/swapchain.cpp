@@ -60,7 +60,9 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 
 void Swapchain::setup(Device &device)
 {
-	printf("Physical Device %p; Surface %p\n", device.physicalDevice, device.surface);
+	printf("Physical Device %p; Surface %p\n",
+	       (void *)device.physicalDevice,
+	       (void *)device.surface);
 	if (!checkSupport(device.physicalDevice, device.surface)) {
 		fprintf(stderr, "no swapchain support\n");
 		assert(false);

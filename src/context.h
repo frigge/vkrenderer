@@ -52,7 +52,7 @@ struct Device
 	void setupDevice();
 	void reset();
 	void resize();
-	void waitIdle();
+	void waitIdle() const;
 
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,
 	                                    uint32_t          width,

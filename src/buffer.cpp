@@ -218,7 +218,7 @@ void CommandBuffer::destroy()
 
 void CommandBuffer::begin(vk::CommandBufferBeginInfo beginInfo)
 {
-	cmd.begin(beginInfo);
+	CHECK_VK_ERROR(cmd.begin(beginInfo));
 	initialized = true;
 }
 
@@ -231,7 +231,7 @@ void CommandBuffer::submit(vk::Fence fence)
 {
 	vk::SubmitInfo submitInfo;
 	submitInfo.setCommandBufferCount(1).setPCommandBuffers(&cmd);
-	queue.submit(submitInfo, fence);
+	CHECK_VK_ERROR(queue.submit(submitInfo, fence));
 }
 
 void CommandBuffer::reset() {
@@ -251,5 +251,5 @@ OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();
 	submit();
-	device.waitIdle();
+	CHECK_VK_ERROR(device.waitIdle());
 }

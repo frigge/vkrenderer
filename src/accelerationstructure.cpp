@@ -24,8 +24,8 @@ void AccelerationStructureAllocator::allocate(
 	allocation = allocator->allocate(memoryRequirements2.memoryRequirements,
 	                                 memoryProperties);
 	vk::BindAccelerationStructureMemoryInfoNV memoryInfo(*accelerationStructure, allocation.memory);
-	allocator->device.bindAccelerationStructureMemoryNV(
-	    {memoryInfo}, allocator->dldi);
+	CHECK_VK_ERROR(allocator->device.bindAccelerationStructureMemoryNV(
+					   {memoryInfo}, allocator->dldi));
 }
 
 void AccelerationStructureAllocator::destroy(vk::AccelerationStructureNV acc)

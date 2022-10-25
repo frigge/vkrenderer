@@ -399,7 +399,7 @@ void SimpleVulkanAllocator::createBuffer(vk::BufferCreateInfo &info,
 	VkAllocatorAllocation allocation =
 	    allocate(memoryRequirements, memoryProperties);
 
-	device.bindBufferMemory(*buffer, allocation.memory, 0);
+	CHECK_VK_ERROR(device.bindBufferMemory(*buffer, allocation.memory, 0));
 }
 
 void SimpleVulkanAllocator::free(VkAllocatorAllocation allocation)

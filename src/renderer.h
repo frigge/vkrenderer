@@ -32,7 +32,7 @@ struct Renderer
 	bool     present(uint32_t imageIndex);
 
 	void waitForLastFrame();
-	void waitIdle();
+	void waitIdle() const;
 
 	Device ctx;
 

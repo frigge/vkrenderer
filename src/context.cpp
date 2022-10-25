@@ -115,7 +115,9 @@ vk::PhysicalDevice findPhysicalDevice(
 		exit(EXIT_FAILURE);
 	}
 
-	printf("Found device: %s  (%p)\n", &deviceProperties.deviceName[0], physicalDevice);
+	printf("Found device: %s  (%p)\n",
+	       &deviceProperties.deviceName[0],
+	       (void *)physicalDevice);
 
 	return physicalDevice;
 }
@@ -543,7 +545,7 @@ vk::PhysicalDevice findPhysicalDevice(
 
 
 
-void Device::waitIdle()
+void Device::waitIdle() const
 {
 	const char *err = nullptr;
 	switch (vkDeviceWaitIdle((VkDevice)dev)) {

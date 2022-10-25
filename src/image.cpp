@@ -92,80 +92,71 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-vk::ImageView Image::createView(uint32_t baseMipLevel, uint32_t mipLevelCount, bool cubemap)
+vk::ImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc)
 {
-	assert(baseMipLevel < levels);
-	vk::ImageViewCreateInfo viewInfo;
-	viewInfo.setImage(image)
-	    .setViewType(depth > 1 ? vk::ImageViewType::e3D
-	                           : (width > 1 ? vk::ImageViewType::e2D
-	                                        : vk::ImageViewType::e1D))
-	    .setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
-	viewInfo.subresourceRange.levelCount =
-	    std::min(levels - baseMipLevel, mipLevelCount);
-	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = layers;
+	if (desc.mipRangeStart >= image.levels) {
+		fprintf(
+		    stderr,
+		    "ERROR: mip range start greater than number of mip levels in this "
+		    "image (%i >= %i)\n",
+		    desc.mipRangeStart,
+		    image.levels);
 
-	// this doesn't cover all possible cases, but seems sufficient for now.
-	switch (format) {
-	case vk::Format::eD32Sfloat:
-		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
-		break;
-	default:
-		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
+	if (desc.layerRangeStart >= image.layers) {
+		fprintf(
+		    stderr,
+		    "ERROR: array range start greater than number of layers in this "
+		    "image (%i >= %i)\n",
+		    desc.layerRangeStart,
+		    image.layers);
+
+		assert(false);
+		exit(EXIT_FAILURE);
 	}
 
-	//if (format == vk::Format::eR32Sfloat) {
-	//	viewInfo.components.r = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.g = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.b = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
-	//}
+	desc.mipRangeEnd   = std::min(desc.mipRangeEnd, image.levels);
+	desc.layerRangeEnd = std::min(desc.layerRangeEnd, image.layers);
 
-	return device.createImageView(viewInfo).value;
-}
+	uint32_t levels_ = desc.mipRangeEnd - desc.mipRangeStart;
+	uint32_t layers_ = desc.layerRangeEnd - desc.layerRangeStart;
 
-// TODO duplicate code
-vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
-                                            uint32_t mipLevelCount,
-                                            bool     cubemap)
-{
-	assert(baseMipLevel < levels);
 	vk::ImageViewCreateInfo viewInfo;
 	vk::ImageViewType       viewType =
-        depth > 1
-	              ? vk::ImageViewType::e3D
-	              : (width > 1 ? vk::ImageViewType::e2D : vk::ImageViewType::e1D);
+	    image.depth > 1 ? vk::ImageViewType::e3D
+	                    : (image.height > 1 ? vk::ImageViewType::e2D
+	                                        : vk::ImageViewType::e1D);
 
-	if (cubemap) {
-		if (layers % 6 != 0) {
+	if (desc.cubemap) {
+		if (layers_ % 6 != 0) {
 			fprintf(stderr,
 			        "ERROR: cube maps must have an integer multiple of 6 "
 			        "layers, this one has %u",
-			        layers);
+			        layers_);
 			assert(false);
 			exit(EXIT_FAILURE);
 		}
-		if (layers > 6) {
+		if (layers_ > 6) {
 			viewType = vk::ImageViewType::eCubeArray;
 		} else {
 			viewType = vk::ImageViewType::eCube;
 		}
-	} else if (layers > 1) {
+	} else if (layers_ > 1) {
 		viewType = vk::ImageViewType::e2DArray;
-		if (width == 1) { viewType = vk::ImageViewType::e1DArray; }
+		if (image.width == 1) { viewType = vk::ImageViewType::e1DArray; }
 	}
 
-	viewInfo.setImage(image).setViewType(viewType).setFormat(format);
-	viewInfo.subresourceRange.baseMipLevel = baseMipLevel;
-	viewInfo.subresourceRange.levelCount = std::min(mipLevelCount, levels - baseMipLevel);
+	viewInfo.setImage(image.image).setViewType(viewType).setFormat(image.format);
+	viewInfo.subresourceRange.baseMipLevel = desc.mipRangeStart;
+	viewInfo.subresourceRange.levelCount = desc.mipRangeEnd - desc.mipRangeStart;
 	
-	viewInfo.subresourceRange.baseArrayLayer = 0;
-	viewInfo.subresourceRange.layerCount     = layers;
+	viewInfo.subresourceRange.baseArrayLayer = desc.layerRangeStart;
+	viewInfo.subresourceRange.layerCount     = desc.layerRangeEnd - desc.layerRangeStart;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
-	switch (format) {
+	switch (image.format) {
 	case vk::Format::eD32Sfloat:
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
 		break;
@@ -173,14 +164,17 @@ vk::UniqueImageView Image::createUniqueView(uint32_t baseMipLevel,
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	// if (format == vk::Format::eR32Sfloat) {
-	//	viewInfo.components.r = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.g = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.b = vk::ComponentSwizzle::eR;
-	//	viewInfo.components.a = vk::ComponentSwizzle::eR;
-	//}
+	return viewInfo;
+}
 
-	return device.createImageViewUnique(viewInfo).value;
+vk::ImageView Image::createView(ImageViewDesc desc)
+{
+	return device.createImageView(createImageViewInfo(*this, desc)).value;
+}
+
+vk::UniqueImageView Image::createUniqueView(ImageViewDesc desc)
+{
+	return device.createImageViewUnique(createImageViewInfo(*this, desc)).value;
 }
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)
