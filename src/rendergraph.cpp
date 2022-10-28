@@ -1272,7 +1272,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 				        {.mipRangeStart   = 0,
 				         .mipRangeEnd     = outputMipLevels[j],
 				         .layerRangeStart = 0,
-				         .layerRangeEnd   = 1}));
+				         .layerRangeEnd   = layers}));
 				views.add(uniqueViews.last().get());
 			}
 		}
