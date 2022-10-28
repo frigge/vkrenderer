@@ -818,6 +818,10 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 			}
 
 			else if (kv.key == "dependencies") {
+				if (peek_next_token(kv.value_parser).type !=
+				    Token::Type::Plus) {
+					renderPassNode.dependencies.clear();
+				}
 				for (; kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
 					uint32_t depIdx =
