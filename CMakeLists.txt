@@ -72,7 +72,7 @@ else()
   set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
-set_property(TARGET vkr PROPERTY CXX_STANDARD 17)
+set_property(TARGET vkr PROPERTY CXX_STANDARD 20)
 if (WITH_CUDA)
   set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ON)
   target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
