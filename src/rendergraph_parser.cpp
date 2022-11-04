@@ -817,17 +817,20 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 				renderPassNode.clearSettings.clear_color = true;
 			}
 
-			else if (kv.key == "dependencies") {
-				if (peek_next_token(kv.value_parser).type !=
-				    Token::Type::Plus) {
-					renderPassNode.dependencies.clear();
+			else if (kv.key == "dependencies") {		
+				if (peek_next_token(kv.value_parser).type != Token::Type::Plus) {
+						renderPassNode.dependencies.clear();
+				} else {
+					skip_next_token(kv.value_parser);
 				}
+
 				for (; kv.value_parser.i < kv.value.size();) {
-					auto name = parse_next_token(kv.value_parser).str;
+					auto token = parse_next_token(kv.value_parser);
+
 					uint32_t depIdx =
 					    get_node_idx(graph.renderPassNodeMap,
 					                 "RenderPass",
-					                 name,
+					                 token.str,
 					                 report_parser_error(kv.value_parser, ""));
 					renderPassNode.dependencies.add(depIdx);
 				}
