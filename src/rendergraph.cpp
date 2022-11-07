@@ -1774,7 +1774,7 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 
 uint32_t Graph::createRenderQueue(const String &entry)
 {
-	Queue<uint32_t, 16> renderPassQueue;
+	Queue<uint32_t> renderPassQueue;
 
 	//find output node and map images of renderpass outputs to the
 	//renderpasses in which they're written to
@@ -1797,7 +1797,7 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		}
 	}
 
-	hashset<uint32_t, 16> added;
+	hashset<uint32_t> added;
 	for (uint32_t j = 0; j < renderQueue.size(); ++j) {
 		uint32_t idx = renderQueue[renderQueue.size() - j - 1];
 		if (added.contains(idx)) continue;
