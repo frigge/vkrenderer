@@ -946,53 +946,61 @@ Graph parse_render_graph(Parser &parser)
 		switch (node.type) {
 		case NODETYPE_Asset:
 		{
-			maybe_create_node(graph.assetNodes, graph.assetNodeMap, node);
+			maybe_create_node<AssetNode>(
+			    graph.assetNodes, graph.assetNodeMap, node);
 			break;
 		}
 		case NODETYPE_VertexAttribute:
 		{
-			maybe_create_node(graph.vertexAttributeNodes.list,
-			                  graph.vertexAttributeNodes.map,
-			                  node);
+			maybe_create_node<VertexAttributeNode>(
+			    graph.vertexAttributeNodes.list,
+			    graph.vertexAttributeNodes.map,
+			    node);
 			break;
 		}
 		case NODETYPE_RenderPass: {
-			maybe_create_node(
+			maybe_create_node<RenderPassNode>(
 			    graph.renderPassNodes, graph.renderPassNodeMap, node);
 			break;
 		}
 
 		case NODETYPE_Buffer:
 		{
-			maybe_create_node(graph.bufferNodes, graph.bufferNodeMap, node);
+			maybe_create_node<BufferNode>(
+			    graph.bufferNodes, graph.bufferNodeMap, node);
 			break;
 		}
 		
 		case NODETYPE_Shader:
 		{
-			maybe_create_node(graph.shaderNodes, graph.shaderNodeMap, node);
+			maybe_create_node<ShaderNode>(
+			    graph.shaderNodes, graph.shaderNodeMap, node);
 			break;
 		}
 		case NODETYPE_Image:
 		{
-			maybe_create_node(graph.imageNodes, graph.imageNodeMap, node);
+			maybe_create_node<ImageNode>(
+			    graph.imageNodes, graph.imageNodeMap, node);
 			break;
 		}
 		case NODETYPE_Pipeline:
 		{
-			maybe_create_node(graph.pipelineNodes, graph.pipelineNodeMap, node);
+			maybe_create_node<PipelineNode>(
+			    graph.pipelineNodes, graph.pipelineNodeMap, node);
 			break;
 		}
 		case NODETYPE_DescriptorSet:
 		{
-			maybe_create_node(graph.descriptorSetNodes, graph.descriptorSetNodeMap, node);
+			maybe_create_node<DescriptorSetNode>(
+			    graph.descriptorSetNodes, graph.descriptorSetNodeMap, node);
 			break;
 		}
 		case NODETYPE_AccelerationStructure:
 		{
-			maybe_create_node(graph.accelerationStructureNodes,
-			                  graph.accelerationStructureNodeMap,
-			                  node);
+			maybe_create_node<AccelerationStructureNode>(
+			    graph.accelerationStructureNodes,
+			    graph.accelerationStructureNodeMap,
+			    node);
 			break;
 		}
 		}
