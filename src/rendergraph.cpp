@@ -537,11 +537,11 @@ void ImageNode::create(Graph *   graph,
 	//TODO allow recreating image
 	if (!idx.empty() ||
 	    (width == 0 && !inherit_swapchain_resolution)) {
-		printf("Info: ImageNode %s has a size of 0, skipping\n");
+		printf("Info: ImageNode %s has a size of 0, skipping\n", name.begin());
 		return;
 	}
 	if (!usage) {
-		printf("Info: ImageNode %s is not used, skipping\n");
+		printf("Info: ImageNode %s is not used, skipping\n", name.begin());
 		return;
 	}
 
