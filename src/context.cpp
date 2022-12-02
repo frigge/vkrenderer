@@ -466,6 +466,7 @@ void Device::setupDevice()
 	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_shader_draw_parameters");
 	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_get_memory_requirements2");
 	enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_NV_mesh_shader");
+	// enableDeviceExtension(supportedDeviceExtensions, enabledDeviceExtensions, "VK_EXT_mesh_shader");
 
 	vk::DeviceCreateInfo createInfo = {};
 	// TODO find a cleaner way to enable feature extensions, possibly expand isDeviceSuitable() ?

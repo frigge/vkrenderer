@@ -1275,8 +1275,8 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			} else {
 				uniqueViews.add(
 				    graph->imageStore[outputImageNode.idx[i]].createUniqueView(
-				        {.mipRangeStart   = 0,
-				         .mipRangeEnd     = outputMipLevels[j],
+				        {.mipRangeStart   = outputMipLevels[j],
+				         .mipRangeEnd     = outputMipLevels[j] + outputImageNode.levels,
 				         .layerRangeStart = 0,
 				         .layerRangeEnd   = layers}));
 				views.add(uniqueViews.last().get());
