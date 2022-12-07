@@ -152,6 +152,5 @@ struct GraphicsPipeline : Pipeline
 	vk::Viewport                                 viewports[MAX_DEV_VIEWPORTS];
 	vk::Rect2D                                   scissors[MAX_DEV_VIEWPORTS];
 	uint32_t                                     viewportCnt = 1;
-	uint32_t                                     scissorCnt  = 1;
 	Array<vk::DynamicState>                      dynamicState;
 };
