@@ -367,7 +367,8 @@ void DescriptorSetNode::init(Graph *graph, Renderer *renderer)
 	uniqueViews.clear();
 
 	auto &descriptorSet = renderer->descriptorSets[idx];
-	descriptorSet.bindingOffset = 0;
+	descriptorSet.reset();
+
 	for (auto desc : descriptors) {
 		const char *nodeType;
 		String      nodeName;
@@ -869,22 +870,32 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 	buffers.clear();
 	bufferRefs.clear();
 	create(&graph, &renderer);
+	// TODO descriptorset is not updated. This crashes
 
-	for (const auto &usage :
-	     graph.bufferUsages[graph.bufferNodeMap[name.begin()]]) {
-		if (usage.usage == vk::DescriptorType::eStorageBuffer) {
-			auto &d = renderer.descriptorSets[usage.descriptorSetNodeIdx];
-			//TODO this is a wild guess
-			d.buffers[0] = buffers[0].ref;
-			d.buffers[1] = buffers[0].ref;
-			d.updateDescriptorSets(renderer.ctx);
+	uint32_t this_idx = graph.bufferNodeMap[name];
 
-			for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
-				renderer
-				    .passes[graph.renderPassNodes[usage.renderPassNodeIdx].idx]
-				    .commandBuffers[i]
-				    .reset();
+	for (auto &descNode : graph.descriptorSetNodes) {
+		bool is_using_buffer = false;
+		for (const auto &desc : descNode.descriptors) {
+			if (desc.idx == this_idx) {
+				is_using_buffer = true;
+				break;
 			}
+		}
+		if (is_using_buffer) {
+			// auto &descSet = renderer.descriptorSets[descNode.idx];
+			descNode.init(&graph, &renderer);
+			descNode.create(&renderer);
+			// descSet.reset();
+			// descSet.init(renderer.ctx);
+		}
+	}
+
+	for (const auto &usage : graph.bufferUsages[this_idx]) {
+		for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+			renderer.passes[graph.renderPassNodes[usage.renderPassNodeIdx].idx]
+			    .commandBuffers[i]
+			    .reset();
 		}
 	}
 }
@@ -1599,21 +1610,24 @@ void cache_buffer_usages(RenderGraph::Graph &graph)
 {
 	graph.bufferUsages.resize(graph.bufferNodes.size());
 
-	for (uint32_t bIdx = 0; bIdx < graph.bufferNodes.size(); ++bIdx) {
-		for (uint32_t rpIdx = 0; rpIdx < graph.renderPassNodes.size();
-		     ++rpIdx) {
-			const auto &rpNode = graph.renderPassNodes[rpIdx];
-			for (uint32_t pIdx : rpNode.pipelines) {
-				const auto &pNode = graph.pipelineNodes[pIdx];
-				for (uint32_t dIdx : pNode.descriptorSets) {
-					const auto &dNode = graph.descriptorSetNodes[dIdx];
-					for (const auto &desc : dNode.descriptors) {
-						switch(desc.type) {
-						case vk::DescriptorType::eStorageBuffer:
-						case vk::DescriptorType::eUniformBuffer:
-							graph.bufferUsages[0].add({rpIdx, pIdx, dIdx, desc.type});
-							break;
-						}
+	for (uint32_t rpIdx = 0; rpIdx < graph.renderPassNodes.size(); ++rpIdx) {
+		const auto &rpNode = graph.renderPassNodes[rpIdx];
+		for (uint32_t pIdx : rpNode.pipelines) {
+			const auto &pNode = graph.pipelineNodes[pIdx];
+			for (uint32_t dIdx : pNode.descriptorSets) {
+				const auto &dNode = graph.descriptorSetNodes[dIdx];
+				for (const auto &desc : dNode.descriptors) {
+					switch (desc.type) {
+					case vk::DescriptorType::eStorageBuffer:
+					case vk::DescriptorType::eUniformBuffer: {
+						graph.bufferUsages[desc.idx].add(
+						    {.renderPassNodeIdx    = rpIdx,
+						     .pipelineNodeIdx      = pIdx,
+						     .descriptorSetNodeIdx = dIdx,
+						     .usage                = desc.type});
+						break;
+					}
+					default: break;
 					}
 				}
 			}
@@ -1811,7 +1825,6 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		e.queue.add(idx);
 	}
 	create_layout_transitions(*this, e);
-	cache_buffer_usages(*this);
 
 	return ret;
 }
@@ -1835,4 +1848,5 @@ void Graph::configureRenderer(Renderer *renderer)
 	// Also, pipelines need a discriptorsetlayout during creation
 	for (auto &node : pipelineNodes) { node.create(this, renderer); }
 
+	cache_buffer_usages(*this);
 }

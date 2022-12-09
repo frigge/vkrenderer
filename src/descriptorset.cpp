@@ -29,9 +29,6 @@ DescriptorSet::DescriptorSet(DescriptorSet &&other) :
 
 DescriptorSet::~DescriptorSet()
 {
-	for (auto &view : views) {
-		// vkDestroyImageView(dev, view, nullptr);
-	}
 	if (!views.empty()) views.clear();
 }
 
@@ -51,6 +48,10 @@ DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 
 void DescriptorSet::setupDescriptorSetLayout(Device &device)
 {
+	if (layout) {
+		return;
+	}
+
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
 
@@ -107,6 +108,16 @@ vk::SamplerCreateInfo depthSampler()
 		.setBorderColor(vk::BorderColor::eFloatOpaqueWhite);
 
 	return samplerInfo;
+}
+
+void DescriptorSet::reset()
+{
+	bindingOffset = 0;
+	views.clear();
+	buffers.clear();
+	samplers.clear();
+	accelerationStructures.clear();
+	descriptors.clear();
 }
 
 void DescriptorSet::updateDescriptorSets(Device &device)

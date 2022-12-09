@@ -47,6 +47,7 @@ struct DescriptorSet
 	void updateDescriptorSets(Device &device);
 	void allocateDescriptorSets(Device &device);
 	void init(Device &device);
+	void reset();
 
 	vk::Device                         dev;
 	vk::Filter                         samplerFilter;
