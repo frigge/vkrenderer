@@ -338,13 +338,15 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 
 void DescriptorSet::init(Device &device)
 {
-	setupDescriptorSetLayout(device);
+	if (!layout) {
+		setupDescriptorSetLayout(device);
+		allocateDescriptorSets(device);
+	}
 
 	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)).value);
 	samplers.add(device.dev.createSamplerUnique(depthSampler()).value);
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
-	allocateDescriptorSets(device);
 	updateDescriptorSets(device);
 }

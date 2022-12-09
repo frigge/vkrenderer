@@ -84,6 +84,8 @@ struct Buffer
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
+	void *mapped_data = nullptr;
+
 	CudaAccessibleAllocation cuda_visible_allocation{nullptr};
 	VmaVulkanAllocation      vma_allocation{nullptr};
 };
