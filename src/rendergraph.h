@@ -110,6 +110,8 @@ struct DescriptorSetNode : Node
 	          uint32_t          setIdx,
 	          uint32_t          i);
 
+	void update(RenderGraph::Graph *graph, Renderer *renderer);
+
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
 	uint32_t                   usage_cnt{0};

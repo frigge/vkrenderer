@@ -503,6 +503,15 @@ void DescriptorSetNode::create(Renderer *renderer)
 #endif
 }
 
+void DescriptorSetNode::update(RenderGraph::Graph *graph, Renderer *renderer)
+{
+	auto &descriptorSet = renderer->descriptorSets[idx];
+
+	init(graph, renderer);
+	create(renderer);
+	descriptorSet.update(renderer->ctx);
+}
+
 void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              Graph *           graph,
                              Renderer *        renderer,
@@ -884,8 +893,7 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 		}
 		if (is_using_buffer) {
 			// auto &descSet = renderer.descriptorSets[descNode.idx];
-			descNode.init(&graph, &renderer);
-			descNode.create(&renderer);
+			descNode.update(&graph, &renderer);
 			// descSet.reset();
 			// descSet.init(renderer.ctx);
 		}
