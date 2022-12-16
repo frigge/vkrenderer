@@ -967,8 +967,13 @@ void PipelineNode::initAsComputePipeline(Graph *graph, Renderer *renderer)
 
 bool PipelineNode::initAsRaytracingPipeline(Graph *graph, Renderer *renderer)
 {
-	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing")) {
+		fprintf(stderr, "ERROR: This device does not support the Raytracing extension\n");
+		assert(false);
+		exit(EXIT_FAILURE);
 		return false;
+	}
+		
 
 	if (idx < ~0u) {
 		renderer->raytracingPipelines[idx] =
