@@ -43,10 +43,11 @@ struct DescriptorSet
 	    const Array<vk::AccelerationStructureNV> &accelStructs,
 	    vk::ShaderStageFlags                      shaderStages);
 
-	void setupDescriptorSetLayout(Device &device);
-	void updateDescriptorSets(Device &device);
-	void allocateDescriptorSets(Device &device);
+	void setupLayout(Device &device);
+	void update(Device &device);
+	void allocate(Device &device);
 	void init(Device &device);
+	void reset();
 
 	vk::Device                         dev;
 	vk::Filter                         samplerFilter;

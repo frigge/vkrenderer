@@ -45,6 +45,7 @@ Buffer::~Buffer()
 
 void Buffer::destroy()
 {
+	unmap();
 	if (ref.vkbuffer)
 		{
 			if (cuda_visible_allocation.pAllocator)
@@ -70,21 +71,22 @@ Buffer &Buffer::operator=(Buffer &&other)
 
 void* Buffer::map()
 {
-	void *data{nullptr};
-
 	if (vma_allocation.allocator)
-		vma_allocation.map(&data);
+		vma_allocation.map(&mapped_data);
 	else
-		cuda_visible_allocation.map(&data);
-	return data;
+		cuda_visible_allocation.map(&mapped_data);
+	return mapped_data;
 }
 
 void Buffer::unmap()
 {
+	if (!mapped_data) return;
 	if (vma_allocation.allocator)
 		vma_allocation.unmap();
 	else
 		cuda_visible_allocation.unmap();
+
+	mapped_data = nullptr;
 }
 
 void Buffer::memoryBarrier(vk::CommandBuffer      cmd,

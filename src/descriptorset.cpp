@@ -29,9 +29,6 @@ DescriptorSet::DescriptorSet(DescriptorSet &&other) :
 
 DescriptorSet::~DescriptorSet()
 {
-	for (auto &view : views) {
-		// vkDestroyImageView(dev, view, nullptr);
-	}
 	if (!views.empty()) views.clear();
 }
 
@@ -49,7 +46,7 @@ DescriptorSet &DescriptorSet::operator=(DescriptorSet &&other)
 	return *this;
 }
 
-void DescriptorSet::setupDescriptorSetLayout(Device &device)
+void DescriptorSet::setupLayout(Device &device)
 {
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
@@ -109,7 +106,17 @@ vk::SamplerCreateInfo depthSampler()
 	return samplerInfo;
 }
 
-void DescriptorSet::updateDescriptorSets(Device &device)
+void DescriptorSet::reset()
+{
+	bindingOffset = 0;
+	views.clear();
+	buffers.clear();
+	samplers.clear();
+	accelerationStructures.clear();
+	descriptors.clear();
+}
+
+void DescriptorSet::update(Device &device)
 {
 	Array<vk::WriteDescriptorSet> descriptorWrites;
 	descriptorWrites.reserve(totalDescriptorSetBindings(this) *
@@ -193,6 +200,14 @@ void DescriptorSet::updateDescriptorSets(Device &device)
 	device.dev.updateDescriptorSets(
 	    descriptorWrites.size(), descriptorWrites.begin(), 0, nullptr);
 }
+
+// TODO: move check whether views are initialized up to the node
+// interface and then return the index to the view in the views array
+// here so that we can recreate it here.  Alternative: Create a
+// ViewDesc struct and pass this here as a parameter instead of the
+// vk::ImageView. Create the image views here and make the
+// DescriptorSet own them.
+// Mirror the above for the other binding types as well obviously.
 
 bool DescriptorSet::addTextureBinding(Device &             device,
                                       Array<vk::ImageView> views_,
@@ -306,7 +321,7 @@ bool DescriptorSet::addAccelerationStructureBinding(
 	return true;
 }
 
-void DescriptorSet::allocateDescriptorSets(Device &device)
+void DescriptorSet::allocate(Device &device)
 {
 	Array<vk::DescriptorSetLayout> layouts;
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
@@ -327,13 +342,18 @@ void DescriptorSet::allocateDescriptorSets(Device &device)
 
 void DescriptorSet::init(Device &device)
 {
-	setupDescriptorSetLayout(device);
+	if (!layout) {
+		setupLayout(device);
+		if (layout)
+			allocate(device);
+		else
+			return;
+	}
 
 	samplers.add(device.dev.createSamplerUnique(defaultSampler(samplerFilter)).value);
 	samplers.add(device.dev.createSamplerUnique(depthSampler()).value);
 
 	if (totalDescriptorSetBindings(this) == 0)
 		return;
-	allocateDescriptorSets(device);
-	updateDescriptorSets(device);
+	update(device);
 }
