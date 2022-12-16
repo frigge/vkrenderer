@@ -66,11 +66,13 @@ Buffer &Buffer::operator=(Buffer &&other)
 	cuda_visible_allocation = other.cuda_visible_allocation;
 	vma_allocation          = other.vma_allocation;
 
+
 	return *this;
 }
 
 void* Buffer::map()
 {
+	assert(!mapped_data);
 	if (vma_allocation.allocator)
 		vma_allocation.map(&mapped_data);
 	else
