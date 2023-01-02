@@ -173,14 +173,19 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 	assert(vertexBuffer.size);
 	assert(indexBuffer.size);
 
-	bottomLevels.reserve(assetNode.objectCount);
-	geometry.resize(assetNode.objectCount);
-	for (uint32_t i = 0; i < assetNode.objectCount; ++i) {
-		bottomLevels.add(AccelerationStructure(&renderer->ctx.simple_allocator));
+	//TODO maybe store objectCount directly on the acceleration
+	//structure?!  Better still: Move the acceleration structure
+	//creation/building to the raytracing module.
+	uint32_t objectCount = assetNode.objects.meshData.perMesh.firstIndex.size();
+	bottomLevels.reserve(objectCount);
+	geometry.resize(objectCount);
+	for (uint32_t i = 0; i < objectCount; ++i) {
+		bottomLevels.add(
+		    AccelerationStructure(&renderer->ctx.simple_allocator));
 		auto &bottomLevel = bottomLevels[i];
 		geometry[i]
 		    .setFlags(vk::GeometryFlagBitsNV::eOpaque)
-			.setGeometryType(vk::GeometryTypeNV::eTriangles)
+		    .setGeometryType(vk::GeometryTypeNV::eTriangles)
 		    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
 		    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
 		    .setVertexStride(sizeof(glm::vec3))

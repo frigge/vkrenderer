@@ -216,9 +216,13 @@ struct AssetNode : Node
 	//to get rid of that.
 	geometryloader::Scene objects;
 
+	size_t vertexCount = 0;
+	size_t indexCount = 0;
+
 	vk::IndexType indexType{vk::IndexType::eUint32};
-	uint32_t      objectCount{1};
+	uint32_t      maxObjectCount{1 << 16};
 	uint32_t      vertexOffset{0};
+	uint32_t      instanceCount{1};
 
 	uint32_t transformationBufferIdx{~0u};
 	uint32_t indexBufferIdx{~0u};
