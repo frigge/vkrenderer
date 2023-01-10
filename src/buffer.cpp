@@ -45,7 +45,6 @@ Buffer::~Buffer()
 
 void Buffer::destroy()
 {
-	unmap();
 	if (ref.vkbuffer)
 		{
 			if (cuda_visible_allocation.pAllocator)
