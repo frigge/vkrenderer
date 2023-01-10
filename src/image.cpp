@@ -368,8 +368,7 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 }
 
-void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const
-{
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const {
 
     auto srcBarrier      = Image::getMemoryBarrier(image, 1);
     srcBarrier.oldLayout = layout;

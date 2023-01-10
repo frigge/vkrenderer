@@ -2,31 +2,31 @@
 #include "buffer.h"
 
 template<>
-void set_buffer_allocation_helper<VmaVulkanAllocation&>::set(
-    VmaVulkanAllocation &allocator, Buffer &buffer)
+void set_buffer_allocation_helper<VmaBufferAllocation&>::set(
+    VmaBufferAllocation &allocator, Buffer &buffer)
 {
-	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
+	buffer.vma_allocation = std::forward<VmaBufferAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocation_helper<VmaVulkanAllocation>::set(
-    VmaVulkanAllocation allocator, Buffer &buffer)
+void set_buffer_allocation_helper<VmaBufferAllocation>::set(
+    VmaBufferAllocation allocator, Buffer &buffer)
 {
-	buffer.vma_allocation = std::forward<VmaVulkanAllocation>(allocator);
+	buffer.vma_allocation = std::forward<VmaBufferAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocation_helper<CudaAccessibleAllocation &>::set(
-    CudaAccessibleAllocation &allocator, Buffer &buffer)
+void set_buffer_allocation_helper<CudaAccessibleBufferAllocation &>::set(
+    CudaAccessibleBufferAllocation &allocator, Buffer &buffer)
 {
-	buffer.cuda_visible_allocation = std::forward<CudaAccessibleAllocation>(allocator);
+	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
 }
 
 template<>
-void set_buffer_allocation_helper<CudaAccessibleAllocation>::set(
-    CudaAccessibleAllocation allocator, Buffer &buffer)
+void set_buffer_allocation_helper<CudaAccessibleBufferAllocation>::set(
+    CudaAccessibleBufferAllocation allocator, Buffer &buffer)
 {
-	buffer.cuda_visible_allocation = std::forward<CudaAccessibleAllocation>(allocator);
+	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
 }
 
 Buffer::Buffer(Buffer &&other) :

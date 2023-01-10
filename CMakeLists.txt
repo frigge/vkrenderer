@@ -72,16 +72,29 @@ else()
   set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
-set_property(TARGET vkr PROPERTY CXX_STANDARD 20)
-if (WITH_CUDA)
-  set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ON)
-  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
-endif ()
 if (WIN32)
   if (${glm_FOUND})
+	# If we have the packaged version of glm
+	# GLM is header only
+	# you don't link against header
+	# I have a serious problem with the fact that CMake allows this
+	# ... i hate CMake
+  # link_libraries is not an alias for -l option
+  # It's also linking an imported target, that can have libraries, includes 
+  # and even compile options like c++ standards attached to it - it just doesn't use all of them
+  # and it's better since it populates Cache variables in case glm is not in the
+  # 'standard' package directories, whatever that is for the compiling system anyways
+  # Otherwise this whole project would have no explicit dependency and no possibility 
+  # to locate glm. It would just fail to find the include, which is way worse imho
 	target_link_libraries(vkr PUBLIC glm ${Vulkan_LIBRARIES})
   endif()
 endif()
+
+if (WITH_CUDA)
+  set_property(TARGET vkr PROPERTY CUDA_SEPARABLE_COMPILATION ${MT_CUDA_USE_SEPARABLE_COMPILATION})
+  target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
+  target_include_directories(vkr PUBLIC ${CUDA_INCLUDE_DIRS})
+endif ()
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
 

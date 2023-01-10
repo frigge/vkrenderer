@@ -13,7 +13,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 
-	Buffer stagingBuffer(VmaVulkanAllocation{allocator},
+	Buffer stagingBuffer(VmaBufferAllocation{allocator},
 	                     tx.size(),
 	                     vk::BufferUsageFlagBits::eTransferSrc,
 	                     HostVisible::flags);
@@ -64,7 +64,7 @@ void RenderGraph::downloadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 	
-	Buffer stagingBuffer(VmaVulkanAllocation{allocator},
+	Buffer stagingBuffer(VmaBufferAllocation{allocator},
 	                     tx.size(),
 	                     vk::BufferUsageFlagBits::eTransferDst,
 	                     HostVisible::flags);
@@ -300,7 +300,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 	auto &assetNode = graph->assetNodes[asset];
 	auto & transformBuffer =
 	    graph->bufferNodes[transformationsIdx].buffers[0];
-	Buffer stagingBuffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+	Buffer stagingBuffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 	                     instanceDataBuffer.buffers[0].ref.size,
 	                     vk::BufferUsageFlagBits::eTransferSrc,
 	                     HostVisible::flags);
@@ -341,7 +341,7 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			instanceData[i].accelerationStructureHandle = accelHandle;
 		}
 	}
-	scratchBuffer = Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+	scratchBuffer = Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 	                       totalScratchBufferSize,
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
@@ -813,13 +813,13 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 			memoryProperties = HostVisible::flags;
 		if (cuda_visible) {
 			buffers.add(Buffer(
-			    CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
+			    CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 			    size,
 			    vk::BufferUsageFlags(usage),
 			    memoryProperties,
 			    true));
 		} else {
-			buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 			                   size,
 			                   vk::BufferUsageFlags(usage),
 			                   memoryProperties,
@@ -852,13 +852,13 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 		memoryProperties = HostVisible::flags;
 	if (cuda_visible) {
 		buffers.add(
-		    Buffer(CudaAccessibleAllocation{&renderer->ctx.cuda_accessible_allocator},
+		    Buffer(CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 		           size,
 		           vk::BufferUsageFlags(usage),
 		           memoryProperties,
 		           true));
 	} else {
-		buffers.add(Buffer(VmaVulkanAllocation{renderer->ctx.vma_allocator},
+		buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 		                   size,
 		                   vk::BufferUsageFlags(usage),
 		                   memoryProperties,
@@ -1146,7 +1146,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 			size_t handleSize = raytracingProperties.shaderGroupHandleSize;
 
 			shaderBindingTable = Buffer(
-			    VmaVulkanAllocation{renderer->ctx.vma_allocator},
+			    VmaBufferAllocation{renderer->ctx.vma_allocator},
 			    shaders.size() * handleSize,
 			    vk::BufferUsageFlagBits::eRayTracingNV,
 			    HostVisible::flags);
