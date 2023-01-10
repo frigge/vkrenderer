@@ -72,7 +72,7 @@ Buffer &Buffer::operator=(Buffer &&other)
 
 void* Buffer::map()
 {
-	assert(!mapped_data);
+	void *mapped_data = nullptr;
 	if (vma_allocation.allocator)
 		vma_allocation.map(&mapped_data);
 	else
@@ -82,13 +82,10 @@ void* Buffer::map()
 
 void Buffer::unmap()
 {
-	if (!mapped_data) return;
 	if (vma_allocation.allocator)
 		vma_allocation.unmap();
 	else
 		cuda_visible_allocation.unmap();
-
-	mapped_data = nullptr;
 }
 
 void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
