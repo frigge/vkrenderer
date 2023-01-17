@@ -124,7 +124,10 @@ void Buffer::copyToImage(vk::CommandBuffer cmd, const Image &image) const
 	Image::memoryBarrier(cmd, barrier);
 }
 
-void Buffer::copyTo(vk::CommandBuffer cmd, const BufferRef &buff, size_t offset, size_t size) const
+void Buffer::copyTo(vk::CommandBuffer cmd,
+                    const BufferRef  &buff,
+                    size_t            offset,
+                    size_t            size) const
 {
 	size = std::min(ref.size, std::min(size, buff.size));
 	memoryBarrier(cmd);

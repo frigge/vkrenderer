@@ -220,7 +220,9 @@ void Image::memoryBarrier(vk::CommandBuffer      cmd,
 	                    {barrier});
 }
 
-void Image::setLayout(vk::CommandBuffer cmd, vk::Image image, ImageTransition transition)
+void Image::setLayout(vk::CommandBuffer cmd,
+                      vk::Image         image,
+                      ImageTransition   transition)
 {
 	auto barrier = getMemoryBarrier(image, 1);
 	barrier.setOldLayout(transition.oldLayout)
