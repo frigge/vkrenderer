@@ -252,6 +252,7 @@ struct BufferNode : Node
 	bool               per_swapchain_image{false};
 	bool               host_visible{false};
 	bool               cuda_visible{false};
+	static size_t      total_size;
 };
 
 struct PipelineNode : Node

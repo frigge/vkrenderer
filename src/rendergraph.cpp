@@ -804,9 +804,42 @@ void AssetNode::bindAttributes(Graph *           graph,
 	}
 }
 
+size_t BufferNode::total_size = 0;
+
+float human_readable_bytes(size_t size)
+{
+	float ret = size;
+	while (ret > 1024.f) {
+		ret /= 1024;
+	}
+	return ret;
+}
+
+const char* human_readable_byte_unit(size_t size)
+{
+	int unit = int(log10(size)) / 3;
+	switch(unit) {
+	case 0: return "B";
+	case 1: return "KB";
+	case 2: return "MB";
+	case 3: return "GB";
+	default: assert(false);
+	}
+}
+
 void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 {
 	if (!usage || !buffers.empty()) return;
+
+	size_t total_size_  = size * renderer->MAX_FRAMES_IN_FLIGHT;
+	total_size += total_size_;
+	printf("Allocating %i Buffers \"%s\" with size %.2f %s; TOTAL SIZE: %.2f %s\n",
+	       renderer->MAX_FRAMES_IN_FLIGHT,
+	       name.begin(),
+	       human_readable_bytes(total_size_),
+		   human_readable_byte_unit(total_size_),
+	       human_readable_bytes(total_size),
+		   human_readable_byte_unit(total_size));
 	for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		VkFlags memoryProperties = GPUVisible::flags;
 		if (usage & VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT || host_visible)
@@ -847,6 +880,14 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 		return;
 	}
 
+	total_size += size;
+
+	printf("Allocating Buffer \"%s\" with size %.2f %s; TOTAL SIZE: %.2f %s\n",
+	       name.begin(),
+	       human_readable_bytes(size),
+		   human_readable_byte_unit(size),
+	       human_readable_bytes(total_size),
+		   human_readable_byte_unit(total_size));
 	VkFlags memoryProperties = GPUVisible::flags;
 	if (host_visible)
 		memoryProperties = HostVisible::flags;
@@ -883,6 +924,7 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 {
 	buffers.clear();
 	bufferRefs.clear();
+	total_size -= size;
 	create(&graph, &renderer);
 	// TODO descriptorset is not updated. This crashes
 
