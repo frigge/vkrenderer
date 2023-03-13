@@ -941,7 +941,7 @@ void maybe_create_node(Array<T> &                 rendergraph_nodes,
 
 Graph parse_render_graph(Parser &parser)
 {
-	Graph graph;
+	Graph graph(parser);
 	for (auto &node : parser.nodes) {
 		node.type = parse_node_type(node);
 		if (node.type == NODETYPE_Ignore) continue;

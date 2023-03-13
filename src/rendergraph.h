@@ -11,6 +11,8 @@
 #include "texture.h"
 #include "vulkan_include.h"
 
+#include "parser_base.h"
+
 // TODO: move resources entirely to the renderer to make the whole
 // rendergraph a lightweight representation of a potential rendering
 // system and have the constructed renderer including all of its
@@ -380,7 +382,7 @@ struct BufferUsage
 
 struct Graph
 {
-	Graph();
+	Graph(cfg::Parser parser);
 	void     configureRenderer(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 
@@ -395,6 +397,8 @@ struct Graph
 	PipelineNode              &getPipelineNode(const String &name);
 	DescriptorSetNode         &getDescriptorSetNode(const String &name);
 	AccelerationStructureNode &getAccelerationStructureNode(const String &name);
+
+	cfg::Parser parser;
 
 	// TODO replace hashmaps and Arrays with ordered_hashmap, which
 	// combines both

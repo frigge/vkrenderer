@@ -1586,7 +1586,7 @@ AccelerationStructureNode& Graph::getAccelerationStructureNode(const String &nam
 	return accelerationStructureNodes[accelerationStructureNodeMap[name]];
 }
 
-Graph::Graph()
+Graph::Graph(cfg::Parser parser) : parser(parser)
 {
 	//hardcode swapchain image
 	imageNodes.add(ImageNode());
