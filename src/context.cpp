@@ -69,8 +69,8 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 	return bestFamily;
 }
 
-vk::PhysicalDevice findPhysicalDevice(
-    vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures)
+vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
+                                      uint32_t     preferredDeviceIdx)
 {
 	std::vector<vk::PhysicalDevice> devices =
 	    instance.enumeratePhysicalDevices().value;
@@ -83,26 +83,13 @@ vk::PhysicalDevice findPhysicalDevice(
 
 	printf("found %zu device(s)\n", devices.size());
 
-	vk::PhysicalDevice physicalDevice = devices[0];
+	vk::PhysicalDevice physicalDevice = devices[preferredDeviceIdx];
 
 	for (auto device :
 	     devices) {  // Try to default to discrete GPU if possible.
 		if (device.getProperties().deviceType ==
 		    vk::PhysicalDeviceType::eDiscreteGpu) {
 			physicalDevice = device;
-		}
-	}
-
-	vk::PhysicalDeviceProperties deviceProperties;
-	if (!isDeviceSuitable(
-	        physicalDevice, wantedDeviceFeatures, &deviceProperties)) {
-		physicalDevice = nullptr;
-		for (auto &device : devices) {
-			if (isDeviceSuitable(
-			        device, wantedDeviceFeatures, &deviceProperties)) {
-				physicalDevice = device;
-				break;
-			}
 		}
 	}
 
@@ -113,7 +100,7 @@ vk::PhysicalDevice findPhysicalDevice(
 	}
 
 	printf("Found device: %s  (%p)\n",
-	       &deviceProperties.deviceName[0],
+	       &physicalDevice.getProperties().deviceName[0],
 	       (void *)physicalDevice);
 
 	return physicalDevice;
@@ -208,178 +195,17 @@ void findSupportedDeviceExtensions(hashset<String>   &extensions,
 	}
 }
 
-bool isDeviceSuitable(vk::PhysicalDevice               device,
-                      const vk::PhysicalDeviceFeatures wantedDeviceFeatures,
-                      vk::PhysicalDeviceProperties    *properties)
-{
-	*properties                               = device.getProperties();
-	vk::PhysicalDeviceFeatures deviceFeatures = device.getFeatures();
-
-	if (wantedDeviceFeatures.robustBufferAccess &&
-	    !deviceFeatures.robustBufferAccess)
-		return false;
-	if (wantedDeviceFeatures.fullDrawIndexUint32 &&
-	    !deviceFeatures.fullDrawIndexUint32)
-		return false;
-	if (wantedDeviceFeatures.imageCubeArray && !deviceFeatures.imageCubeArray)
-		return false;
-	if (wantedDeviceFeatures.independentBlend &&
-	    !deviceFeatures.independentBlend)
-		return false;
-	if (wantedDeviceFeatures.geometryShader && !deviceFeatures.geometryShader)
-		return false;
-	if (wantedDeviceFeatures.tessellationShader &&
-	    !deviceFeatures.tessellationShader)
-		return false;
-	if (wantedDeviceFeatures.sampleRateShading &&
-	    !deviceFeatures.sampleRateShading)
-		return false;
-	if (wantedDeviceFeatures.dualSrcBlend && !deviceFeatures.dualSrcBlend)
-		return false;
-	if (wantedDeviceFeatures.logicOp && !deviceFeatures.logicOp) return false;
-	if (wantedDeviceFeatures.multiDrawIndirect &&
-	    !deviceFeatures.multiDrawIndirect)
-		return false;
-	if (wantedDeviceFeatures.drawIndirectFirstInstance &&
-	    !deviceFeatures.drawIndirectFirstInstance)
-		return false;
-	if (wantedDeviceFeatures.depthClamp && !deviceFeatures.depthClamp)
-		return false;
-	if (wantedDeviceFeatures.depthBiasClamp && !deviceFeatures.depthBiasClamp)
-		return false;
-	if (wantedDeviceFeatures.fillModeNonSolid &&
-	    !deviceFeatures.fillModeNonSolid)
-		return false;
-	if (wantedDeviceFeatures.depthBounds && !deviceFeatures.depthBounds)
-		return false;
-	if (wantedDeviceFeatures.wideLines && !deviceFeatures.wideLines)
-		return false;
-	if (wantedDeviceFeatures.largePoints && !deviceFeatures.largePoints)
-		return false;
-	if (wantedDeviceFeatures.alphaToOne && !deviceFeatures.alphaToOne)
-		return false;
-	if (wantedDeviceFeatures.multiViewport && !deviceFeatures.multiViewport)
-		return false;
-	if (wantedDeviceFeatures.samplerAnisotropy &&
-	    !deviceFeatures.samplerAnisotropy)
-		return false;
-	if (wantedDeviceFeatures.textureCompressionETC2 &&
-	    !deviceFeatures.textureCompressionETC2)
-		return false;
-	if (wantedDeviceFeatures.textureCompressionASTC_LDR &&
-	    !deviceFeatures.textureCompressionASTC_LDR)
-		return false;
-	if (wantedDeviceFeatures.textureCompressionBC &&
-	    !deviceFeatures.textureCompressionBC)
-		return false;
-	if (wantedDeviceFeatures.occlusionQueryPrecise &&
-	    !deviceFeatures.occlusionQueryPrecise)
-		return false;
-	if (wantedDeviceFeatures.pipelineStatisticsQuery &&
-	    !deviceFeatures.pipelineStatisticsQuery)
-		return false;
-	if (wantedDeviceFeatures.vertexPipelineStoresAndAtomics &&
-	    !deviceFeatures.vertexPipelineStoresAndAtomics)
-		return false;
-	if (wantedDeviceFeatures.fragmentStoresAndAtomics &&
-	    !deviceFeatures.fragmentStoresAndAtomics)
-		return false;
-	if (wantedDeviceFeatures.shaderTessellationAndGeometryPointSize &&
-	    !deviceFeatures.shaderTessellationAndGeometryPointSize)
-		return false;
-	if (wantedDeviceFeatures.shaderImageGatherExtended &&
-	    !deviceFeatures.shaderImageGatherExtended)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageImageExtendedFormats &&
-	    !deviceFeatures.shaderStorageImageExtendedFormats)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageImageMultisample &&
-	    !deviceFeatures.shaderStorageImageMultisample)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageImageReadWithoutFormat &&
-	    !deviceFeatures.shaderStorageImageReadWithoutFormat)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageImageWriteWithoutFormat &&
-	    !deviceFeatures.shaderStorageImageWriteWithoutFormat)
-		return false;
-	if (wantedDeviceFeatures.shaderUniformBufferArrayDynamicIndexing &&
-	    !deviceFeatures.shaderUniformBufferArrayDynamicIndexing)
-		return false;
-	if (wantedDeviceFeatures.shaderSampledImageArrayDynamicIndexing &&
-	    !deviceFeatures.shaderSampledImageArrayDynamicIndexing)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageBufferArrayDynamicIndexing &&
-	    !deviceFeatures.shaderStorageBufferArrayDynamicIndexing)
-		return false;
-	if (wantedDeviceFeatures.shaderStorageImageArrayDynamicIndexing &&
-	    !deviceFeatures.shaderStorageImageArrayDynamicIndexing)
-		return false;
-	if (wantedDeviceFeatures.shaderClipDistance &&
-	    !deviceFeatures.shaderClipDistance)
-		return false;
-	if (wantedDeviceFeatures.shaderCullDistance &&
-	    !deviceFeatures.shaderCullDistance)
-		return false;
-	if (wantedDeviceFeatures.shaderFloat64 && !deviceFeatures.shaderFloat64)
-		return false;
-	if (wantedDeviceFeatures.shaderInt64 && !deviceFeatures.shaderInt64)
-		return false;
-	if (wantedDeviceFeatures.shaderInt16 && !deviceFeatures.shaderInt16)
-		return false;
-	if (wantedDeviceFeatures.shaderResourceResidency &&
-	    !deviceFeatures.shaderResourceResidency)
-		return false;
-	if (wantedDeviceFeatures.shaderResourceMinLod &&
-	    !deviceFeatures.shaderResourceMinLod)
-		return false;
-	if (wantedDeviceFeatures.sparseBinding && !deviceFeatures.sparseBinding)
-		return false;
-	if (wantedDeviceFeatures.sparseResidencyBuffer &&
-	    !deviceFeatures.sparseResidencyBuffer)
-		return false;
-	if (wantedDeviceFeatures.sparseResidencyImage2D &&
-	    !deviceFeatures.sparseResidencyImage2D)
-		return false;
-	if (wantedDeviceFeatures.sparseResidencyImage3D &&
-	    !deviceFeatures.sparseResidencyImage3D)
-		return false;
-	if (wantedDeviceFeatures.sparseResidency2Samples &&
-	    !deviceFeatures.sparseResidency2Samples)
-		return false;
-	if (wantedDeviceFeatures.sparseResidency4Samples &&
-	    !deviceFeatures.sparseResidency4Samples)
-		return false;
-	if (wantedDeviceFeatures.sparseResidency8Samples &&
-	    !deviceFeatures.sparseResidency8Samples)
-		return false;
-	if (wantedDeviceFeatures.sparseResidency16Samples &&
-	    !deviceFeatures.sparseResidency16Samples)
-		return false;
-	if (wantedDeviceFeatures.sparseResidencyAliased &&
-	    !deviceFeatures.sparseResidencyAliased)
-		return false;
-	if (wantedDeviceFeatures.variableMultisampleRate &&
-	    !deviceFeatures.variableMultisampleRate)
-		return false;
-	if (wantedDeviceFeatures.inheritedQueries &&
-	    !deviceFeatures.inheritedQueries)
-		return false;
-
-	return true;
-}
-
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-Device::Device(Array<String>              &instanceExtensions,
-               vk::PhysicalDeviceFeatures &deviceFeatures) :
-    defaultDeviceIdx(0)
+Device::Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx) :
+    defaultDeviceIdx(preferredDeviceIdx)
 {
 	appInfo.setPApplicationName("mtstudio")
 	    .setPEngineName("mtstudio")
 	    .setApiVersion(VKAPIVERSION);
 	instance = create_instance(appInfo, layers, instanceExtensions);
 
-	setupPhysicalDevice(deviceFeatures);
+	physicalDevice = findPhysicalDevice(instance, defaultDeviceIdx);
 }
 
 Device::~Device()
@@ -401,37 +227,15 @@ Device::~Device()
 	vkDestroyInstance((VkInstance)instance, nullptr);
 }
 
-void Device::finishLogicalCreation(
-    Array<String> const              &deviceExtensions,
-    vk::PhysicalDeviceFeatures const &deviceFeatures)
+void Device::finishLogicalCreation(Array<String> const &deviceExtensions)
 {
-	setupDevice(deviceExtensions, deviceFeatures);
+	setupDevice(deviceExtensions);
 	dldi.init(instance, dev);
 	initAllocator();
 	setupCommandPool();
 }
 
-void Device::setupPhysicalDevice(
-    vk::PhysicalDeviceFeatures &wantedDeviceFeatures)
-{
-	wantedDeviceFeatures.multiDrawIndirect              = VK_TRUE;
-	wantedDeviceFeatures.vertexPipelineStoresAndAtomics = VK_TRUE;
-	wantedDeviceFeatures.fragmentStoresAndAtomics       = VK_TRUE;
-	wantedDeviceFeatures.fillModeNonSolid               = VK_TRUE;
-	wantedDeviceFeatures.independentBlend               = VK_TRUE;
-	wantedDeviceFeatures.multiViewport                  = VK_TRUE;
-
-// MoltonVK neither supports double nor geometry shaders
-#ifndef __APPLE__
-	wantedDeviceFeatures.shaderFloat64  = VK_TRUE;
-	wantedDeviceFeatures.geometryShader = VK_TRUE;
-#endif
-
-	physicalDevice = findPhysicalDevice(instance, wantedDeviceFeatures);
-}
-
-void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
-                         vk::PhysicalDeviceFeatures const &wantedDeviceFeatures)
+void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
 
@@ -545,7 +349,9 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions,
 	// daFeatures.bufferDeviceAddress = VK_TRUE;
 	// daFeatures.setPNext(&diFeatures);
 
-	std::get<0>(features).features = wantedDeviceFeatures;
+	//just enable everything
+	std::get<0>(features).features = physicalDevice.getFeatures();
+;
 	createInfo.setPNext(&std::get<0>(features));
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
@@ -598,8 +404,8 @@ vk::PresentModeKHR Device::getPresentMode()
 	return bestMode;
 }
 
-vk::PhysicalDevice findPhysicalDevice(
-    vk::Instance instance, vk::PhysicalDeviceFeatures wantedDeviceFeatures);
+vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
+                                      uint32_t     preferredDeviceIdx);
 
 void Device::waitIdle() const
 {

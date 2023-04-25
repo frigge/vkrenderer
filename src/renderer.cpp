@@ -5,9 +5,9 @@
 
 int Renderer::MAX_FRAMES_IN_FLIGHT = 2;
 
-Renderer::Renderer(Array<String>              &instanceExtensions,
-                   vk::PhysicalDeviceFeatures &deviceFeatures) :
-    ctx(instanceExtensions, deviceFeatures)
+Renderer::Renderer(Array<String> &instanceExtensions,
+                   uint32_t       preferredDeviceIdx) :
+    ctx(instanceExtensions, preferredDeviceIdx)
 {
 }
 

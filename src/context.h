@@ -11,10 +11,8 @@ typedef bool (*get_device_extensions_fn)(vk::PhysicalDevice physicalDevice,
 
 struct Device;
 
-bool VKR_DLL_EXPORT
-isDeviceSuitable(vk::PhysicalDevice               device,
-                 const vk::PhysicalDeviceFeatures wantedDeviceFeatures,
-                 vk::PhysicalDeviceProperties    *properties);
+bool VKR_DLL_EXPORT isDeviceSuitable(vk::PhysicalDevice            device,
+                                     vk::PhysicalDeviceProperties *properties);
 
 void findSupportedDeviceExtensions(hashset<String>   &extensions,
                                    vk::PhysicalDevice physicalDevice);
@@ -41,15 +39,12 @@ struct SubmissionQueueElement
 
 struct Device
 {
-	Device(Array<String>              &instanceExtensions,
-	       vk::PhysicalDeviceFeatures &deviceFeatures);
+	Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx);
 	~Device();
 
 	// needs to be called after desired physical device extensions have been
 	// queried
-	void finishLogicalCreation(
-	    Array<String> const              &deviceExtensions,
-	    vk::PhysicalDeviceFeatures const &deviceFeatures);
+	void finishLogicalCreation(Array<String> const &deviceExtensions);
 
 	void checkAvailableExtensions();
 	void initAllocator();
@@ -59,9 +54,7 @@ struct Device
 
 	vk::PresentModeKHR getPresentMode();
 
-	void setupPhysicalDevice(vk::PhysicalDeviceFeatures &deviceFeatures);
-	void setupDevice(Array<String> const              &deviceExtension,
-	                 vk::PhysicalDeviceFeatures const &deviceFeatures);
+	void setupDevice(Array<String> const &deviceExtension);
 	void reset();
 	void resize();
 	void waitIdle() const;

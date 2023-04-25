@@ -17,8 +17,8 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(Array<String>              &instanceExtensions,
-	         vk::PhysicalDeviceFeatures &deviceFeatures);
+	Renderer(Array<String> &instanceExtensions,
+	         uint32_t       preferredDeviceIdx = 0);
 	~Renderer();
 
 	void init();
@@ -44,6 +44,9 @@ struct Renderer
 	Array<ShaderModule>       shaderModules;
 
 	Array<SubmissionQueueElement> submissionQueueElements;
+
+	//TODO: renderer should hold all the resources as well, so that
+	//the RenderGraph really only configures the renderer
 
 	uint32_t currentFrame{0};
 
