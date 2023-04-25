@@ -76,14 +76,15 @@ void Swapchain::setup(Device &device)
 	auto format      = getFormat();
 	auto presentMode = device.getPresentMode();
 
-	uint32_t imageCount = details.capabilities.minImageCount;
+	//try to get 2 images, but if we can't, get the minimum
+	uint32_t imageCount = 2;
+
 	printf("Min Swapchain image count limits : [%i ... %i]\n",
 	       details.capabilities.minImageCount,
 	       details.capabilities.maxImageCount);
 
-	if (details.capabilities.maxImageCount > 0 &&
-	    imageCount > details.capabilities.maxImageCount) {
-		imageCount = details.capabilities.maxImageCount;
+	if (details.capabilities.minImageCount > imageCount) {
+		imageCount = details.capabilities.minImageCount;
 	}
 
 	vk::SwapchainCreateInfoKHR createInfo;
