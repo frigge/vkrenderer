@@ -447,8 +447,8 @@ bool Device::submit(const SubmissionQueueElement &element)
 
 	submitInfo.setCommandBufferCount(1)
 	    .setPCommandBuffers(&element.cmd.cmd)
-	    .setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&element.waitSemaphore)
+	    // .setWaitSemaphoreCount(1)
+	    // .setPWaitSemaphores(&element.waitSemaphore)
 	    .setPWaitDstStageMask(&waitStages)
 	    .setSignalSemaphoreCount(1)
 	    .setPSignalSemaphores(&element.signalSemaphore);

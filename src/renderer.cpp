@@ -25,12 +25,17 @@ Renderer::~Renderer()
 		// ctx.dev.destroySemaphore(element.waitSemaphore);
 		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
+
+	for (vk::Fence &fence : inFlightFences) {
+		ctx.dev.destroyFence(fence);
+	}
 }
 
 void Renderer::init()
 {
 	MAX_FRAMES_IN_FLIGHT =
 	    std::min(MAX_FRAMES_IN_FLIGHT, int(ctx.swapchain.images.size()));
+	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
 	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
 		submissionQueueElements.add({});
 		auto &element = submissionQueueElements.last();
@@ -55,6 +60,8 @@ void Renderer::init()
 
 		element.cmd =
 		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
+		inFlightFences[i] =
+		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
 	}
 }
 
@@ -112,6 +119,21 @@ bool Renderer::draw(RenderQueueElement &queue)
 	CHECK_VK_ERROR(cmd.end());
 
 	auto &element = submissionQueueElements[currentFrame];
+
+	VkResult res;
+	while ((res = vkWaitForFences(
+	            ctx.dev,
+	            1,
+	            (VkFence *)&inFlightFences[currentFrame],
+	            VK_TRUE,
+	            1e10)) != VK_SUCCESS) {
+		if (res == VK_ERROR_DEVICE_LOST) {
+			fprintf(stderr,
+			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+			exit(EXIT_FAILURE);
+		}
+	}
+
 	if (!ctx.submit(element)) {
 		resize(this);
 		return false;
@@ -144,23 +166,24 @@ void Renderer::waitForLastFrame()
 	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
 
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
+	ctx.dev.resetFences({inFlightFences[currentFrame]});
 }
 
 uint32_t Renderer::prepareDraw()
 {
-	uint32_t imageIndex = 2;
-	while (imageIndex > 1) {
-		imageIndex =
-		    ctx.dev
-		        .acquireNextImageKHR(
-		            *ctx.swapchain.swapchain,
-		            ~0u,
-		            submissionQueueElements[currentFrame].waitSemaphore,
-		            nullptr)
-		        .value;
-	}
+	uint32_t imageIndex         = 2;
+	uint32_t numSwapchainImages = ctx.swapchain.images.size();
 
 	waitForLastFrame();
+	while (imageIndex > 1) {
+		imageIndex = ctx.dev
+		                 .acquireNextImageKHR(*ctx.swapchain.swapchain,
+		                                      ~0ull,
+		                                      VK_NULL_HANDLE,
+		                                      inFlightFences[currentFrame])
+		                 .value;
+	}
+
 	return imageIndex;
 }
 

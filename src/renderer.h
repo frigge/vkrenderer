@@ -51,4 +51,5 @@ struct Renderer
 	uint32_t currentFrame{0};
 
 	static int MAX_FRAMES_IN_FLIGHT;
+	Array<vk::Fence> inFlightFences;
 };
