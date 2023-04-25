@@ -367,7 +367,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 
 	dev = physicalDevice.createDevice(createInfo).value;
 
-	graphicsQueue = dev.getQueue(defaultDeviceIdx, queueFamily);
+	graphicsQueue = dev.getQueue(0, queueFamily);
 	presentQueue  = graphicsQueue;
 }
 
