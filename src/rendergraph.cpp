@@ -529,7 +529,7 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 	    pipeline->bindPoint,
 	    pipeline->pipelineLayout,
 	    setIdx,
-	    renderer->descriptorSets[idx].sets[renderer->currentSwapchainImage],
+	    renderer->descriptorSets[idx].sets[renderer->currentSwapchainImage % renderer->MAX_FRAMES_IN_FLIGHT],
 	    {});
 }
 

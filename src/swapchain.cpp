@@ -120,7 +120,7 @@ void Swapchain::setup(Device &device)
 
 	printf("created swapchain with %u images\n", imageCount);
 
-	for (uint32_t i = 0; i < std::min(imageCount, 2u); ++i) {
+	for (uint32_t i = 0; i < imageCount; ++i) {
 		vk::ImageViewCreateInfo createInfo;
 		auto &img = images[i];
 		createInfo.setImage(img)

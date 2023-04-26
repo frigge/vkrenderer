@@ -205,11 +205,11 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 
 void RenderPass::setupFramebuffers(Device &device)
 {
-	int numFramesInFlight = Renderer::MAX_FRAMES_IN_FLIGHT;
-	if (isSwapchainPass) numFramesInFlight = device.swapchain.images.size();
-	int attachmentCnt = framebufferOutputs.size() / numFramesInFlight;
+	int numNeededFrameBufferes = Renderer::MAX_FRAMES_IN_FLIGHT;
+	if (isSwapchainPass) numNeededFrameBufferes = device.swapchain.images.size();
+	int attachmentCnt = framebufferOutputs.size() / numNeededFrameBufferes;
 
-	for (int i = 0; i < numFramesInFlight; ++i) {
+	for (int i = 0; i < numNeededFrameBufferes; ++i) {
 		Array<vk::ImageView> attachments;
 		for (int j = 0; j < attachmentCnt; ++j) {
 			attachments.add(framebufferOutputs[j + i * attachmentCnt]);
