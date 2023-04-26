@@ -31,18 +31,25 @@ struct Framebuffer
 	Array<vk::UniqueFramebuffer> fbs;
 };
 
+struct Renderer;
+
 struct Pass
 {
 	Pass() {};
 	void setupCommandBuffers(Device &device);
+
+	CommandBuffer &getCommandBuffer();
+	void invalidate();
+
 	Array<CommandBuffer> commandBuffers;
-	bool enabled{true};
+	uint32_t             currentCommandBufferIdx{0};
+	bool                 enabled{true};
 };
 
 struct RenderPass : Pass
 {
 	RenderPass() = default;
-	RenderPass(std::string name, bool graphics);
+	RenderPass(std::string name, bool graphics, Renderer *renderer_);
 
 	//methods
 	void init(Device &             device,
@@ -54,12 +61,12 @@ struct RenderPass : Pass
 	void addOutput(vk::Format format, vk::ImageLayout postLayout);
 	void setDepthAttachment(vk::ImageLayout postLayout);
 	void setupFramebuffers(Device &device);
-	void beginRenderPass(vk::CommandBuffer cmd, uint32_t i);
+	bool beginRenderPass(vk::CommandBuffer cmd);
 	void endRenderPass(vk::CommandBuffer cmd);
 
-	vk::CommandBuffer beginSubCommandBuffer(uint32_t  i);
+	vk::CommandBuffer beginSubCommandBuffer();
 
-	void execute(vk::CommandBuffer cmd, uint32_t imageIndex);
+	void execute(vk::CommandBuffer cmd);
 
 	//members
 	vk::UniqueRenderPass renderPass;
@@ -80,6 +87,8 @@ struct RenderPass : Pass
 
 	int8_t depthAttachmentIdx{-1};
 
+	Renderer *renderer;
+
 	uint32_t width;
 	uint32_t height;
 	uint32_t layers{1};
@@ -88,4 +97,5 @@ struct RenderPass : Pass
 	Array<vk::ClearValue> clearValues;
 
 	bool isGraphicsPass{false};
+	bool isSwapchainPass{false};
 };

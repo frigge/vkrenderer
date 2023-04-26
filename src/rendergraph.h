@@ -43,7 +43,9 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 
 struct Node
 {
-	String name;
+	String    name;
+	Renderer *renderer;
+	Graph    *graph;
 };
 
 struct AccelerationStructureNode : Node
@@ -107,8 +109,7 @@ struct DescriptorSetNode : Node
 	          Graph            *graph,
 	          Renderer         *renderer,
 	          Pipeline         *pipeline,
-	          uint32_t          setIdx,
-	          uint32_t          i);
+	          uint32_t          setIdx);
 
 	void update(RenderGraph::Graph *graph, Renderer *renderer);
 
@@ -145,6 +146,9 @@ struct ImageNode : Node
 	                        bool                    depthImage);
 	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
 
+	Image       &getImage(uint32_t array_idx = 0);
+	const Image &getImage(uint32_t array_idx = 0) const;
+
 	uint32_t        width{0};
 	uint32_t        height{0};
 	uint32_t        depth{1};
@@ -179,7 +183,6 @@ struct AssetNode : Node
 
 	void bindAttributes(Graph            *graph,
 	                    Renderer         *renderer,
-	                    uint32_t          i,
 	                    vk::CommandBuffer cmd);
 
 	template<typename T, typename Buffer>
@@ -245,6 +248,8 @@ struct BufferNode : Node
 	void createBufferPerSwapchainImage(Renderer *renderer);
 	void recreate(Graph &graph, Renderer &renderer);
 
+	Buffer &getBuffer(uint32_t i = ~0u);
+
 	// TODO move buffers to the Graph's bufferStore
 	Array<Buffer>      buffers;
 	Array<BufferRef>   bufferRefs;
@@ -269,7 +274,6 @@ struct PipelineNode : Node
 
 	void bindDescriptorSets(Graph            *graph,
 	                        Renderer         *renderer,
-	                        uint32_t          i,
 	                        vk::CommandBuffer cmd);
 
 	void executePreTransitions(Graph            *graph,
@@ -327,8 +331,8 @@ struct RenderPassNode : Node
 
 	void init(Graph *graph, Renderer *renderer);
 
-	void preTransitions(Graph *graph, Renderer *renderer, uint32_t i);
-	void postTransitions(Graph *graph, Renderer *renderer, uint32_t i);
+	void preTransitions(Graph *graph, Renderer *renderer);
+	void postTransitions(Graph *graph, Renderer *renderer);
 
 	void enable(Graph &graph, Renderer &renderer, bool enable);
 

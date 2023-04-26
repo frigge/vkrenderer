@@ -5,8 +5,8 @@
 
 #include "renderpass.h"
 
-RenderPass::RenderPass(std::string name, bool graphics)
-	: name(name), isGraphicsPass(graphics)
+RenderPass::RenderPass(std::string name, bool graphics, Renderer *renderer_)
+	: name(name), isGraphicsPass(graphics), renderer(renderer_)
 {
 }
 
@@ -77,26 +77,45 @@ void Pass::setupCommandBuffers(Device &device)
 	}
 }
 
-vk::CommandBuffer RenderPass::beginSubCommandBuffer(uint32_t i)
+void Pass::invalidate()
+{
+	currentCommandBufferIdx =
+	    (currentCommandBufferIdx + 1) % commandBuffers.size();
+
+	auto &cmd = commandBuffers[currentCommandBufferIdx];
+
+	cmd.reset();
+}
+
+CommandBuffer &Pass::getCommandBuffer()
+{
+	return commandBuffers[currentCommandBufferIdx];
+}
+
+vk::CommandBuffer RenderPass::beginSubCommandBuffer()
 {
 	vk::CommandBufferBeginInfo       beginInfo;
 	vk::CommandBufferInheritanceInfo inheritanceInfo;
 	vk::CommandBufferUsageFlags      usageFlags =
 	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
-	// vk::CommandBufferUsageFlags      usageFlags = {};
 	if (isGraphicsPass) {
 		inheritanceInfo.setRenderPass(*renderPass)
-		    .setFramebuffer(*framebuffer.fbs[i]);
+		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImage %
+		                                     framebuffer.fbs.size()]);
 		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
 	}
 	beginInfo.setFlags(usageFlags).setPInheritanceInfo(&inheritanceInfo);
-	commandBuffers[i].reset();
-	commandBuffers[i].begin(beginInfo);
-	return commandBuffers[i].cmd;
+
+	CommandBuffer &cmd = getCommandBuffer();
+	cmd.begin(beginInfo);
+	return cmd.cmd;
 }
 
-void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
+bool RenderPass::beginRenderPass(vk::CommandBuffer cmd)
 {
+	if (!enabled || !getCommandBuffer().initialized)
+		return false;
+
 	if (isGraphicsPass) {
 		vk::RenderPassBeginInfo renderPassInfo;
 		auto                    col = clearSettings.color;
@@ -109,7 +128,8 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 			    {clearSettings.depth, clearSettings.stencil});
 
 		renderPassInfo.setRenderPass(*renderPass)
-		    .setFramebuffer(*framebuffer.fbs[i])
+		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImage %
+		                                     framebuffer.fbs.size()])
 		    .setRenderArea(vk::Rect2D().setExtent({width, height}))
 		    .setClearValueCount(clearValues.size())
 		    .setPClearValues(clearValues.begin());
@@ -117,6 +137,7 @@ void RenderPass::beginRenderPass(vk::CommandBuffer cmd, uint32_t i)
 		cmd.beginRenderPass(renderPassInfo,
 		                    vk::SubpassContents::eSecondaryCommandBuffers);
 	}
+	return true;
 }
 
 void RenderPass::endRenderPass(vk::CommandBuffer cmd)
@@ -124,11 +145,10 @@ void RenderPass::endRenderPass(vk::CommandBuffer cmd)
 	if (isGraphicsPass) { cmd.endRenderPass(); }
 }
 
-void RenderPass::execute(vk::CommandBuffer cmd, uint32_t imageIndex)
+void RenderPass::execute(vk::CommandBuffer cmd)
 {
-	if (!enabled || !commandBuffers[imageIndex].initialized) return;
-	beginRenderPass(cmd, imageIndex);
-	cmd.executeCommands(commandBuffers[imageIndex].cmd);
+	if (!beginRenderPass(cmd)) return;
+	cmd.executeCommands(commandBuffers[currentCommandBufferIdx].cmd);
 	endRenderPass(cmd);
 }
 
@@ -185,10 +205,11 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 
 void RenderPass::setupFramebuffers(Device &device)
 {
-	int swapchainImageCnt = std::min(device.swapchain.images.size(), size_t(2));
-	int attachmentCnt = framebufferOutputs.size() / Renderer::MAX_FRAMES_IN_FLIGHT;
+	int numFramesInFlight = Renderer::MAX_FRAMES_IN_FLIGHT;
+	if (isSwapchainPass) numFramesInFlight = device.swapchain.images.size();
+	int attachmentCnt = framebufferOutputs.size() / numFramesInFlight;
 
-	for (int i = 0; i < swapchainImageCnt; ++i) {
+	for (int i = 0; i < numFramesInFlight; ++i) {
 		Array<vk::ImageView> attachments;
 		for (int j = 0; j < attachmentCnt; ++j) {
 			attachments.add(framebufferOutputs[j + i * attachmentCnt]);
@@ -200,7 +221,7 @@ void RenderPass::setupFramebuffers(Device &device)
 		assert(width < ~0u);
 		assert(height < ~0u);
 
-		vk::FramebufferCreateInfo    framebufferInfo;
+		vk::FramebufferCreateInfo framebufferInfo;
 		framebufferInfo.setAttachmentCount(attachments.size())
 		    .setPAttachments(attachments.begin())
 		    .setRenderPass(*renderPass)

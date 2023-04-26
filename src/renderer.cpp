@@ -81,7 +81,7 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 			for (auto &passIdx : e->queue) {
 				// TODO move layout transitions to RenderQueueElement
 				// and record them here
-				passes[passIdx].execute(cmd, currentFrame);
+				passes[passIdx].execute(cmd);
 			}
 		}
 	} while ((e = e->next));
@@ -141,6 +141,14 @@ bool Renderer::draw(RenderQueueElement &queue)
 	return true;
 }
 
+uint32_t Renderer::addPass(const String &name, bool isGraphicsPass)
+{
+	uint32_t idx = passes.size();
+	passes.add(RenderPass(name.begin(), isGraphicsPass, this));
+
+	return idx;
+}
+
 void Renderer::waitForLastFrame()
 {
 	auto status = vkGetFenceStatus(
@@ -171,20 +179,16 @@ void Renderer::waitForLastFrame()
 
 uint32_t Renderer::prepareDraw()
 {
-	uint32_t imageIndex         = 2;
-	uint32_t numSwapchainImages = ctx.swapchain.images.size();
-
 	waitForLastFrame();
-	while (imageIndex > 1) {
-		imageIndex = ctx.dev
-		                 .acquireNextImageKHR(*ctx.swapchain.swapchain,
-		                                      ~0ull,
-		                                      VK_NULL_HANDLE,
-		                                      inFlightFences[currentFrame])
-		                 .value;
-	}
+	currentSwapchainImage =
+	    ctx.dev
+	        .acquireNextImageKHR(*ctx.swapchain.swapchain,
+	                             ~0ull,
+	                             VK_NULL_HANDLE,
+	                             inFlightFences[currentFrame])
+	        .value;
 
-	return imageIndex;
+	return currentSwapchainImage;
 }
 
 void Renderer::waitIdle() const

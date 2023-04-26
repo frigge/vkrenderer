@@ -917,13 +917,15 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 	}
 }
 
+//TODO either pointer or reference
 template<typename T>
-void maybe_create_node(Array<T> &                 rendergraph_nodes,
+void maybe_create_node(Graph                     &graph,
+                       Renderer                  *renderer,
+                       Array<T>                  &rendergraph_nodes,
                        hashmap<String, uint32_t> &map,
-                       Node &                     parser_node)
+                       Node                      &parser_node)
 {
-	if (map.contains(parser_node.name))
-		return;
+	if (map.contains(parser_node.name)) return;
 
 	if (parser_node.is_override) {
 		String msg;
@@ -935,11 +937,14 @@ void maybe_create_node(Array<T> &                 rendergraph_nodes,
 
 	uint32_t idx = rendergraph_nodes.size();
 	rendergraph_nodes.add(T());
-	rendergraph_nodes[idx].name = parser_node.name;
+
+	rendergraph_nodes[idx].graph    = &graph;
+	rendergraph_nodes[idx].renderer = renderer;
+	rendergraph_nodes[idx].name     = parser_node.name;
 	map.insert(parser_node.name, idx);
 }
 
-Graph parse_render_graph(Parser &parser)
+Graph parse_render_graph(Renderer *renderer, Parser &parser)
 {
 	Graph graph(parser);
 	for (auto &node : parser.nodes) {
@@ -949,12 +954,14 @@ Graph parse_render_graph(Parser &parser)
 		case NODETYPE_Asset:
 		{
 			maybe_create_node<AssetNode>(
-			    graph.assetNodes, graph.assetNodeMap, node);
+			    graph, renderer, graph.assetNodes, graph.assetNodeMap, node);
 			break;
 		}
 		case NODETYPE_VertexAttribute:
 		{
 			maybe_create_node<VertexAttributeNode>(
+				graph,
+				renderer,
 			    graph.vertexAttributeNodes.list,
 			    graph.vertexAttributeNodes.map,
 			    node);
@@ -962,6 +969,8 @@ Graph parse_render_graph(Parser &parser)
 		}
 		case NODETYPE_RenderPass: {
 			maybe_create_node<RenderPassNode>(
+				graph,
+				renderer,
 			    graph.renderPassNodes, graph.renderPassNodeMap, node);
 			break;
 		}
@@ -969,6 +978,8 @@ Graph parse_render_graph(Parser &parser)
 		case NODETYPE_Buffer:
 		{
 			maybe_create_node<BufferNode>(
+				graph,
+				renderer,
 			    graph.bufferNodes, graph.bufferNodeMap, node);
 			break;
 		}
@@ -976,30 +987,40 @@ Graph parse_render_graph(Parser &parser)
 		case NODETYPE_Shader:
 		{
 			maybe_create_node<ShaderNode>(
+				graph,
+				renderer,
 			    graph.shaderNodes, graph.shaderNodeMap, node);
 			break;
 		}
 		case NODETYPE_Image:
 		{
 			maybe_create_node<ImageNode>(
+				graph,
+				renderer,
 			    graph.imageNodes, graph.imageNodeMap, node);
 			break;
 		}
 		case NODETYPE_Pipeline:
 		{
 			maybe_create_node<PipelineNode>(
+				graph,
+				renderer,
 			    graph.pipelineNodes, graph.pipelineNodeMap, node);
 			break;
 		}
 		case NODETYPE_DescriptorSet:
 		{
 			maybe_create_node<DescriptorSetNode>(
+				graph,
+				renderer,
 			    graph.descriptorSetNodes, graph.descriptorSetNodeMap, node);
 			break;
 		}
 		case NODETYPE_AccelerationStructure:
 		{
 			maybe_create_node<AccelerationStructureNode>(
+				graph,
+				renderer,
 			    graph.accelerationStructureNodes,
 			    graph.accelerationStructureNodeMap,
 			    node);

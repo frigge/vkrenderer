@@ -521,16 +521,16 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
                              Graph *           graph,
                              Renderer *        renderer,
                              Pipeline *        pipeline,
-                             uint32_t          setIdx,
-                             uint32_t          i)
+                             uint32_t          setIdx)
 {
 	// TODO if this descriptorSetNode binds more textures than possible, we have
 	// to iterate through them and bind them individually
-	cmd.bindDescriptorSets(pipeline->bindPoint,
-	                       pipeline->pipelineLayout,
-	                       setIdx,
-	                       renderer->descriptorSets[idx].sets[i],
-	                       {});
+	cmd.bindDescriptorSets(
+	    pipeline->bindPoint,
+	    pipeline->pipelineLayout,
+	    setIdx,
+	    renderer->descriptorSets[idx].sets[renderer->currentSwapchainImage],
+	    {});
 }
 
 
@@ -756,6 +756,16 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 	}
 }
 
+Image &ImageNode::getImage(uint32_t array_idx)
+{
+	return graph->imageStore[idx[renderer->currentSwapchainImage % idx.size()]];
+}
+
+const Image &ImageNode::getImage(uint32_t array_idx) const
+{
+	return graph->imageStore[idx[renderer->currentSwapchainImage % idx.size()]];
+}
+
 void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 {
 	for (const auto &attribIdx : vertexAttributes) {
@@ -776,7 +786,6 @@ void AssetNode::createGeometryBuffers(Graph *graph, Renderer *renderer)
 
 void AssetNode::bindAttributes(Graph *           graph,
                                Renderer *        renderer,
-                               uint32_t          i,
                                vk::CommandBuffer cmd)
 {
 	Array<vk::Buffer>     buffers;
@@ -784,10 +793,9 @@ void AssetNode::bindAttributes(Graph *           graph,
 	for (auto &attribIdx : vertexAttributes) {
 		auto &attrib = graph->vertexAttributeNodes.sub(attribIdx);
 		auto &bufferNode = graph->bufferNodes[attrib.bufferIdx];
-		assert(i < bufferNode.bufferRefs.size());
-		if (!bufferNode.bufferRefs[i].size) continue;
+		if (!bufferNode.getBuffer().ref.size) continue;
 
-		buffers.add(bufferNode.bufferRefs[i].vkbuffer);
+		buffers.add(bufferNode.getBuffer().ref.vkbuffer);
 		offsets.add(0);
 	}
 
@@ -797,7 +805,8 @@ void AssetNode::bindAttributes(Graph *           graph,
 		                      buffers.begin(),
 		                      offsets.begin());
 		if (indexBufferIdx < ~0u) {
-			auto &idxBuffer = graph->bufferNodes[indexBufferIdx].bufferRefs[i];
+			auto &idxBuffer =
+			    graph->bufferNodes[indexBufferIdx].getBuffer().ref;
 			cmd.bindIndexBuffer(idxBuffer.vkbuffer, 0, indexType);
 		}
 		
@@ -953,6 +962,12 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 			    .reset();
 		}
 	}
+}
+
+Buffer &BufferNode::getBuffer(uint32_t i)
+{
+	if (i == ~0u) i = renderer->currentSwapchainImage;
+	return buffers[i % buffers.size()];
 }
 
 void ShaderNode::init(Renderer *renderer)
@@ -1254,13 +1269,12 @@ Pipeline* PipelineNode::getPipeline(Renderer *renderer)
 
 void PipelineNode::bindDescriptorSets(Graph *            graph,
                                       Renderer *         renderer,
-                                      uint32_t           i,
                                       vk::CommandBuffer  cmd)
 {
 	auto *pipeline = getPipeline(renderer);
 	for (size_t j = 0; j < descriptorSets.size(); ++j) {
 		graph->descriptorSetNodes[descriptorSets[j]].bind(
-		    cmd, graph, renderer, pipeline, j, i);
+		    cmd, graph, renderer, pipeline, j);
 	}
 }
 
@@ -1299,10 +1313,10 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			isGraphicsPass = true;
 	}
 	if (idx == ~0u) {
-		idx = renderer->passes.size();
-		renderer->passes.add(RenderPass(name.begin(), isGraphicsPass));
+		idx = renderer->addPass(name.begin(), isGraphicsPass);
 	} else {
-		renderer->passes[idx] = RenderPass(name.begin(), isGraphicsPass);
+		renderer->passes[idx] =
+		    RenderPass(name.begin(), isGraphicsPass, renderer);
 	}
 
 	auto &pass = renderer->passes[idx];
@@ -1328,7 +1342,13 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 
 	uint32_t layers = ~0u;
 	Array<vk::ImageView> views;
-	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+	uint32_t maxFrames = renderer->MAX_FRAMES_IN_FLIGHT;
+	if (!outputs.empty() && graph->imageNodes[outputs[0]].name == "swapchain") {
+		maxFrames = renderer->ctx.swapchain.images.size();
+		pass.isSwapchainPass = true;
+	}
+	
+	for (int i = 0; i < maxFrames; ++i) {
 		for (size_t j = 0; j < outputs.size(); ++j) {
 			auto &outputImageNode = graph->imageNodes[outputs[j]];
 			if (layers == ~0u) {
@@ -1388,8 +1408,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		layers = 1;
 
 	pass.layers = layers;
-	renderer->passes[idx].init(
-	    renderer->ctx, width, height, views, depthImages);
+	pass.init(renderer->ctx, width, height, views, depthImages);
 
 #ifdef DEBUG
 	if (isGraphicsPass) {
@@ -1439,29 +1458,27 @@ void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
 	renderer.passes[idx].enabled = enable;
 }
 
-
-void RenderPassNode::preTransitions(Graph *   graph,
-                                    Renderer *renderer,
-                                    uint32_t  i)
+void RenderPassNode::preTransitions(Graph *graph, Renderer *renderer)
 {
-	auto &             pass = renderer->passes[idx];
-	vk::CommandBuffer &cmd  = pass.commandBuffers[i].cmd;
+	auto              &pass = renderer->passes[idx];
+	vk::CommandBuffer &cmd  = pass.getCommandBuffer().cmd;
 
 	for (const auto &transitionInfo : pre_transitions) {
-		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
+		auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
 		auto &      transition = transitionInfo.transition;
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			if (imageNode.format != vk::Format::eD32Sfloat) {
 				if (transitionInfo.imageIdx == 0) {
-					Image::setLayout(
-					    cmd, renderer->ctx.swapchain.images[i], transition);
+					//TODO fix transitions for swapchain images as well
+					// Image::setLayout(
+					//     cmd, renderer->ctx.swapchain.images[i], transition);
 				} else {
-					auto &image = graph->imageStore[imageNode.idx[i] + j];
+					auto &image = imageNode.getImage(j);
 					image.setLayout(cmd, transition);
 				}
 			} else {
 				//TODO fix transitions for depth images as well
-				auto &image = graph->imageStore[imageNode.idx[i] + j];
+				auto &image = imageNode.getImage(j);
 				image.setDepthLayout(cmd, transition.newLayout);
 			}
 		}
@@ -1469,26 +1486,26 @@ void RenderPassNode::preTransitions(Graph *   graph,
 }
 
 void RenderPassNode::postTransitions(Graph *   graph,
-                                     Renderer *renderer,
-                                     uint32_t  i)
+                                     Renderer *renderer)
 {
 	auto &             pass = renderer->passes[idx];
-	vk::CommandBuffer &cmd  = pass.commandBuffers[i].cmd;
+	vk::CommandBuffer &cmd  = pass.getCommandBuffer().cmd;
 
 	for (const auto &transitionInfo : post_transitions) {
-		const auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
+		auto &imageNode = graph->imageNodes[transitionInfo.imageIdx];
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &transition = transitionInfo.transition;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
 				if (transitionInfo.imageIdx == 0) {
-					Image::setLayout(
-					    cmd, renderer->ctx.swapchain.images[i], transition);
+					//TODO fix transitions for swapchain images as well
+					// Image::setLayout(
+					//     cmd, renderer->ctx.swapchain.images[i], transition);
 				} else {
-					auto &image = graph->imageStore[imageNode.idx[i] + j];
+					auto &image = imageNode.getImage(j);
 					image.setLayout(cmd, transition);
 				}
 			} else {
-				auto &image = graph->imageStore[imageNode.idx[i] + j];
+				auto &image = imageNode.getImage(j);
 				image.setDepthLayout(cmd, transition.newLayout);
 			}
 		}

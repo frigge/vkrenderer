@@ -14,7 +14,6 @@ extern "C" void VKR_DLL_EXPORT initImGui(GLFWwindow *        window,
                                          bool                docking = true);
 
 void VKR_DLL_EXPORT renderImGui(RenderGraph::Graph &graph,
-                                Renderer &          renderer,
-                                uint32_t            i);
+                                Renderer &          renderer);
 
 void VKR_DLL_EXPORT newFrame();

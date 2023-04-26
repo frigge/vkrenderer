@@ -34,6 +34,8 @@ struct Renderer
 	void waitForLastFrame();
 	void waitIdle() const;
 
+	uint32_t addPass(const String &name, bool isGraphicsPass);
+
 	Device ctx;
 
 	Array<RenderPass>         passes;
@@ -52,4 +54,5 @@ struct Renderer
 
 	static int MAX_FRAMES_IN_FLIGHT;
 	Array<vk::Fence> inFlightFences;
+	uint32_t currentSwapchainImage{0};
 };

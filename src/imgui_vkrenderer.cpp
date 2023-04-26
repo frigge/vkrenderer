@@ -87,17 +87,15 @@ void initImGui(GLFWwindow *        window,
 }
 }
 
-void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
+void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 {
  	auto &renderPassNode = graph.getRenderPassNode("imgui/imgui");
 	auto &pass = renderer.passes[graph.renderPassNodeMap["imgui/imgui"]];
 	auto &pipelineNode = graph.getPipelineNode("imgui/imgui");
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
-	auto     cmd = pass.beginSubCommandBuffer(i);
+	auto     cmd = pass.beginSubCommandBuffer();
 	Deferred destroy_cmd([&cmd](){ CHECK_VK_ERROR(cmd.end()); });
-
-	// renderPassNode.preTransitions(&graph, &renderer, i);
 
 	ImGui::Render();
 	auto *draw_data = ImGui::GetDrawData();
@@ -122,48 +120,61 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
-	if (posBufferNode.buffers[i].ref.size < vertex_size) {
+	if (posBufferNode.getBuffer().ref.size < vertex_size) {
 		posBufferNode.size = vertex_size;
-		posBufferNode.buffers[i] =
+		uint32_t bufferIdx =
+		    renderer.currentSwapchainImage % posBufferNode.buffers.size();
+		posBufferNode.buffers[bufferIdx] =
 		    VertexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
 		                 HostVisible::flags);
-		posBufferNode.bufferRefs[i] = posBufferNode.buffers[i].ref;
+		posBufferNode.bufferRefs[bufferIdx] =
+		    posBufferNode.buffers[bufferIdx].ref;
 	}
 
-	if (indexBufferNode.buffers[i].ref.size < index_size) {
+	if (indexBufferNode.getBuffer().ref.size < index_size) {
+		uint32_t bufferIdx = renderer.currentSwapchainImage %
+		                     indexBufferNode.buffers.size();
 		indexBufferNode.size = index_size;
-		indexBufferNode.buffers[i] =
+		indexBufferNode.buffers[bufferIdx] =
 		    IndexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
 		                index_size,
 		                HostVisible::flags);
-		indexBufferNode.bufferRefs[i] = indexBufferNode.buffers[i].ref;
+		indexBufferNode.bufferRefs[bufferIdx] =
+		    indexBufferNode.buffers[bufferIdx].ref;
 	}
 
 	// Upload vertex/index data into a single contiguous GPU buffer
-    {
-		BufferMapper vertMapper(posBufferNode.buffers[i]);
-		BufferMapper idxMapper(indexBufferNode.buffers[i]);
-		ImDrawVert * vtx_dst = (ImDrawVert *)vertMapper.data;
-		ImDrawIdx* idx_dst = (ImDrawIdx*)idxMapper.data;
-        for (int n = 0; n < draw_data->CmdListsCount; n++)
-        {
-            const ImDrawList* cmd_list = draw_data->CmdLists[n];
-            memcpy(vtx_dst, cmd_list->VtxBuffer.Data, cmd_list->VtxBuffer.Size * sizeof(ImDrawVert));
-            memcpy(idx_dst, cmd_list->IdxBuffer.Data, cmd_list->IdxBuffer.Size * sizeof(ImDrawIdx));
-            vtx_dst += cmd_list->VtxBuffer.Size;
-            idx_dst += cmd_list->IdxBuffer.Size;
-        }
-    }
+	{
+		BufferMapper vertMapper(posBufferNode.getBuffer());
+		BufferMapper idxMapper(indexBufferNode.getBuffer());
+		ImDrawVert  *vtx_dst = (ImDrawVert *)vertMapper.data;
+		ImDrawIdx   *idx_dst = (ImDrawIdx *)idxMapper.data;
+		for (int n = 0; n < draw_data->CmdListsCount; n++) {
+			const ImDrawList *cmd_list = draw_data->CmdLists[n];
+			memcpy(vtx_dst,
+			       cmd_list->VtxBuffer.Data,
+			       cmd_list->VtxBuffer.Size * sizeof(ImDrawVert));
+			memcpy(idx_dst,
+			       cmd_list->IdxBuffer.Data,
+			       cmd_list->IdxBuffer.Size * sizeof(ImDrawIdx));
+			vtx_dst += cmd_list->VtxBuffer.Size;
+			idx_dst += cmd_list->IdxBuffer.Size;
+		}
+	}
 
-    // Will project scissor/clipping rectangles into framebuffer space
-    ImVec2 clip_off = draw_data->DisplayPos;         // (0,0) unless using multi-viewports
-    ImVec2 clip_scale = draw_data->FramebufferScale; // (1,1) unless using retina display which are often (2,2)
+	// Will project scissor/clipping rectangles into framebuffer space
+	ImVec2 clip_off =
+	    draw_data->DisplayPos;  // (0,0) unless using multi-viewports
+	ImVec2 clip_scale =
+	    draw_data->FramebufferScale;  // (1,1) unless using retina display which
+	                                  // are often (2,2)
 
-    // Render command lists
-    // (Because we merged all buffers into a single one, we maintain our own offset into them)
-    int global_vtx_offset = 0;
-    int global_idx_offset = 0;
+	// Render command lists
+	// (Because we merged all buffers into a single one, we maintain our own
+	// offset into them)
+	int global_vtx_offset = 0;
+	int global_idx_offset = 0;
 
 	float scale[2];
 	scale[0] = 2.0f / draw_data->DisplaySize.x;
@@ -184,9 +195,9 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 
 	pipeline.viewports[0].setWidth(fb_width).setHeight(fb_height);
 	pipeline.bind(cmd);
-	imguiAssetNode.bindAttributes(&graph, &renderer, i, cmd);
+	imguiAssetNode.bindAttributes(&graph, &renderer, cmd);
 
-	pipelineNode.bindDescriptorSets(&graph, &renderer, i, cmd);
+	pipelineNode.bindDescriptorSets(&graph, &renderer, cmd);
 
 	for (int n = 0; n < draw_data->CmdListsCount; n++) {
 		const ImDrawList *cmd_list = draw_data->CmdLists[n];
@@ -222,7 +233,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 					    graph.descriptorSetNodes[descriptorSetNodeIdx];
 
 					descriptorSetNode.bind(
-					    cmd, &graph, &renderer, &pipeline, 0, i);
+					    cmd, &graph, &renderer, &pipeline, 0);
 				}
 				// Draw
 				cmd.drawIndexed(pcmd->ElemCount,
@@ -231,7 +242,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer, uint32_t i)
 				                pcmd->VtxOffset + global_vtx_offset,
 				                0);
 				fontDescriptorSetNode.bind(
-				    cmd, &graph, &renderer, &pipeline, 0, i);
+				    cmd, &graph, &renderer, &pipeline, 0);
 			}
 		}
 		global_idx_offset += cmd_list->IdxBuffer.Size;
