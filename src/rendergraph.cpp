@@ -533,7 +533,6 @@ void DescriptorSetNode::bind(vk::CommandBuffer cmd,
 	    {});
 }
 
-
 uint32_t max_mip_levels(uint32_t width, uint32_t height, uint32_t depth)
 {
 	return ceil(std::log2(std::max(std::max(width, height), depth)));

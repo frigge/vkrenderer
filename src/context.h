@@ -52,8 +52,6 @@ struct Device
 
 	bool submit(const SubmissionQueueElement &element);
 
-	vk::PresentModeKHR getPresentMode();
-
 	void setupDevice(Array<String> const &deviceExtension);
 	void reset();
 	void resize();

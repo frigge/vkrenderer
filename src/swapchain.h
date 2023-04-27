@@ -16,6 +16,7 @@ struct Swapchain
 	} details;
 
 	vk::SurfaceFormatKHR getFormat();
+	vk::PresentModeKHR getPresentMode();
 
 	Array<vk::Image>           images;
 	Array<vk::UniqueImageView> views;

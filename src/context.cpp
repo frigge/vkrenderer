@@ -391,19 +391,6 @@ void Device::initAllocator()
 	cuda_accessible_allocator.dldi           = dldi;
 }
 
-vk::PresentModeKHR Device::getPresentMode()
-{
-	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
-	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
-	// not the best mode but works pretty much everywhere ...
-	vk::PresentModeKHR bestMode = swapchain.details.presentModes[0];
-	for (const auto &mode : swapchain.details.presentModes) {
-		if (mode == vk::PresentModeKHR::eImmediate) { bestMode = mode; }
-	}
-
-	return bestMode;
-}
-
 vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
                                       uint32_t     preferredDeviceIdx);
 

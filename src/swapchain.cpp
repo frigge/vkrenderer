@@ -57,12 +57,21 @@ vk::SurfaceFormatKHR Swapchain::getFormat()
 	return details.formats[0];
 }
 
+vk::PresentModeKHR Swapchain::getPresentMode()
+{
+	vk::PresentModeKHR bestMode = vk::PresentModeKHR::eFifo;
+	// vk::PresentModeKHR bestMode = vk::PresentModeKHR::eMailbox;
+	// not the best mode but works pretty much everywhere ...
+	for (const auto &mode : details.presentModes) {
+		if (mode == vk::PresentModeKHR::eMailbox) { bestMode = mode; }
+	}
+
+	return bestMode;
+}
+
 
 void Swapchain::setup(Device &device)
 {
-	printf("Physical Device %p; Surface %p\n",
-	       (void *)device.physicalDevice,
-	       (void *)device.surface);
 	if (!checkSupport(device.physicalDevice, device.surface)) {
 		fprintf(stderr, "no swapchain support\n");
 		assert(false);
@@ -74,7 +83,7 @@ void Swapchain::setup(Device &device)
 	height      = extent.height;
 
 	auto format      = getFormat();
-	auto presentMode = device.getPresentMode();
+	auto presentMode = getPresentMode();
 
 	//try to get 2 images, but if we can't, get the minimum
 	uint32_t imageCount = 2;
