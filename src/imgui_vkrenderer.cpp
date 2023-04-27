@@ -94,8 +94,9 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 	auto &pipelineNode = graph.getPipelineNode("imgui/imgui");
 	auto &pipeline = renderer.graphicsPipelines[pipelineNode.idx];
 
+	pass.invalidate();
 	auto     cmd = pass.beginSubCommandBuffer();
-	Deferred destroy_cmd([&cmd](){ CHECK_VK_ERROR(cmd.end()); });
+	Deferred destroy_cmd([&cmd]() { CHECK_VK_ERROR(cmd.end()); });
 
 	ImGui::Render();
 	auto *draw_data = ImGui::GetDrawData();
