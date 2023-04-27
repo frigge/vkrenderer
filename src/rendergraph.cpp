@@ -593,8 +593,14 @@ void ImageNode::create(Graph *   graph,
 	}
 
 	if (per_swapchain_image) {
-		createImagePerSwapchain(graph, renderer);
-		return;
+		if (name != "swapchain") {
+			fprintf(stderr, "Error: per_swapchain_image is deprecated\n");
+			assert(false);
+			return;
+		} else {
+			//only creates debug handles
+			createImagePerSwapchain(graph, renderer);
+		}
 	}
 
 	if (idx.empty()) {
@@ -1341,7 +1347,8 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 
 	uint32_t layers = ~0u;
 	Array<vk::ImageView> views;
-	uint32_t maxFrames = renderer->MAX_FRAMES_IN_FLIGHT;
+	// uint32_t maxFrames = renderer->MAX_FRAMES_IN_FLIGHT;
+	uint32_t maxFrames = 1;
 	if (!outputs.empty() && graph->imageNodes[outputs[0]].name == "swapchain") {
 		maxFrames = renderer->ctx.swapchain.images.size();
 		pass.isSwapchainPass = true;
