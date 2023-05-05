@@ -102,8 +102,9 @@ struct DescriptorSetNode : Node
 		uint32_t layerRangeEnd;
 	};
 
-	void init(Graph *graph, Renderer *renderer);
-	void create(Renderer *renderer);
+	void init();
+	void create();
+	void update();
 
 	void bind(vk::CommandBuffer cmd,
 	          Graph            *graph,
@@ -160,7 +161,7 @@ struct ImageNode : Node
 	vk::ImageLayout initialLayout{vk::ImageLayout::eUndefined};
 	VkFlags         usage;
 	bool            cuda_visible{false};
-	Array<uint32_t> idx;
+	uint32_t        idx{~0u};
 
 	enum InheritResolution
 	{

@@ -275,7 +275,9 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 			} else if (kv.key == "transfer_source") {
 				imageNode.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			} else if (kv.key == "per_swapchain_image") {
-				imageNode.per_swapchain_image = parse_bool(kv.value);
+				printf("WARNING: (%s) per_swapchain_image is deprecated\n",
+				       node.name.begin());
+
 			} else if (kv.key == "cuda_visible") {
 				imageNode.cuda_visible = parse_bool(kv.value);
 			} else if (kv.key == "sampled") {

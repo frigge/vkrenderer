@@ -483,9 +483,11 @@ void Device::setupDescriptorPool()
 	if (!poolSize.empty()) {
 		vk::DescriptorPoolCreateInfo poolInfo;
 		poolInfo.setPoolSizeCount(poolSize.size())
-		    .setPPoolSizes(poolSize.begin());
-		poolInfo.setMaxSets(std::min(swapchain.images.size(), size_t(2)) *
-		                    descriptorSetCnt);
+		    .setPPoolSizes(poolSize.begin())
+		    // .setMaxSets(std::min(swapchain.images.size(), size_t(2)) *
+		    //             descriptorSetCnt)
+		    .setMaxSets(descriptorSetCnt)
+		    .setFlags(vk::DescriptorPoolCreateFlagBits::eUpdateAfterBind);
 		descriptorPool = dev.createDescriptorPool(poolInfo).value;
 	}
 }
