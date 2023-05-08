@@ -399,25 +399,21 @@ void DescriptorSetNode::update()
 					// If the requested level is one that exists, create
 					// a view for it.
 					if (imageMeta.baseMipLevel + lvlOffset < img.levels) {
-						uniqueViews.add(img.createUniqueView(
-						    {.mipRangeStart =
-						         imageMeta.baseMipLevel + lvlOffset,
-						     .mipRangeEnd =
-						         imageMeta.baseMipLevel + lvlOffset + 1,
-						     .layerRangeStart = 0,
-						     .layerRangeEnd   = 1}));
+						imageViews.add(
+						    img.getView({.mipRangeStart =
+						                     imageMeta.baseMipLevel + lvlOffset,
+						                 .mipRangeEnd = imageMeta.baseMipLevel +
+						                                lvlOffset + 1,
+						                 .layerRangeStart = 0,
+						                 .layerRangeEnd   = 1}));
 					}
-					// Bind the last created view, usually the one for the
-					// requested level. If the requested level is out of
-					// range, defaults to highest mip level.
-					imageViews.add(uniqueViews.last().get());
 				}
 			}
 			descriptorSet.updateStorageImageBinding(descIdx, imageViews);
 			break;
 		}
 		case vk::DescriptorType::eCombinedImageSampler: {
-			static Array<vk::ImageView> imageViews;
+			Array<vk::ImageView> imageViews;
 			auto &imageMeta = imageViewMeta[desc.idx];
 			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
 
@@ -431,13 +427,12 @@ void DescriptorSetNode::update()
 				auto &image = imageNode.getImage(i);
 				is_depth    = image.format == vk::Format::eD32Sfloat;
 
-				uniqueViews.add(image.createUniqueView(
-				    {.mipRangeStart = imageMeta.baseMipLevel,
-				     .mipRangeEnd =
-				         imageMeta.baseMipLevel + imageMeta.mipLevelCount,
-				     .layerRangeStart = 0,
-				     .layerRangeEnd   = 1}));
-				imageViews.add(uniqueViews.last().get());
+				imageViews.add(
+				    image.getView({.mipRangeStart = imageMeta.baseMipLevel,
+				                   .mipRangeEnd   = imageMeta.baseMipLevel +
+				                                  imageMeta.mipLevelCount,
+				                   .layerRangeStart = 0,
+				                   .layerRangeEnd   = 1}));
 			}
 			descriptorSet.updateTextureBinding(descIdx, imageViews);
 			break;
@@ -515,20 +510,20 @@ void DescriptorSetNode::create()
 #ifdef DEBUG
 	// if (!descriptors.empty() && !descriptorSet.sets.empty()) {
 	if (!descriptors.empty() && descriptorSet.set) {
-		for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-			vk::DebugUtilsObjectNameInfoEXT descNameInfo(
-			    vk::ObjectType::eDescriptorSet,
-			    (uint64_t)VkDescriptorSet(descriptorSet.set),
-			    name.begin());
-			CHECK_VK_ERROR(renderer->ctx.dev.setDebugUtilsObjectNameEXT(
-			    descNameInfo, renderer->ctx.dldi));
-			vk::DebugUtilsObjectNameInfoEXT descLayoutNameInfo(
-			    vk::ObjectType::eDescriptorSetLayout,
-			    (uint64_t)VkDescriptorSetLayout(*descriptorSet.layout),
-			    name.begin());
-			CHECK_VK_ERROR(renderer->ctx.dev.setDebugUtilsObjectNameEXT(
-			    descLayoutNameInfo, renderer->ctx.dldi));
-		}
+		// for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+		vk::DebugUtilsObjectNameInfoEXT descNameInfo(
+		    vk::ObjectType::eDescriptorSet,
+		    (uint64_t)VkDescriptorSet(descriptorSet.set),
+		    name.begin());
+		CHECK_VK_ERROR(renderer->ctx.dev.setDebugUtilsObjectNameEXT(
+		    descNameInfo, renderer->ctx.dldi));
+		vk::DebugUtilsObjectNameInfoEXT descLayoutNameInfo(
+		    vk::ObjectType::eDescriptorSetLayout,
+		    (uint64_t)VkDescriptorSetLayout(*descriptorSet.layout),
+		    name.begin());
+		CHECK_VK_ERROR(renderer->ctx.dev.setDebugUtilsObjectNameEXT(
+		    descLayoutNameInfo, renderer->ctx.dldi));
+		// }
 	}
 #endif
 }
@@ -843,10 +838,10 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 {
 	if (!usage || !buffers.empty() || size == 0) return;
 
-	if (per_swapchain_image) {
-		createBufferPerSwapchainImage(renderer);
-		return;
-	}
+	// if (per_swapchain_image) {
+	// 	createBufferPerSwapchainImage(renderer);
+	// 	return;
+	// }
 
 	total_size += size;
 
@@ -883,9 +878,9 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 	    objectNameInfo, renderer->ctx.dldi));
 #endif
 
-	for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		bufferRefs.add(buffers.last().ref);
-	}
+	// for (size_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
+	bufferRefs.add(buffers.last().ref);
+	// }
 }
 
 void BufferNode::recreate(Graph &graph, Renderer &renderer)
@@ -915,11 +910,9 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 	}
 
 	for (const auto &usage : graph.bufferUsages[this_idx]) {
-		for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
-			renderer.passes[graph.renderPassNodes[usage.renderPassNodeIdx].idx]
-			    .commandBuffers[i]
-			    .reset();
-		}
+		// for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
+		renderer.passes[graph.renderPassNodes[usage.renderPassNodeIdx].idx]
+		    .invalidate();
 	}
 }
 
@@ -1325,13 +1318,12 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 				views.add(renderer->ctx.swapchain.views[i].get());
 			}
 		} else {
-			uniqueViews.add(
-			    graph->imageStore[outputImageNode.idx].createUniqueView(
+			views.add(
+			    outputImageNode.getImage().getView(
 			        {.mipRangeStart = outputMipLevels[j],
 			         .mipRangeEnd = outputMipLevels[j] + outputImageNode.levels,
 			         .layerRangeStart = 0,
 			         .layerRangeEnd   = layers}));
-			views.add(uniqueViews.last().get());
 		}
 	}
 
@@ -1357,9 +1349,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			exit(EXIT_FAILURE);
 		}
 
-		uniqueViews.add(
-		    graph->imageStore[imageNode.idx].createUniqueView(ImageViewDesc()));
-		depthImages.add(uniqueViews.last().get());
+		depthImages.add(imageNode.getImage().getView(ImageViewDesc()));
 		pass.setDepthAttachment(layout);
 	} 
 

@@ -54,6 +54,7 @@ Image::Image(VmaAllocator         allocator,
 
 Image::~Image()
 {
+	clearViews();
 	if (image) destroy();
 }
 
@@ -92,7 +93,7 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-vk::ImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc)
+VkImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc)
 {
 	if (desc.mipRangeStart >= image.levels) {
 		fprintf(
@@ -164,17 +165,36 @@ vk::ImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc de
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	return viewInfo;
+	return (VkImageViewCreateInfo)viewInfo;
 }
 
-vk::ImageView Image::createView(ImageViewDesc desc)
+vk::ImageView Image::getView(ImageViewDesc desc)
 {
-	return device.createImageView(createImageViewInfo(*this, desc)).value;
+	vk::ImageView view;
+	if (views.contains(desc)) {
+		view = views.get(desc);
+	} else {
+		VkImageViewCreateInfo info = createImageViewInfo(*this, desc);
+		vkCreateImageView(device, &info, nullptr, (VkImageView *)&view);
+		views.insert(desc, view);
+	}
+	return view;
 }
 
-vk::UniqueImageView Image::createUniqueView(ImageViewDesc desc)
+void Image::clearView(ImageViewDesc desc)
 {
-	return device.createImageViewUnique(createImageViewInfo(*this, desc)).value;
+	if (views.contains(desc)) {
+		device.destroyImageView(views.get(desc));
+		views.remove(desc);
+	}
+}
+
+void Image::clearViews()
+{
+	for (auto &view : views.list) {
+		device.destroyImageView(view);
+		views.clear();
+	}
 }
 
 vk::ImageMemoryBarrier Image::getMemoryBarrier(vk::Image image, uint32_t levels)

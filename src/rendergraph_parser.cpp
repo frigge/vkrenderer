@@ -165,7 +165,8 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 				bufferNode.size = size;
 			}
 			else if (kv.key == "per_swapchain_image") {
-				bufferNode.per_swapchain_image = parse_bool(kv.value);
+				printf("WARNING: (%s) per_swapchain_image is deprecated\n", node.name.begin());
+
 			}
 			else if (kv.key == "transfer_destination") {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;

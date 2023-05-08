@@ -167,7 +167,9 @@ void DescriptorSet::updateTextureBinding(uint32_t                    bindingIdx,
 	imageInfos.resize(views.size());
 
 	const auto &descriptor = descriptors[bindingIdx];
+
 	assert(descriptor.type == vk::DescriptorType::eCombinedImageSampler);
+	assert(descriptor.count == views.size());
 
 	vk::WriteDescriptorSet desc;
 	desc.setDstSet(set)
@@ -198,6 +200,7 @@ void DescriptorSet::updateStorageImageBinding(
 
 	const auto &descriptor = descriptors[bindingIdx];
 	assert(descriptor.type == vk::DescriptorType::eStorageImage);
+	assert(descriptor.count == views.size());
 
 	vk::WriteDescriptorSet desc;
 	desc.setDstSet(set)
@@ -222,6 +225,8 @@ void DescriptorSet::updateUniformBufferBinding(uint32_t bindingIdx,
 
 	const auto &descriptor = descriptors[bindingIdx];
 	assert(descriptor.type == vk::DescriptorType::eUniformBuffer);
+	assert(descriptor.count == buffers.size());
+
 	vk::WriteDescriptorSet desc;
 	desc.setDstSet(set)
 	    .setDstBinding(descriptor.binding)
@@ -249,6 +254,8 @@ void DescriptorSet::updateStorageBufferBinding(uint32_t bindingIdx,
 
 	const auto &descriptor = descriptors[bindingIdx];
 	assert(descriptor.type == vk::DescriptorType::eStorageBuffer);
+	assert(descriptor.count == buffers.size());
+
 	vk::WriteDescriptorSet desc;
 	desc.setDstSet(set)
 	    .setDstBinding(descriptor.binding)

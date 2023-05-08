@@ -119,7 +119,6 @@ struct DescriptorSetNode : Node
 	uint32_t                   usage_cnt{0};
 	Array<Descriptor>          descriptors;
 	Array<ImageViewMeta>       imageViewMeta;
-	Array<vk::UniqueImageView> uniqueViews;
 };
 
 struct VertexAttributeNode : Node
@@ -359,7 +358,6 @@ struct RenderPassNode : Node
 	// render queue ?!
 	Array<TransitionInfo>      pre_transitions;
 	Array<TransitionInfo>      post_transitions;
-	Array<vk::UniqueImageView> uniqueViews;
 
 	uint32_t width{~0u};
 	uint32_t height{~0u};

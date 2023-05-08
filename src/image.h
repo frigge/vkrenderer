@@ -1,4 +1,5 @@
 #pragma once
+#include "ordered_hashmap.h"
 #include "vkallocator.h"
 #include "vulkan_include.h"
 
@@ -33,6 +34,31 @@ struct ImageViewDesc
 	bool     cubemap         = false;
 };
 
+inline bool operator==(const ImageViewDesc &lhs, const ImageViewDesc &rhs)
+{
+	return lhs.mipRangeStart == rhs.mipRangeStart &&
+	       lhs.mipRangeEnd == rhs.mipRangeEnd &&
+	       lhs.layerRangeStart == rhs.layerRangeStart &&
+	       lhs.layerRangeEnd == rhs.layerRangeEnd && lhs.cubemap == rhs.cubemap;
+}
+
+namespace frg_hash {
+template<>
+struct hash<ImageViewDesc>
+{
+	static uint32_t compute_hash(const ImageViewDesc &desc)
+	{
+		uint32_t hash = 0u;
+		hash ^= frg_hash::hash<uint32_t>::compute_hash(desc.mipRangeStart);
+		hash ^= frg_hash::hash<uint32_t>::compute_hash(desc.mipRangeEnd);
+		hash ^= frg_hash::hash<uint32_t>::compute_hash(desc.layerRangeStart);
+		hash ^= frg_hash::hash<uint32_t>::compute_hash(desc.layerRangeEnd);
+		hash ^= frg_hash::hash<uint8_t>::compute_hash((uint8_t)desc.cubemap);
+		return hash;
+	}
+};
+}
+
 struct Image
 {
 	Image() = default;
@@ -56,8 +82,9 @@ struct Image
 
 	Image &operator=(Image &&other);
 
-	vk::ImageView       createView(ImageViewDesc desc);
-	vk::UniqueImageView createUniqueView(ImageViewDesc desc);
+	vk::ImageView getView(ImageViewDesc desc = ImageViewDesc());
+	void          clearView(ImageViewDesc desc);
+	void          clearViews();
 
 	static vk::ImageMemoryBarrier getMemoryBarrier(vk::Image image,
 	                                               uint32_t  levels = 1);
@@ -83,6 +110,8 @@ struct Image
 	                   vk::Filter         filter,
 	                   uint32_t           numLevels);
 	void blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const;
+
+	ordered_hashmap<ImageViewDesc, vk::ImageView> views;
 
 	vk::Image     image;
 	vk::Device    device;
