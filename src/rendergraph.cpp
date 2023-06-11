@@ -360,9 +360,6 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 
 void DescriptorSetNode::update()
 {
-	// Array<vk::UniqueImageView> outDatedImageViews = std::move(uniqueViews);
-	// uniqueViews = Array<vk::UniqueImageView>();
-
 	for (uint32_t descIdx = 0; descIdx < descriptors.size(); ++descIdx) {
 		const auto &desc = descriptors[descIdx];
 
@@ -422,11 +419,8 @@ void DescriptorSetNode::update()
 				       imageNode.name.begin());
 				break;
 			}
-			bool is_depth = false;
 			for (size_t i = 0; i < imageNode.array_size; i++) {
 				auto &image = imageNode.getImage(i);
-				is_depth    = image.format == vk::Format::eD32Sfloat;
-
 				imageViews.add(
 				    image.getView({.mipRangeStart = imageMeta.baseMipLevel,
 				                   .mipRangeEnd   = imageMeta.baseMipLevel +
@@ -438,10 +432,7 @@ void DescriptorSetNode::update()
 			break;
 		}
 		}
-
 	}
-	// Destroy unused image views after updating the descriptor set
-	// outDatedImageViews.clear();
 }
 
 void DescriptorSetNode::init()

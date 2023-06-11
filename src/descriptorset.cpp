@@ -158,8 +158,8 @@ void DescriptorSet::addAccelerationStructureBinding(
 	                 count});
 }
 
-void DescriptorSet::updateTextureBinding(uint32_t                    bindingIdx,
-                                         const Array<vk::ImageView> &views)
+void DescriptorSet::updateTextureBinding(uint32_t                 bindingIdx,
+                                         ArrayView<vk::ImageView> views)
 {
 	if (views.empty()) return;
 
@@ -190,8 +190,8 @@ void DescriptorSet::updateTextureBinding(uint32_t                    bindingIdx,
 	device->dev.updateDescriptorSets(1, &desc, 0, nullptr);
 }
 
-void DescriptorSet::updateStorageImageBinding(
-    uint32_t bindingIdx, const Array<vk::ImageView> &views)
+void DescriptorSet::updateStorageImageBinding(uint32_t bindingIdx,
+                                              ArrayView<vk::ImageView> views)
 {
 	if (views.empty()) return;
 
@@ -218,8 +218,8 @@ void DescriptorSet::updateStorageImageBinding(
 	device->dev.updateDescriptorSets(1, &desc, 0, nullptr);
 }
 
-void DescriptorSet::updateUniformBufferBinding(uint32_t bindingIdx,
-                                               const Array<BufferRef> &buffers)
+void DescriptorSet::updateUniformBufferBinding(uint32_t             bindingIdx,
+                                               ArrayView<BufferRef> buffers)
 {
 	if (buffers.empty()) return;
 
@@ -247,8 +247,8 @@ void DescriptorSet::updateUniformBufferBinding(uint32_t bindingIdx,
 	device->dev.updateDescriptorSets(1, &desc, 0, nullptr);
 }
 
-void DescriptorSet::updateStorageBufferBinding(uint32_t bindingIdx,
-                                               const Array<BufferRef> &buffers)
+void DescriptorSet::updateStorageBufferBinding(uint32_t             bindingIdx,
+                                               ArrayView<BufferRef> buffers)
 {
 	if (buffers.empty()) return;
 
@@ -277,8 +277,8 @@ void DescriptorSet::updateStorageBufferBinding(uint32_t bindingIdx,
 }
 
 void DescriptorSet::updateAccelerationStructureBinding(
-    uint32_t                                  bindingIdx,
-    const Array<vk::AccelerationStructureNV> &accelerationStructures)
+    uint32_t                               bindingIdx,
+    ArrayView<vk::AccelerationStructureNV> accelerationStructures)
 {
 	const auto &descriptor = descriptors[bindingIdx];
 	assert(descriptor.type == vk::DescriptorType::eAccelerationStructureNV);
