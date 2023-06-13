@@ -331,6 +331,8 @@ struct RenderPassNode : Node
 
 	void init(Graph *graph, Renderer *renderer);
 
+	RenderPass *getRenderPass(Renderer *renderer);
+
 	void preTransitions(Graph *graph, Renderer *renderer);
 	void postTransitions(Graph *graph, Renderer *renderer);
 

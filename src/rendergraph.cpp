@@ -1242,6 +1242,13 @@ void RenderPassNode::buildDependencyList(
 	}
 }
 
+RenderPass *RenderPassNode::getRenderPass(Renderer *renderer)
+{
+	if (idx == ~0u)
+		return nullptr;
+	return &renderer->passes[idx];
+}
+
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
 	if (inherit_swapchain_resolution) {
