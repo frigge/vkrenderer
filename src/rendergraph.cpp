@@ -475,7 +475,10 @@ void DescriptorSetNode::init()
 		case vk::DescriptorType::eCombinedImageSampler: {
 			auto &imageMeta = imageViewMeta[desc.idx];
 			auto &imageNode = graph->imageNodes[imageMeta.imageIdx];
-			descriptorSet.addTextureBinding(desc.shaderStages, imageNode.array_size);
+			bool depth = imageNode.format == vk::Format::eD32Sfloat ||
+			             imageNode.format == vk::Format::eD32SfloatS8Uint ||
+			             imageNode.format == vk::Format::eD24UnormS8Uint;
+			descriptorSet.addTextureBinding(desc.shaderStages, imageNode.array_size, depth);
 			break;
 		}
 		case vk::DescriptorType::eAccelerationStructureNV: {
