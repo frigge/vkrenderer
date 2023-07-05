@@ -44,7 +44,7 @@ pub const VKRendererLib = struct {
 		lib.linkSystemLibrary("vulkan");
 
 		const flags = [_][] const u8 {
-			"-std=c++20", "-pthread", "-Dlinux", "-DVKR_LIB"
+			"-std=c++20", "-pthread", "-Dlinux", "-fno-sanitize=undefined", "-DVKR_LIB"
 		};
 		lib.addCSourceFiles(
 		    &.{
