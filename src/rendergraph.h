@@ -44,8 +44,8 @@ void create_layout_transitions(Graph &graph, RenderQueueElement &e);
 struct Node
 {
 	String    name;
-	Renderer *renderer;
-	Graph    *graph;
+	Renderer *renderer = nullptr;
+	Graph    *graph = nullptr;
 };
 
 struct AccelerationStructureNode : Node

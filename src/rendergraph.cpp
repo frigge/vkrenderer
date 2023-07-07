@@ -545,6 +545,12 @@ void ImageNode::create(Graph *   graph,
                        Renderer *renderer,
                        bool      setLayout)
 {
+	if (!this->graph) {
+		this->graph = graph;
+	}
+	if (!this->renderer) {
+		this->renderer = renderer;
+	}
 	if (name == "swapchain") {
 		format = renderer->ctx.swapchain.getFormat().format;
 		usage  = (VkFlags)renderer->ctx.swapchain.usage;

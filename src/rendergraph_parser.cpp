@@ -922,7 +922,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 
 //TODO either pointer or reference
 template<typename T>
-void maybe_create_node(Graph                     &graph,
+void maybe_create_node(Graph                     *graph,
                        Renderer                  *renderer,
                        Array<T>                  &rendergraph_nodes,
                        hashmap<String, uint32_t> &map,
@@ -941,15 +941,15 @@ void maybe_create_node(Graph                     &graph,
 	uint32_t idx = rendergraph_nodes.size();
 	rendergraph_nodes.add(T());
 
-	rendergraph_nodes[idx].graph    = &graph;
+	rendergraph_nodes[idx].graph    = graph;
 	rendergraph_nodes[idx].renderer = renderer;
 	rendergraph_nodes[idx].name     = parser_node.name;
 	map.insert(parser_node.name, idx);
 }
 
-Graph parse_render_graph(Renderer *renderer, Parser &parser)
+Graph* parse_render_graph(Renderer *renderer, Parser &parser)
 {
-	Graph graph(parser);
+	auto graph = new Graph(parser);
 	for (auto &node : parser.nodes) {
 		node.type = parse_node_type(node);
 		if (node.type == NODETYPE_Ignore) continue;
@@ -957,7 +957,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 		case NODETYPE_Asset:
 		{
 			maybe_create_node<AssetNode>(
-			    graph, renderer, graph.assetNodes, graph.assetNodeMap, node);
+			    graph, renderer, graph->assetNodes, graph->assetNodeMap, node);
 			break;
 		}
 		case NODETYPE_VertexAttribute:
@@ -965,8 +965,8 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<VertexAttributeNode>(
 				graph,
 				renderer,
-			    graph.vertexAttributeNodes.list,
-			    graph.vertexAttributeNodes.map,
+			    graph->vertexAttributeNodes.list,
+			    graph->vertexAttributeNodes.map,
 			    node);
 			break;
 		}
@@ -974,7 +974,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<RenderPassNode>(
 				graph,
 				renderer,
-			    graph.renderPassNodes, graph.renderPassNodeMap, node);
+			    graph->renderPassNodes, graph->renderPassNodeMap, node);
 			break;
 		}
 
@@ -983,7 +983,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<BufferNode>(
 				graph,
 				renderer,
-			    graph.bufferNodes, graph.bufferNodeMap, node);
+			    graph->bufferNodes, graph->bufferNodeMap, node);
 			break;
 		}
 		
@@ -992,7 +992,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<ShaderNode>(
 				graph,
 				renderer,
-			    graph.shaderNodes, graph.shaderNodeMap, node);
+			    graph->shaderNodes, graph->shaderNodeMap, node);
 			break;
 		}
 		case NODETYPE_Image:
@@ -1000,7 +1000,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<ImageNode>(
 				graph,
 				renderer,
-			    graph.imageNodes, graph.imageNodeMap, node);
+			    graph->imageNodes, graph->imageNodeMap, node);
 			break;
 		}
 		case NODETYPE_Pipeline:
@@ -1008,7 +1008,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<PipelineNode>(
 				graph,
 				renderer,
-			    graph.pipelineNodes, graph.pipelineNodeMap, node);
+			    graph->pipelineNodes, graph->pipelineNodeMap, node);
 			break;
 		}
 		case NODETYPE_DescriptorSet:
@@ -1016,7 +1016,7 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<DescriptorSetNode>(
 				graph,
 				renderer,
-			    graph.descriptorSetNodes, graph.descriptorSetNodeMap, node);
+			    graph->descriptorSetNodes, graph->descriptorSetNodeMap, node);
 			break;
 		}
 		case NODETYPE_AccelerationStructure:
@@ -1024,8 +1024,8 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 			maybe_create_node<AccelerationStructureNode>(
 				graph,
 				renderer,
-			    graph.accelerationStructureNodes,
-			    graph.accelerationStructureNodeMap,
+			    graph->accelerationStructureNodes,
+			    graph->accelerationStructureNodeMap,
 			    node);
 			break;
 		}
@@ -1033,18 +1033,18 @@ Graph parse_render_graph(Renderer *renderer, Parser &parser)
 
 	}
 
-	parse_image_nodes(graph, parser);
-	parse_buffer_nodes(graph, parser);
+	parse_image_nodes(*graph, parser);
+	parse_buffer_nodes(*graph, parser);
 
-	parse_vertexattribute_nodes(graph, parser);
-	parse_shader_nodes(graph, parser);
+	parse_vertexattribute_nodes(*graph, parser);
+	parse_shader_nodes(*graph, parser);
 
-	parse_asset_nodes(graph, parser);
-	parse_acceleration_structure_nodes(graph, parser);
-	parse_pipeline_nodes(graph, parser);
-	parse_descriptorset_nodes(graph, parser);
+	parse_asset_nodes(*graph, parser);
+	parse_acceleration_structure_nodes(*graph, parser);
+	parse_pipeline_nodes(*graph, parser);
+	parse_descriptorset_nodes(*graph, parser);
 
-	parse_renderpass_nodes(graph, parser);
+	parse_renderpass_nodes(*graph, parser);
 	return graph;
 }
 }
