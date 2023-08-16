@@ -111,6 +111,8 @@ struct Image
 	                   uint32_t           numLevels);
 	void blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const;
 
+	void clearImage(vk::CommandBuffer &cmd);
+
 	ordered_hashmap<ImageViewDesc, vk::ImageView> views;
 
 	vk::Image     image;
