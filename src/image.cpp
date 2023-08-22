@@ -1,5 +1,5 @@
-#include "debug_helper.h"
 #include "image.h"
+#include "debug_helper.h"
 
 Image::Image(VmaAllocator         allocator,
              vk::Device           device,
@@ -49,7 +49,6 @@ Image::Image(VmaAllocator         allocator,
 	                          &allocInfo);
 
 	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
-
 }
 
 Image::~Image()
@@ -93,7 +92,8 @@ Image &Image::operator=(Image &&other)
 	return *this;
 }
 
-VkImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc)
+VkImageViewCreateInfo createImageViewInfo(const Image  &image,
+                                          ImageViewDesc desc)
 {
 	if (desc.mipRangeStart >= image.levels) {
 		fprintf(
@@ -126,9 +126,9 @@ VkImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc
 
 	vk::ImageViewCreateInfo viewInfo;
 	vk::ImageViewType       viewType =
-	    image.depth > 1 ? vk::ImageViewType::e3D
-	                    : (image.height > 1 ? vk::ImageViewType::e2D
-	                                        : vk::ImageViewType::e1D);
+        image.depth > 1 ? vk::ImageViewType::e3D
+	                          : (image.height > 1 ? vk::ImageViewType::e2D
+	                                              : vk::ImageViewType::e1D);
 
 	if (desc.cubemap) {
 		if (layers_ % 6 != 0) {
@@ -149,12 +149,16 @@ VkImageViewCreateInfo createImageViewInfo(const Image &image, ImageViewDesc desc
 		if (image.width == 1) { viewType = vk::ImageViewType::e1DArray; }
 	}
 
-	viewInfo.setImage(image.image).setViewType(viewType).setFormat(image.format);
+	viewInfo.setImage(image.image)
+	    .setViewType(viewType)
+	    .setFormat(image.format);
 	viewInfo.subresourceRange.baseMipLevel = desc.mipRangeStart;
-	viewInfo.subresourceRange.levelCount = desc.mipRangeEnd - desc.mipRangeStart;
-	
+	viewInfo.subresourceRange.levelCount =
+	    desc.mipRangeEnd - desc.mipRangeStart;
+
 	viewInfo.subresourceRange.baseArrayLayer = desc.layerRangeStart;
-	viewInfo.subresourceRange.layerCount     = desc.layerRangeEnd - desc.layerRangeStart;
+	viewInfo.subresourceRange.layerCount =
+	    desc.layerRangeEnd - desc.layerRangeStart;
 
 	// this doesn't cover all possible cases, but seems sufficient for now.
 	switch (image.format) {
@@ -248,7 +252,7 @@ void Image::setLayout(vk::CommandBuffer cmd,
 	barrier.setOldLayout(transition.oldLayout)
 	    .setNewLayout(transition.newLayout)
 	    .setDstAccessMask(transition.dstAccess)
-	.setSrcAccessMask(transition.srcAccess);
+	    .setSrcAccessMask(transition.srcAccess);
 
 	using StageFlags = vk::PipelineStageFlagBits;
 	memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
@@ -260,7 +264,7 @@ void Image::setLayout(vk::CommandBuffer cmd, ImageTransition transition)
 	barrier.setOldLayout(transition.oldLayout)
 	    .setNewLayout(transition.newLayout)
 	    .setDstAccessMask(transition.dstAccess)
-	.setSrcAccessMask(transition.srcAccess);
+	    .setSrcAccessMask(transition.srcAccess);
 
 	using StageFlags = vk::PipelineStageFlagBits;
 	memoryBarrier(cmd, barrier, transition.oldStage, transition.newStage);
@@ -358,9 +362,8 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 		mipWidth  = mipWidth >> 1;
 		mipHeight = mipHeight >> 1;
 
-		blit.dstOffsets[1] = vk::Offset3D{std::max(int32_t(mipWidth), 1),
-		                                  std::max(int32_t(mipHeight), 1),
-		                                  1};
+		blit.dstOffsets[1] = vk::Offset3D{
+		    std::max(int32_t(mipWidth), 1), std::max(int32_t(mipHeight), 1), 1};
 		cmd.blitImage(image,
 		              vk::ImageLayout::eTransferSrcOptimal,
 		              image,
@@ -390,24 +393,24 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 }
 
-void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) const {
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
+{
+	auto srcBarrier      = Image::getMemoryBarrier(image, 1);
+	srcBarrier.oldLayout = layout;
+	srcBarrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
 
-    auto srcBarrier      = Image::getMemoryBarrier(image, 1);
-    srcBarrier.oldLayout = layout;
-    srcBarrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
+	auto dstBarrier      = Image::getMemoryBarrier(target.image, 1);
+	dstBarrier.oldLayout = target.layout;
+	dstBarrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
 
-    auto dstBarrier      = Image::getMemoryBarrier(target.image, 1);
-    dstBarrier.oldLayout = target.layout;
-    dstBarrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
-
-    vk::ImageBlit blit;
+	vk::ImageBlit blit;
 
 	blit.srcOffsets[0] = vk::Offset3D{0, 0, 0};
 	blit.srcOffsets[1] = vk::Offset3D{static_cast<int32_t>(width),
 	                                  static_cast<int32_t>(height),
 	                                  static_cast<int32_t>(depth)};
 
-	blit.srcSubresource.aspectMask = vk::ImageAspectFlagBits::eColor;
+	blit.srcSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
 	blit.srcSubresource.baseArrayLayer = 0;
 	blit.srcSubresource.layerCount     = 1;
 	blit.srcSubresource.mipLevel       = 0;
@@ -427,32 +430,47 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image & target) cons
 	                     vk::PipelineStageFlagBits::eAllCommands,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 	Image::memoryBarrier(cmd,
-                         dstBarrier,
-                         vk::PipelineStageFlagBits::eAllCommands,
-                         vk::PipelineStageFlagBits::eAllCommands);
+	                     dstBarrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
 
-    cmd.blitImage(image, vk::ImageLayout::eTransferSrcOptimal,
-                  target.image, vk::ImageLayout::eTransferDstOptimal,
-                  {blit}, filter);
+	cmd.blitImage(image,
+	              vk::ImageLayout::eTransferSrcOptimal,
+	              target.image,
+	              vk::ImageLayout::eTransferDstOptimal,
+	              {blit},
+	              filter);
 
-    srcBarrier.oldLayout = vk::ImageLayout::eTransferSrcOptimal;
-    srcBarrier.newLayout = layout;
+	srcBarrier.oldLayout = vk::ImageLayout::eTransferSrcOptimal;
+	srcBarrier.newLayout = layout;
 
-    dstBarrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
-    dstBarrier.newLayout = target.layout;
+	dstBarrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
+	dstBarrier.newLayout = target.layout;
 
-    Image::memoryBarrier(cmd, srcBarrier,
-                         vk::PipelineStageFlagBits::eAllCommands,
-                         vk::PipelineStageFlagBits::eAllCommands);
+	Image::memoryBarrier(cmd,
+	                     srcBarrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
 
-    Image::memoryBarrier(cmd, dstBarrier,
-                         vk::PipelineStageFlagBits::eAllCommands,
-                         vk::PipelineStageFlagBits::eAllCommands);
+	Image::memoryBarrier(cmd,
+	                     dstBarrier,
+	                     vk::PipelineStageFlagBits::eAllCommands,
+	                     vk::PipelineStageFlagBits::eAllCommands);
+}
+
+void Image::clearImage(vk::CommandBuffer &cmd)
+{
+	vk::ClearColorValue color(0, 0, 0, 1);
+
+	cmd.clearColorImage(image,
+	                    layout,
+	                    color,
+	                    {vk::ImageSubresourceRange( vk::ImageAspectFlagBits::eColor, 0, levels, 0, layers)});
 }
 
 void copy_image(vk::CommandBuffer cmd,
-                Image &           src,
-                Image &           dst,
+                Image            &src,
+                Image            &dst,
                 uint32_t          first_level,
                 uint32_t          levels)
 {
@@ -490,7 +508,6 @@ void copy_image(vk::CommandBuffer cmd,
 	                    {},
 	                    {dstBarrier});
 
-	
 	Array<vk::ImageCopy> region;
 	region.resize(levels);
 	for (int i = 0; i < levels; ++i) {
