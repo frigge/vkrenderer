@@ -79,6 +79,8 @@ void Pass::setupCommandBuffers(Device &device)
 
 void Pass::invalidate()
 {
+	if (!commandBuffers[currentCommandBufferIdx].initialized) return;
+
 	currentCommandBufferIdx =
 	    (currentCommandBufferIdx + 1) % commandBuffers.size();
 

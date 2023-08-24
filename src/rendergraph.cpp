@@ -1251,7 +1251,7 @@ void RenderPassNode::buildDependencyList(
 	}
 }
 
-RenderPass *RenderPassNode::getRenderPass(Renderer *renderer)
+RenderPass *RenderPassNode::getRenderPass()
 {
 	if (idx == ~0u)
 		return nullptr;
