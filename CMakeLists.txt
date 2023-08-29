@@ -107,7 +107,7 @@ target_include_directories(vkr PUBLIC
   libs/include/container
   libs/include/gli
   ${Vulkan_INCLUDE_DIR}
-  libs/VulkanMemoryAllocator/src)
+  libs/VulkanMemoryAllocator/include)
 
 if (WIN32)
 	target_include_directories(vkr PUBLIC)

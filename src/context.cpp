@@ -329,35 +329,22 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 	}
 
 	vk::DeviceCreateInfo createInfo = {};
-	// TODO find a cleaner way to enable feature extensions, possibly expand
-	// isDeviceSuitable() ?
 	auto features =
 	    physicalDevice
 	        .getFeatures2<vk::PhysicalDeviceFeatures2,
 	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
 	                      vk::PhysicalDeviceDescriptorIndexingFeatures,
 	                      vk::PhysicalDevice8BitStorageFeatures,
+	                      vk::PhysicalDeviceAccelerationStructureFeaturesKHR,
 	                      // vk::PhysicalDevice8BitStorageFeaturesKHR,
 	                      vk::PhysicalDeviceMeshShaderFeaturesNV>();
 
-	// auto diFeatures =
-	// features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
-	// diFeatures.runtimeDescriptorArray = VK_TRUE;
-
-	// auto daFeatures =
-	// features.get<vk::PhysicalDeviceBufferDeviceAddressFeatures>();
-	// daFeatures.bufferDeviceAddress = VK_TRUE;
-	// daFeatures.setPNext(&diFeatures);
-
 	//just enable everything
 	std::get<0>(features).features = physicalDevice.getFeatures();
-;
 	createInfo.setPNext(&std::get<0>(features));
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
-
-	// createInfo.setPEnabledFeatures(&wantedDeviceFeatures);
 
 	createInfo.enabledExtensionCount = uint32_t(enabledDeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
@@ -378,7 +365,8 @@ void Device::initAllocator()
 	allocatorInfo.device                 = dev;
 	allocatorInfo.vulkanApiVersion       = VKAPIVERSION;
 	allocatorInfo.instance               = instance;
-	allocatorInfo.frameInUseCount        = 2;
+	// allocatorInfo.frameInUseCount        = 2;
+	// allocatorInfo.min
 	// allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 

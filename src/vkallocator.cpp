@@ -368,6 +368,7 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	info.setPNext(&externalMemBufferCInfo);
 	*pBufferOut =
 	    pAllocator->device.createBuffer(info, nullptr, pAllocator->dldi).value;
+
 	vk::MemoryRequirements memoryRequirements =
 	    pAllocator->device.getBufferMemoryRequirements(*pBufferOut,
 	                                                   pAllocator->dldi);
@@ -551,12 +552,20 @@ void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
 {
 	allocCreateInfo.requiredFlags = memoryProperties;
 	VmaAllocationInfo allocInfo   = {};
-	vmaCreateBuffer(allocator,
-	                reinterpret_cast<VkBufferCreateInfo *>(&info),
-	                &allocCreateInfo,
-	                reinterpret_cast<VkBuffer *>(pBufferOut),
-	                &allocation,
-	                &allocInfo);
+	// vmaCreateBuffer(allocator,
+	//                 reinterpret_cast<VkBufferCreateInfo *>(&info),
+	//                 &allocCreateInfo,
+	//                 reinterpret_cast<VkBuffer *>(pBufferOut),
+	//                 &allocation,
+	//                 &allocInfo);
+
+	vmaCreateBufferWithAlignment(allocator,
+	                             reinterpret_cast<VkBufferCreateInfo *>(&info),
+	                             &allocCreateInfo,
+	                             64,
+	                             reinterpret_cast<VkBuffer *>(pBufferOut),
+	                             &allocation,
+	                             &allocInfo);
 }
 
 void VmaBufferAllocation::destroy(vk::Buffer buffer)
