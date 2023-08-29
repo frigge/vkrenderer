@@ -221,10 +221,7 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 	    .setInstanceCount(bottomLevels.size());
 
 	topLevel.create();
-
-	for (uint32_t i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
-		topLevelRefs.add(topLevel.structure);
-	}
+	topLevelRefs.add(topLevel.structure);
 }
 
 void AccelerationStructureNode::buildAccelerationStructure(
@@ -429,6 +426,16 @@ void DescriptorSetNode::update()
 				                   .layerRangeEnd   = 1}));
 			}
 			descriptorSet.updateTextureBinding(descIdx, imageViews);
+			break;
+		}
+		case vk::DescriptorType::eAccelerationStructureNV: {
+			Array<vk::AccelerationStructureNV> accelerationStructures;
+			auto &accelNode = graph->accelerationStructureNodes[desc.idx];
+			for (const auto &accelStruct : accelNode.topLevelRefs) {
+				accelerationStructures.add(accelStruct);
+			}
+			descriptorSet.updateAccelerationStructureBinding(
+			    descIdx, accelerationStructures);
 			break;
 		}
 		}
