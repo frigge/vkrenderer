@@ -29,6 +29,24 @@ void set_buffer_allocation_helper<CudaAccessibleBufferAllocation>::set(
 	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
 }
 
+
+void BufferRef::memoryBarrier(vk::CommandBuffer      cmd,
+                           vk::PipelineStageFlags srcStages,
+                           vk::PipelineStageFlags dstStages) const
+{
+	vk::BufferMemoryBarrier barrier;
+	assert(vkbuffer);
+	barrier.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
+	    .setBuffer(vkbuffer)
+	    .setOffset(0)
+	    .setSize(size)
+	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryWrite)
+	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryRead |
+	                      vk::AccessFlagBits::eMemoryWrite);
+	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
+}
+
 Buffer::Buffer(Buffer &&other) :
 	    info(other.info),
 	    ref(other.ref),
@@ -91,17 +109,7 @@ void Buffer::memoryBarrier(vk::CommandBuffer      cmd,
                            vk::PipelineStageFlags srcStages,
                            vk::PipelineStageFlags dstStages) const
 {
-	vk::BufferMemoryBarrier barrier;
-	assert(ref.vkbuffer);
-	barrier.setSrcQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setDstQueueFamilyIndex(VK_QUEUE_FAMILY_IGNORED)
-	    .setBuffer(ref.vkbuffer)
-	    .setOffset(0)
-	    .setSize(ref.size)
-	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryWrite)
-	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryRead |
-	                      vk::AccessFlagBits::eMemoryWrite);
-	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
+	ref.memoryBarrier(cmd, srcStages, dstStages);
 }
 
 
@@ -132,6 +140,7 @@ void Buffer::copyTo(vk::CommandBuffer cmd,
 	size = std::min(ref.size, std::min(size, buff.size));
 	memoryBarrier(cmd);
 	cmd.copyBuffer(ref.vkbuffer, buff.vkbuffer, {{0, 0, size}});
+	buff.memoryBarrier(cmd);
 }
 
 BufferMapper::BufferMapper(Buffer &buffer) :

@@ -7,6 +7,12 @@ struct BufferRef
 {
 	vk::Buffer vkbuffer;
 	size_t     size;
+
+	void memoryBarrier(vk::CommandBuffer      cmd,
+	                   vk::PipelineStageFlags srcStages =
+	                      vk::PipelineStageFlagBits::eAllCommands,
+	                   vk::PipelineStageFlags dstStages =
+	                       vk::PipelineStageFlagBits::eAllCommands) const;
 };
 
 struct Buffer;
