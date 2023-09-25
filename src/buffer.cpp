@@ -42,7 +42,7 @@ void BufferRef::memoryBarrier(vk::CommandBuffer      cmd,
 	    .setOffset(0)
 	    .setSize(size)
 	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryWrite)
-	    .setSrcAccessMask(vk::AccessFlagBits::eMemoryRead |
+	    .setDstAccessMask(vk::AccessFlagBits::eMemoryRead |
 	                      vk::AccessFlagBits::eMemoryWrite);
 	cmd.pipelineBarrier(srcStages, dstStages, {}, {}, barrier, {});
 }
@@ -141,6 +141,15 @@ void Buffer::copyTo(vk::CommandBuffer cmd,
 	memoryBarrier(cmd);
 	cmd.copyBuffer(ref.vkbuffer, buff.vkbuffer, {{0, 0, size}});
 	buff.memoryBarrier(cmd);
+}
+
+void Buffer::fill(vk::CommandBuffer cmd, uint32_t data) {
+	cmd.fillBuffer(ref.vkbuffer, 0, ref.size, data);
+	memoryBarrier(cmd);
+}
+
+void Buffer::clear(vk::CommandBuffer cmd) {
+	fill(cmd, 0);
 }
 
 BufferMapper::BufferMapper(Buffer &buffer) :

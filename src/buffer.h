@@ -81,6 +81,9 @@ struct Buffer
 	            size_t offset = 0,
 	            size_t size = ~0u) const;
 
+	void fill(vk::CommandBuffer cmd, uint32_t data);
+	void clear(vk::CommandBuffer cmd);
+
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =
 	                       vk::PipelineStageFlagBits::eAllCommands,
