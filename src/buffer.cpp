@@ -143,12 +143,14 @@ void Buffer::copyTo(vk::CommandBuffer cmd,
 	buff.memoryBarrier(cmd);
 }
 
-void Buffer::fill(vk::CommandBuffer cmd, uint32_t data) {
+void Buffer::fill(vk::CommandBuffer cmd, uint32_t data)
+{
 	cmd.fillBuffer(ref.vkbuffer, 0, ref.size, data);
 	memoryBarrier(cmd);
 }
 
-void Buffer::clear(vk::CommandBuffer cmd) {
+void Buffer::clear(vk::CommandBuffer cmd)
+{
 	fill(cmd, 0);
 }
 
