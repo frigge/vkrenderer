@@ -285,7 +285,8 @@ void parse_image_nodes(Graph &graph, Parser &parser)
 				if (parse_bool(kv.value)) {
 					imageNode.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 				}
-			} else if (kv.key == "inherit_swapchain_resolution") {
+			} else if (kv.key == "inherit_swapchain_resolution"
+					   || kv.key == "inherit_resolution") {
 				imageNode.inherit_swapchain_resolution =
 				    parse_bool(kv.value) ? ImageNode::SWAPCHAIN
 				                         : ImageNode::NONE;
