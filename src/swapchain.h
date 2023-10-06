@@ -4,7 +4,7 @@ struct Device;
 struct Swapchain
 {
 	void reset(Device &device);
-	void setup(Device &device);
+	void setup(Device &device, uint32_t surface_idx);
 	bool checkSupport(vk::PhysicalDevice physicalDevice,
 	                  vk::SurfaceKHR     surface);
 

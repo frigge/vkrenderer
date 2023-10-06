@@ -121,10 +121,13 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 	auto &posBufferNode   = graph.bufferNodes[posNode.bufferIdx];
 	auto &indexBufferNode = graph.bufferNodes[imguiAssetNode.indexBufferIdx];
 
+	// TODO: does this need to happen for other swapchains as well KARL
+	// no.. ImGUI is only used on first window
+
 	if (posBufferNode.getBuffer().ref.size < vertex_size) {
 		posBufferNode.size = vertex_size;
 		uint32_t bufferIdx =
-		    renderer.currentSwapchainImage % posBufferNode.buffers.size();
+		    renderer.currentSwapchainImages[0] % posBufferNode.buffers.size();
 		posBufferNode.buffers[bufferIdx] =
 		    VertexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
 		                 vertex_size,
@@ -134,7 +137,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 	}
 
 	if (indexBufferNode.getBuffer().ref.size < index_size) {
-		uint32_t bufferIdx = renderer.currentSwapchainImage %
+		uint32_t bufferIdx = renderer.currentSwapchainImages[0] %
 		                     indexBufferNode.buffers.size();
 		indexBufferNode.size = index_size;
 		indexBufferNode.buffers[bufferIdx] =

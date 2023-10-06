@@ -68,7 +68,7 @@ struct Device
 
 	VulkanFunctions functions;
 
-	Swapchain                               swapchain;
+	Array<Swapchain>                        swapchains;
 	hashmap<uint32_t, vk::FormatProperties> formatProperties;
 
 	hashset<String> supportedDeviceExtensions;
@@ -81,7 +81,7 @@ struct Device
 	vk::DispatchLoaderDynamic  dldi;
 	vk::DebugUtilsMessengerEXT debugMessenger;
 
-	vk::SurfaceKHR surface;
+	Array<vk::SurfaceKHR> surfaces;
 
 	vk::Device         dev;
 	vk::PhysicalDevice physicalDevice;

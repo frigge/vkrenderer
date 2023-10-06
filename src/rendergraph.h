@@ -387,7 +387,7 @@ struct BufferUsage
 
 struct Graph
 {
-	Graph(cfg::Parser parser);
+	Graph(cfg::Parser parser, uint32_t window_count);
 	void     configureRenderer(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 

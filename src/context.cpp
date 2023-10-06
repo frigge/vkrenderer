@@ -219,7 +219,11 @@ Device::~Device()
 
 	vmaDestroyAllocator(vma_allocator);
 
-	vkDestroySurfaceKHR((VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
+	for (uint32_t i = surfaces.size()-1; i >= 0; ++i) {
+		vk::SurfaceKHR &surface = surfaces[i];
+		vkDestroySurfaceKHR((VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
+		surfaces.remove(i);
+	}
 	vkDestroyDescriptorPool(
 	    (VkDevice)dev, (VkDescriptorPool)descriptorPool, nullptr);
 
@@ -405,13 +409,18 @@ void Device::waitIdle() const
 void Device::reset()
 {
 	waitIdle();
-	swapchain.reset(*this);
+	for (auto &swapchain: swapchains) {
+		swapchain.reset(*this);
+	}
 }
 
 void Device::resize()
 {
 	reset();
-	swapchain.setup(*this);
+	for (uint32_t i = 0; i < swapchains.size(); ++i) {
+		auto &swapchain = swapchains[i];
+		swapchain.setup(*this, i);
+	}
 }
 
 bool Device::submit(const SubmissionQueueElement &element)

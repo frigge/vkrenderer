@@ -28,8 +28,8 @@ struct Renderer
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
-	uint32_t prepareDraw();
-	bool     present(uint32_t imageIndex);
+	Array<uint32_t> prepareDraw();
+	bool            present(Array<uint32_t> imageIndices);
 
 	void waitForLastFrame();
 	void waitIdle() const;
@@ -52,7 +52,7 @@ struct Renderer
 
 	uint32_t currentFrame{0};
 
-	static int MAX_FRAMES_IN_FLIGHT;
+	static int       MAX_FRAMES_IN_FLIGHT;
 	Array<vk::Fence> inFlightFences;
-	uint32_t currentSwapchainImage{0};
+	Array<uint32_t>  currentSwapchainImages;
 };

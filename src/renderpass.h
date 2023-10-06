@@ -96,6 +96,6 @@ struct RenderPass : Pass
 	ClearValues           clearSettings;
 	Array<vk::ClearValue> clearValues;
 
-	bool isGraphicsPass{false};
-	bool isSwapchainPass{false};
+	bool     isGraphicsPass{false};
+	uint32_t swapchainIdx = ~0u;
 };

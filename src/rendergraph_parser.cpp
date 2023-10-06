@@ -948,9 +948,9 @@ void maybe_create_node(Graph                     *graph,
 	map.insert(parser_node.name, idx);
 }
 
-Graph* parse_render_graph(Renderer *renderer, Parser &parser)
+Graph* parse_render_graph(Renderer *renderer, Parser &parser, uint32_t window_count)
 {
-	auto graph = new Graph(parser);
+	auto graph = new Graph(parser, window_count);
 	for (auto &node : parser.nodes) {
 		node.type = parse_node_type(node);
 		if (node.type == NODETYPE_Ignore) continue;

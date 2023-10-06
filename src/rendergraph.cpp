@@ -112,6 +112,7 @@ Array<uint32_t> readShader(const char *filepath)
 	std::ifstream file(filepath, std::ios::binary | std::ios::ate);
 	if (!file.is_open()) {
 		printf("ERROR: could not open shader file %s\n", filepath);
+		fflush(stdout);
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
@@ -556,11 +557,12 @@ void ImageNode::create(Graph *   graph,
 		this->graph = graph;
 	}
 	if (!this->renderer) {
-		this->renderer = renderer;
+		this->renderer = renderer; 
 	}
-	if (name == "swapchain") {
-		format = renderer->ctx.swapchain.getFormat().format;
-		usage  = (VkFlags)renderer->ctx.swapchain.usage;
+	if (name.startsWith("swapchain")) {
+		uint32_t swapchain_nr = atoi(name.replace("swapchain", "").begin());
+		format = renderer->ctx.swapchains[swapchain_nr].getFormat().format;
+		usage  = (VkFlags)renderer->ctx.swapchains[swapchain_nr].usage;
 		inherit_swapchain_resolution = SWAPCHAIN;
 		per_swapchain_image          = true;
 	}
@@ -576,24 +578,25 @@ void ImageNode::create(Graph *   graph,
 		return;
 	}
 
+	// TODO: what swapchain should be inherited KARL
+	// no.. defaults to main swapchain
 	switch (inherit_swapchain_resolution) {
 	case SWAPCHAIN:
-		width  = renderer->ctx.swapchain.width;
-		height = renderer->ctx.swapchain.height;
+		width  = renderer->ctx.swapchains[0].width;
+		height = renderer->ctx.swapchains[0].height;
 		break;
 	case RENDERPASS:
 		if (renderPassIdx < ~0u) {
 			auto &renderPassNode = graph->renderPassNodes[renderPassIdx];
 			if (renderPassNode.inherit_swapchain_resolution) {
-				width  = renderer->ctx.swapchain.width;
-				height = renderer->ctx.swapchain.height;
+				width  = renderer->ctx.swapchains[0].width;
+				height = renderer->ctx.swapchains[0].height;
 			} else {
 				width  = renderPassNode.width;
 				height = renderPassNode.height;
 			}
 		}
-	case NONE:
-		break;
+	case NONE: break;
 	}
 
 	vk::ImageAspectFlagBits imageAspect = vk::ImageAspectFlagBits::eColor;
@@ -610,7 +613,7 @@ void ImageNode::create(Graph *   graph,
 	}
 
 	if (per_swapchain_image) {
-		if (name != "swapchain") {
+		if (!name.startsWith("swapchain")) {
 			fprintf(stderr, "Error: per_swapchain_image is deprecated\n");
 			assert(false);
 			return;
@@ -706,13 +709,15 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		depthImage = true;
 	}
 
-	assert(name == "swapchain");
+	assert(name.startsWith("swapchain"));
+	uint32_t swapchain_nr = atoi(name.replace("swapchain", "").begin());
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (int j = 0; j < array_size; ++j) {
-			uint64_t dbgImageHandle;
-			format = renderer->ctx.swapchain.getFormat().format;
-			dbgImageHandle =
-			    (uint64_t)VkImage(renderer->ctx.swapchain.images[i]);
+			    uint64_t dbgImageHandle;
+			    format =
+			        renderer->ctx.swapchains[swapchain_nr].getFormat().format;
+			    dbgImageHandle = (uint64_t)VkImage(
+			        renderer->ctx.swapchains[swapchain_nr].images[i]);
 		}
 	}
 }
@@ -925,7 +930,9 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 
 Buffer &BufferNode::getBuffer(uint32_t i)
 {
-	if (i == ~0u) i = renderer->currentSwapchainImage;
+	// TODO: figgure out which swapchain the buffer is used with KARL
+	// currentSwapchainImage ist bei beiden Windows gleich
+	if (i == ~0u) i = renderer->currentSwapchainImages[0];
 	return buffers[i % buffers.size()];
 }
 
@@ -1267,9 +1274,11 @@ RenderPass *RenderPassNode::getRenderPass()
 
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
+	// TODO: what swapchain should be used? KARL
+	// defaults to main swapchain
 	if (inherit_swapchain_resolution) {
-		width  = renderer->ctx.swapchain.width;
-		height = renderer->ctx.swapchain.height;
+		width  = renderer->ctx.swapchains[0].width;
+		height = renderer->ctx.swapchains[0].height;
 	}
 
 	bool isGraphicsPass = false;
@@ -1310,9 +1319,13 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	Array<vk::ImageView> views;
 	// uint32_t maxFrames = renderer->MAX_FRAMES_IN_FLIGHT;
 	uint32_t maxFrames = 1;
-	if (!outputs.empty() && graph->imageNodes[outputs[0]].name == "swapchain") {
-		maxFrames = renderer->ctx.swapchain.images.size();
-		pass.isSwapchainPass = true;
+	if (!outputs.empty() &&
+	    graph->imageNodes[outputs[0]].name.startsWith("swapchain")) {
+		uint32_t swapchain_nr = atoi(graph->imageNodes[outputs[0]]
+		                                 .name.replace("swapchain", "")
+		                                 .begin());
+		maxFrames = renderer->ctx.swapchains[swapchain_nr].images.size();
+		pass.swapchainIdx    = swapchain_nr;
 	}
 
 	for (size_t j = 0; j < outputs.size(); ++j) {
@@ -1327,9 +1340,12 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			assert(false);
 			exit(EXIT_FAILURE);
 		}
-		if (outputImageNode.name == "swapchain") {
+		if (outputImageNode.name.startsWith("swapchain")) {
+			uint32_t swapchain_nr =
+			    atoi(outputImageNode.name.replace("swapchain", "").begin());
 			for (int i = 0; i < maxFrames; ++i) {
-				views.add(renderer->ctx.swapchain.views[i].get());
+				views.add(
+				    renderer->ctx.swapchains[swapchain_nr].views[i].get());
 			}
 		} else {
 			views.add(
@@ -1566,12 +1582,16 @@ AccelerationStructureNode& Graph::getAccelerationStructureNode(const String &nam
 	return accelerationStructureNodes[accelerationStructureNodeMap[name]];
 }
 
-Graph::Graph(cfg::Parser parser) : parser(parser)
+Graph::Graph(cfg::Parser parser, uint32_t window_count) : parser(parser)
 {
-	//hardcode swapchain image
-	imageNodes.add(ImageNode());
-	imageNodes[0].name = "swapchain";
-	imageNodeMap.insert("swapchain", 0);
+	// hardcode swapchain image
+	for (uint32_t i = 0; i < window_count; ++i) {
+		char number[1] = {("0123456789")[i]};
+		String swapchain_name = StringBuilder().add("swapchain").add(number).build();
+		imageNodes.add(ImageNode());
+		imageNodes[i].name = swapchain_name;
+		imageNodeMap.insert(swapchain_name, i);
+	}
 }
 
 void Graph::buildDependencyList()
@@ -1871,7 +1891,9 @@ uint32_t Graph::createRenderQueue(const String &entry)
 
 void Graph::configureRenderer(Renderer *renderer)
 {
-	auto & swpExtent = renderer->ctx.swapchain.details.capabilities.currentExtent;
+	// TODO: does this need to happen to all swapchains? KARL
+	// not doing anything... why is this here
+	auto & swpExtent = renderer->ctx.swapchains[0].details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
 	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }

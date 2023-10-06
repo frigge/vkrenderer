@@ -102,7 +102,7 @@ vk::CommandBuffer RenderPass::beginSubCommandBuffer()
 	    vk::CommandBufferUsageFlagBits::eSimultaneousUse;
 	if (isGraphicsPass) {
 		inheritanceInfo.setRenderPass(*renderPass)
-		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImage %
+		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImages[0] %
 		                                     framebuffer.fbs.size()]);
 		usageFlags |= vk::CommandBufferUsageFlagBits::eRenderPassContinue;
 	}
@@ -130,7 +130,7 @@ bool RenderPass::beginRenderPass(vk::CommandBuffer cmd)
 			    {clearSettings.depth, clearSettings.stencil});
 
 		renderPassInfo.setRenderPass(*renderPass)
-		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImage %
+		    .setFramebuffer(*framebuffer.fbs[renderer->currentSwapchainImages[0] %
 		                                     framebuffer.fbs.size()])
 		    .setRenderArea(vk::Rect2D().setExtent({width, height}))
 		    .setClearValueCount(clearValues.size())
@@ -209,7 +209,9 @@ void RenderPass::setupFramebuffers(Device &device)
 {
 	// int numNeededFrameBufferes = Renderer::MAX_FRAMES_IN_FLIGHT;
 	int numNeededFrameBufferes = 1;
-	if (isSwapchainPass) numNeededFrameBufferes = device.swapchain.images.size();
+	// TODO does this need to happen to all swapchains? KARL
+	// yes.. now with right swapchain 
+	if (swapchainIdx != ~0u) numNeededFrameBufferes = device.swapchains[swapchainIdx].images.size();
 	int attachmentCnt = framebufferOutputs.size() / numNeededFrameBufferes;
 
 	for (int i = 0; i < numNeededFrameBufferes; ++i) {

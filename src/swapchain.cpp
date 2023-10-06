@@ -70,9 +70,9 @@ vk::PresentModeKHR Swapchain::getPresentMode()
 }
 
 
-void Swapchain::setup(Device &device)
+void Swapchain::setup(Device &device, uint32_t surface_idx)
 {
-	if (!checkSupport(device.physicalDevice, device.surface)) {
+	if (!checkSupport(device.physicalDevice, device.surfaces[surface_idx])) {
 		fprintf(stderr, "no swapchain support\n");
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -97,7 +97,7 @@ void Swapchain::setup(Device &device)
 	}
 
 	vk::SwapchainCreateInfoKHR createInfo;
-	createInfo.setSurface(device.surface)
+	createInfo.setSurface(device.surfaces[surface_idx])
 	    .setMinImageCount(imageCount)
 	    .setImageFormat(format.format)
 	    .setImageColorSpace(format.colorSpace)
@@ -110,7 +110,7 @@ void Swapchain::setup(Device &device)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
 
-	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surface).value) {
+	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surfaces[surface_idx]).value) {
 		fprintf(stderr, "getSurfaceSupportKHR failed\n");
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -127,7 +127,7 @@ void Swapchain::setup(Device &device)
 	                        &imageCount,
 	                        (VkImage *)images.begin());
 
-	printf("created swapchain with %u images\n", imageCount);
+	printf("created swapchain with %u images: %p\n", imageCount, (void*)&swapchain);
 
 	for (uint32_t i = 0; i < imageCount; ++i) {
 		vk::ImageViewCreateInfo createInfo;

@@ -26,42 +26,44 @@ Renderer::~Renderer()
 		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
 
-	for (vk::Fence &fence : inFlightFences) {
-		ctx.dev.destroyFence(fence);
-	}
+	for (vk::Fence &fence : inFlightFences) { ctx.dev.destroyFence(fence); }
 }
 
 void Renderer::init()
-{
-	MAX_FRAMES_IN_FLIGHT =
-	    std::min(MAX_FRAMES_IN_FLIGHT, int(ctx.swapchain.images.size()));
-	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-		submissionQueueElements.add({});
-		auto &element = submissionQueueElements.last();
+{	
+	for (auto &swapchain : ctx.swapchains) {
+		currentSwapchainImages.add(0);
+		
+		MAX_FRAMES_IN_FLIGHT =
+		    std::min(MAX_FRAMES_IN_FLIGHT, int(swapchain.images.size()));
+		inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+		for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+			submissionQueueElements.add({});
+			auto &element = submissionQueueElements.last();
 
-		VkSemaphoreCreateInfo createInfo = {};
-		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-		vkCreateSemaphore((VkDevice)ctx.dev,
-		                  &createInfo,
-		                  nullptr,
-		                  (VkSemaphore *)&element.waitSemaphore);
-		vkCreateSemaphore((VkDevice)ctx.dev,
-		                  &createInfo,
-		                  nullptr,
-		                  (VkSemaphore *)&element.signalSemaphore);
-		VkFenceCreateInfo fenceCreateInfo = {};
-		fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-		fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
-		vkCreateFence((VkDevice)ctx.dev,
-		              &fenceCreateInfo,
-		              nullptr,
-		              (VkFence *)&element.fence);
+			VkSemaphoreCreateInfo createInfo = {};
+			createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+			vkCreateSemaphore((VkDevice)ctx.dev,
+			                  &createInfo,
+			                  nullptr,
+			                  (VkSemaphore *)&element.waitSemaphore);
+			vkCreateSemaphore((VkDevice)ctx.dev,
+			                  &createInfo,
+			                  nullptr,
+			                  (VkSemaphore *)&element.signalSemaphore);
+			VkFenceCreateInfo fenceCreateInfo = {};
+			fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+			fenceCreateInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+			vkCreateFence((VkDevice)ctx.dev,
+			              &fenceCreateInfo,
+			              nullptr,
+			              (VkFence *)&element.fence);
 
-		element.cmd =
-		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
-		inFlightFences[i] =
-		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
+			element.cmd =
+			    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
+			inFlightFences[i] =
+			    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
+		}
 	}
 }
 
@@ -89,17 +91,20 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 
 void resize(Renderer *renderer) { renderer->ctx.resize(); }
 
-bool Renderer::present(uint32_t imageIndex)
+bool Renderer::present(Array<uint32_t> imageIndices)
 {
 	vk::PresentInfoKHR      presentInfo;
 	SubmissionQueueElement &queueElement =
 	    submissionQueueElements[currentFrame];
 
+	Array<vk::SwapchainKHR> swapchains;
+	for (auto &swapchain : ctx.swapchains) swapchains.add(*swapchain.swapchain);
+
 	presentInfo.setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&queueElement.signalSemaphore)
-	    .setSwapchainCount(1)
-	    .setPSwapchains(&(*ctx.swapchain.swapchain))
-	    .setPImageIndices(&imageIndex);
+	    .setSwapchainCount(swapchains.size())
+	    .setPSwapchains(swapchains.begin())
+	    .setPImageIndices(imageIndices.begin());
 
 	if (vkQueuePresentKHR(ctx.presentQueue,
 	                      (const VkPresentInfoKHR *)&presentInfo) !=
@@ -121,12 +126,11 @@ bool Renderer::draw(RenderQueueElement &queue)
 	auto &element = submissionQueueElements[currentFrame];
 
 	VkResult res;
-	while ((res = vkWaitForFences(
-	            ctx.dev,
-	            1,
-	            (VkFence *)&inFlightFences[currentFrame],
-	            VK_TRUE,
-	            1e10)) != VK_SUCCESS) {
+	while ((res = vkWaitForFences(ctx.dev,
+	                              1,
+	                              (VkFence *)&inFlightFences[currentFrame],
+	                              VK_TRUE,
+	                              1e10)) != VK_SUCCESS) {
 		if (res == VK_ERROR_DEVICE_LOST) {
 			fprintf(stderr,
 			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
@@ -177,21 +181,20 @@ void Renderer::waitForLastFrame()
 	ctx.dev.resetFences({inFlightFences[currentFrame]});
 }
 
-uint32_t Renderer::prepareDraw()
+Array<uint32_t> Renderer::prepareDraw()
 {
 	waitForLastFrame();
-	currentSwapchainImage =
-	    ctx.dev
-	        .acquireNextImageKHR(*ctx.swapchain.swapchain,
-	                             ~0ull,
-	                             VK_NULL_HANDLE,
-	                             inFlightFences[currentFrame])
-	        .value;
+	for (uint32_t i = 0; i < ctx.swapchains.size(); ++i) {
+		currentSwapchainImages[i] =
+		    ctx.dev
+		        .acquireNextImageKHR(*ctx.swapchains[i].swapchain,
+		                             ~0ull,
+		                             VK_NULL_HANDLE,
+		                             inFlightFences[currentFrame])
+		        .value;
+	}
 
-	return currentSwapchainImage;
+	return currentSwapchainImages;
 }
 
-void Renderer::waitIdle() const
-{
-	ctx.waitIdle();
-}
+void Renderer::waitIdle() const { ctx.waitIdle(); }
