@@ -1300,19 +1300,16 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	pass.clearSettings = clearSettings;
 
 	for (auto &outputIdx : outputs) {
-		auto &outputImageNode  = graph->imageNodes[outputIdx];
-		vk::ImageLayout layout = vk::ImageLayout::ePresentSrcKHR;
-		if (outputIdx > 0) {
+		auto           &outputImageNode = graph->imageNodes[outputIdx];
+		vk::ImageLayout layout          = vk::ImageLayout::ePresentSrcKHR;
+		if (!graph->imageNodes[outputIdx].name.startsWith("swapchain")) {
 			if (outputImageNode.initialLayout != vk::ImageLayout::eUndefined) {
 				layout = outputImageNode.initialLayout;
 			} else {
 				layout = graph->imageStore[outputImageNode.idx].layout;
 			}
 		}
-		renderer->passes[idx].addOutput(
-		    vk::Format(outputImageNode.format),
-		    outputIdx == 0 ? vk::ImageLayout::ePresentSrcKHR
-		                   : layout);  // idx 0 is swapchain image
+		pass.addOutput(vk::Format(outputImageNode.format), layout);
 	}
 
 	uint32_t layers = ~0u;
@@ -1324,8 +1321,8 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 		uint32_t swapchain_nr = atoi(graph->imageNodes[outputs[0]]
 		                                 .name.replace("swapchain", "")
 		                                 .begin());
-		maxFrames = renderer->ctx.swapchains[swapchain_nr].images.size();
-		pass.swapchainIdx    = swapchain_nr;
+		pass.swapchainIdx     = swapchain_nr;
+		maxFrames = renderer->ctx.swapchains[pass.swapchainIdx].images.size();
 	}
 
 	for (size_t j = 0; j < outputs.size(); ++j) {
@@ -1341,11 +1338,9 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			exit(EXIT_FAILURE);
 		}
 		if (outputImageNode.name.startsWith("swapchain")) {
-			uint32_t swapchain_nr =
-			    atoi(outputImageNode.name.replace("swapchain", "").begin());
 			for (int i = 0; i < maxFrames; ++i) {
 				views.add(
-				    renderer->ctx.swapchains[swapchain_nr].views[i].get());
+				    renderer->ctx.swapchains[pass.swapchainIdx].views[i].get());
 			}
 		} else {
 			views.add(
@@ -1447,7 +1442,7 @@ void RenderPassNode::preTransitions(Graph *graph, Renderer *renderer)
 		auto &      transition = transitionInfo.transition;
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				if (transitionInfo.imageIdx == 0) {
+				if (imageNode.name.startsWith("swapchain")) {
 					//TODO fix transitions for swapchain images as well
 					// Image::setLayout(
 					//     cmd, renderer->ctx.swapchain.images[i], transition);
@@ -1475,7 +1470,7 @@ void RenderPassNode::postTransitions(Graph *   graph,
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &transition = transitionInfo.transition;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				if (transitionInfo.imageIdx == 0) {
+				if (imageNode.name.startsWith("swapchain")) {
 					//TODO fix transitions for swapchain images as well
 					// Image::setLayout(
 					//     cmd, renderer->ctx.swapchain.images[i], transition);
@@ -1749,7 +1744,12 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		}
 	}
 
-	graph.imageUsages[0].add({~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
+	for (uint32_t i = 0; i < graph.imageNodes.size(); ++i) {
+		if (graph.imageNodes[i].name.startsWith("swapchain")) {
+			graph.imageUsages[i].add(
+			    {~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
+		}
+	}
 
 	// lets assume that all descriptorsetNodes that just float around
 	// e.g. aren't referenced in a pipelineNode are used for GUI output

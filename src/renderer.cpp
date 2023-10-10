@@ -30,40 +30,41 @@ Renderer::~Renderer()
 }
 
 void Renderer::init()
-{	
+{
+	int max_image_count = 0;
 	for (auto &swapchain : ctx.swapchains) {
 		currentSwapchainImages.add(0);
-		
-		MAX_FRAMES_IN_FLIGHT =
-		    std::min(MAX_FRAMES_IN_FLIGHT, int(swapchain.images.size()));
-		inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-		for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-			submissionQueueElements.add({});
-			auto &element = submissionQueueElements.last();
+		max_image_count = std::max(max_image_count, int(swapchain.images.size()));
+	}
 
-			VkSemaphoreCreateInfo createInfo = {};
-			createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-			vkCreateSemaphore((VkDevice)ctx.dev,
-			                  &createInfo,
-			                  nullptr,
-			                  (VkSemaphore *)&element.waitSemaphore);
-			vkCreateSemaphore((VkDevice)ctx.dev,
-			                  &createInfo,
-			                  nullptr,
-			                  (VkSemaphore *)&element.signalSemaphore);
-			VkFenceCreateInfo fenceCreateInfo = {};
-			fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-			fenceCreateInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-			vkCreateFence((VkDevice)ctx.dev,
-			              &fenceCreateInfo,
-			              nullptr,
-			              (VkFence *)&element.fence);
+	MAX_FRAMES_IN_FLIGHT = std::min(MAX_FRAMES_IN_FLIGHT, max_image_count);
+	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+		submissionQueueElements.add({});
+		auto &element = submissionQueueElements.last();
 
-			element.cmd =
-			    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
-			inFlightFences[i] =
-			    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
-		}
+		VkSemaphoreCreateInfo createInfo = {};
+		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+		vkCreateSemaphore((VkDevice)ctx.dev,
+		                  &createInfo,
+		                  nullptr,
+		                  (VkSemaphore *)&element.waitSemaphore);
+		vkCreateSemaphore((VkDevice)ctx.dev,
+		                  &createInfo,
+		                  nullptr,
+		                  (VkSemaphore *)&element.signalSemaphore);
+		VkFenceCreateInfo fenceCreateInfo = {};
+		fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+		fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+		vkCreateFence((VkDevice)ctx.dev,
+		              &fenceCreateInfo,
+		              nullptr,
+		              (VkFence *)&element.fence);
+
+		element.cmd =
+		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
+		inFlightFences[i] =
+		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
 	}
 }
 
@@ -117,10 +118,10 @@ bool Renderer::present(Array<uint32_t> imageIndices)
 	return true;
 }
 
-bool Renderer::draw(RenderQueueElement &queue)
+bool Renderer::draw(Array<RenderQueueElement*> queues)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
-	executeQueue(cmd, queue);
+	for (auto queue : queues) { executeQueue(cmd, *queue); }
 	CHECK_VK_ERROR(cmd.end());
 
 	auto &element = submissionQueueElements[currentFrame];
