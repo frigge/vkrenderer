@@ -559,10 +559,9 @@ void ImageNode::create(Graph *   graph,
 	if (!this->renderer) {
 		this->renderer = renderer; 
 	}
-	if (name.startsWith("swapchain")) {
-		uint32_t swapchain_nr = atoi(name.replace("swapchain", "").begin());
-		format = renderer->ctx.swapchains[swapchain_nr].getFormat().format;
-		usage  = (VkFlags)renderer->ctx.swapchains[swapchain_nr].usage;
+	if (swapchain_idx != ~0u) {
+		format = renderer->ctx.swapchains[swapchain_idx].getFormat().format;
+		usage  = (VkFlags)renderer->ctx.swapchains[swapchain_idx].usage;
 		inherit_swapchain_resolution = SWAPCHAIN;
 		per_swapchain_image          = true;
 	}
@@ -578,17 +577,22 @@ void ImageNode::create(Graph *   graph,
 		return;
 	}
 
-	// TODO: what swapchain should be inherited KARL
-	// no.. defaults to main swapchain
 	switch (inherit_swapchain_resolution) {
 	case SWAPCHAIN:
-		width  = renderer->ctx.swapchains[0].width;
-		height = renderer->ctx.swapchains[0].height;
+		if (swapchain_idx != ~0u) {
+			width  = renderer->ctx.swapchains[swapchain_idx].width;
+			height = renderer->ctx.swapchains[swapchain_idx].height;
+		} else {
+			// all images inherit from the main swapchain
+			width  = renderer->ctx.swapchains[0].width;
+			height = renderer->ctx.swapchains[0].height;
+		}
 		break;
 	case RENDERPASS:
 		if (renderPassIdx < ~0u) {
 			auto &renderPassNode = graph->renderPassNodes[renderPassIdx];
 			if (renderPassNode.inherit_swapchain_resolution) {
+				// all rp inherit from the main swapchain
 				width  = renderer->ctx.swapchains[0].width;
 				height = renderer->ctx.swapchains[0].height;
 			} else {
@@ -613,7 +617,7 @@ void ImageNode::create(Graph *   graph,
 	}
 
 	if (per_swapchain_image) {
-		if (!name.startsWith("swapchain")) {
+		if (swapchain_idx == ~0u) {
 			fprintf(stderr, "Error: per_swapchain_image is deprecated\n");
 			assert(false);
 			return;
@@ -709,15 +713,14 @@ void ImageNode::createImagePerSwapchain(Graph *graph, Renderer *renderer)
 		depthImage = true;
 	}
 
-	assert(name.startsWith("swapchain"));
-	uint32_t swapchain_nr = atoi(name.replace("swapchain", "").begin());
+	assert(name.startsWith("swapchain") && swapchain_idx != ~0u);
 	for (int i = 0; i < renderer->MAX_FRAMES_IN_FLIGHT; ++i) {
 		for (int j = 0; j < array_size; ++j) {
 			    uint64_t dbgImageHandle;
 			    format =
-			        renderer->ctx.swapchains[swapchain_nr].getFormat().format;
+			        renderer->ctx.swapchains[swapchain_idx].getFormat().format;
 			    dbgImageHandle = (uint64_t)VkImage(
-			        renderer->ctx.swapchains[swapchain_nr].images[i]);
+			        renderer->ctx.swapchains[swapchain_idx].images[i]);
 		}
 	}
 }
@@ -1274,9 +1277,8 @@ RenderPass *RenderPassNode::getRenderPass()
 
 void RenderPassNode::init(Graph *graph, Renderer *renderer)
 {
-	// TODO: what swapchain should be used? KARL
-	// defaults to main swapchain
 	if (inherit_swapchain_resolution) {
+		// all rp inherit from the main swapchain
 		width  = renderer->ctx.swapchains[0].width;
 		height = renderer->ctx.swapchains[0].height;
 	}
@@ -1302,7 +1304,7 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	for (auto &outputIdx : outputs) {
 		auto           &outputImageNode = graph->imageNodes[outputIdx];
 		vk::ImageLayout layout          = vk::ImageLayout::ePresentSrcKHR;
-		if (!graph->imageNodes[outputIdx].name.startsWith("swapchain")) {
+		if (graph->imageNodes[outputIdx].swapchain_idx == ~0u) {
 			if (outputImageNode.initialLayout != vk::ImageLayout::eUndefined) {
 				layout = outputImageNode.initialLayout;
 			} else {
@@ -1317,12 +1319,9 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 	// uint32_t maxFrames = renderer->MAX_FRAMES_IN_FLIGHT;
 	uint32_t maxFrames = 1;
 	if (!outputs.empty() &&
-	    graph->imageNodes[outputs[0]].name.startsWith("swapchain")) {
-		uint32_t swapchain_nr = atoi(graph->imageNodes[outputs[0]]
-		                                 .name.replace("swapchain", "")
-		                                 .begin());
-		pass.swapchainIdx     = swapchain_nr;
-		maxFrames = renderer->ctx.swapchains[pass.swapchainIdx].images.size();
+	    graph->imageNodes[outputs[0]].swapchain_idx != ~0u) {
+		pass.swapchain_idx = graph->imageNodes[outputs[0]].swapchain_idx;
+		maxFrames = renderer->ctx.swapchains[pass.swapchain_idx].images.size();
 	}
 
 	for (size_t j = 0; j < outputs.size(); ++j) {
@@ -1337,10 +1336,10 @@ void RenderPassNode::init(Graph *graph, Renderer *renderer)
 			assert(false);
 			exit(EXIT_FAILURE);
 		}
-		if (outputImageNode.name.startsWith("swapchain")) {
+		if (outputImageNode.swapchain_idx != ~0u) {
 			for (int i = 0; i < maxFrames; ++i) {
 				views.add(
-				    renderer->ctx.swapchains[pass.swapchainIdx].views[i].get());
+				    renderer->ctx.swapchains[pass.swapchain_idx].views[i].get());
 			}
 		} else {
 			views.add(
@@ -1442,7 +1441,7 @@ void RenderPassNode::preTransitions(Graph *graph, Renderer *renderer)
 		auto &      transition = transitionInfo.transition;
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				if (imageNode.name.startsWith("swapchain")) {
+				if (imageNode.swapchain_idx != ~0u) {
 					//TODO fix transitions for swapchain images as well
 					// Image::setLayout(
 					//     cmd, renderer->ctx.swapchain.images[i], transition);
@@ -1470,7 +1469,7 @@ void RenderPassNode::postTransitions(Graph *   graph,
 		for (int j = 0; j < imageNode.array_size; ++j) {
 			auto &transition = transitionInfo.transition;
 			if (imageNode.format != vk::Format::eD32Sfloat) {
-				if (imageNode.name.startsWith("swapchain")) {
+				if (imageNode.swapchain_idx != ~0u) {
 					//TODO fix transitions for swapchain images as well
 					// Image::setLayout(
 					//     cmd, renderer->ctx.swapchain.images[i], transition);
@@ -1579,12 +1578,13 @@ AccelerationStructureNode& Graph::getAccelerationStructureNode(const String &nam
 
 Graph::Graph(cfg::Parser parser, uint32_t window_count) : parser(parser)
 {
-	// hardcode swapchain image
+	// hardcode swapchain images
 	for (uint32_t i = 0; i < window_count; ++i) {
 		char number[1] = {("0123456789")[i]};
 		String swapchain_name = StringBuilder().add("swapchain").add(number).build();
 		imageNodes.add(ImageNode());
 		imageNodes[i].name = swapchain_name;
+		imageNodes[i].swapchain_idx = i;
 		imageNodeMap.insert(swapchain_name, i);
 	}
 }

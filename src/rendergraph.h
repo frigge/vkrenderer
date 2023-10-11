@@ -172,6 +172,8 @@ struct ImageNode : Node
 	InheritResolution inherit_swapchain_resolution{NONE};
 	bool              per_swapchain_image{false};
 	bool              cube{false};
+
+	uint32_t swapchain_idx = ~0u;
 };
 
 struct RenderPassNode;

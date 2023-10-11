@@ -211,7 +211,7 @@ void RenderPass::setupFramebuffers(Device &device)
 	int numNeededFrameBufferes = 1;
 	// TODO does this need to happen to all swapchains? KARL
 	// yes.. now with right swapchain 
-	if (swapchainIdx != ~0u) numNeededFrameBufferes = device.swapchains[swapchainIdx].images.size();
+	if (swapchain_idx != ~0u) numNeededFrameBufferes = device.swapchains[swapchain_idx].images.size();
 	int attachmentCnt = framebufferOutputs.size() / numNeededFrameBufferes;
 
 	for (int i = 0; i < numNeededFrameBufferes; ++i) {
