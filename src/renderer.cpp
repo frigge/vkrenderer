@@ -26,7 +26,9 @@ Renderer::~Renderer()
 		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
 
-	for (vk::Fence &fence : inFlightFences) { ctx.dev.destroyFence(fence); }
+	for (auto &fences : inFlightFences) {
+		for (vk::Fence &fence : fences) { ctx.dev.destroyFence(fence); }
+	}
 }
 
 void Renderer::init()
@@ -36,10 +38,11 @@ void Renderer::init()
 		currentSwapchainImages.add(0);
 		max_image_count = std::max(max_image_count, int(swapchain.images.size()));
 	}
-
 	MAX_FRAMES_IN_FLIGHT = std::min(MAX_FRAMES_IN_FLIGHT, max_image_count);
-	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-	for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+
+	inFlightFences.resize(ctx.swapchains.size());
+
+	for (int frame = 0; frame < MAX_FRAMES_IN_FLIGHT; ++frame) {
 		submissionQueueElements.add({});
 		auto &element = submissionQueueElements.last();
 
@@ -63,8 +66,12 @@ void Renderer::init()
 
 		element.cmd =
 		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
-		inFlightFences[i] =
-		    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
+
+		for (uint32_t i = 0; i < ctx.swapchains.size(); ++i) {
+			inFlightFences[i].resize(MAX_FRAMES_IN_FLIGHT);
+			inFlightFences[i][frame] =
+			    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
+		}
 	}
 }
 
@@ -124,12 +131,15 @@ bool Renderer::draw(Array<RenderQueueElement*> queues)
 	for (auto queue : queues) { executeQueue(cmd, *queue); }
 	CHECK_VK_ERROR(cmd.end());
 
-	auto &element = submissionQueueElements[currentFrame];
+	Array<VkFence> frameFences;
+	for (auto &fences : inFlightFences) {
+		frameFences.add(fences[currentFrame]);
+	}
 
 	VkResult res;
 	while ((res = vkWaitForFences(ctx.dev,
-	                              1,
-	                              (VkFence *)&inFlightFences[currentFrame],
+	                              frameFences.size(),
+	                              frameFences.begin(),
 	                              VK_TRUE,
 	                              1e10)) != VK_SUCCESS) {
 		if (res == VK_ERROR_DEVICE_LOST) {
@@ -139,6 +149,7 @@ bool Renderer::draw(Array<RenderQueueElement*> queues)
 		}
 	}
 
+	auto &element = submissionQueueElements[currentFrame];
 	if (!ctx.submit(element)) {
 		resize(this);
 		return false;
@@ -156,9 +167,6 @@ uint32_t Renderer::addPass(const String &name, bool isGraphicsPass)
 
 void Renderer::waitForLastFrame()
 {
-	auto status = vkGetFenceStatus(
-	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
-
 	// 1 second should be plenty. But just in case we have a very slow
 	// shader, try not to crash directly
 	VkResult res;
@@ -175,11 +183,10 @@ void Renderer::waitForLastFrame()
 		}
 	}
 
-	status = vkGetFenceStatus(
-	    ctx.dev, (VkFence)submissionQueueElements[currentFrame].fence);
-
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
-	ctx.dev.resetFences({inFlightFences[currentFrame]});
+	for (uint32_t i = 0; i < inFlightFences.size(); ++i) {
+		ctx.dev.resetFences({inFlightFences[i][currentFrame]});
+	}
 }
 
 Array<uint32_t> Renderer::prepareDraw()
@@ -191,7 +198,7 @@ Array<uint32_t> Renderer::prepareDraw()
 		        .acquireNextImageKHR(*ctx.swapchains[i].swapchain,
 		                             ~0ull,
 		                             VK_NULL_HANDLE,
-		                             inFlightFences[currentFrame])
+		                             inFlightFences[i][currentFrame])
 		        .value;
 	}
 
