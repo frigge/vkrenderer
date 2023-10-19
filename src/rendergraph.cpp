@@ -933,8 +933,6 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 
 Buffer &BufferNode::getBuffer(uint32_t i)
 {
-	// TODO: figgure out which swapchain the buffer is used with KARL
-	// currentSwapchainImage ist bei beiden Windows gleich
 	if (i == ~0u) i = renderer->currentSwapchainImages[0];
 	return buffers[i % buffers.size()];
 }
@@ -1704,8 +1702,14 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		rp.post_transitions.clear();
 		for (uint32_t outIdx : rp.outputs) {
 			auto &imageNode = graph.imageNodes[outIdx];
-			graph.imageUsages[outIdx].add(
-			    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
+			if (imageNode.swapchain_idx != ~0u) {
+				graph.imageUsages[outIdx].add(
+				    {idx, ~0u, vk::ImageLayout::ePresentSrcKHR});
+
+			} else {
+				graph.imageUsages[outIdx].add(
+				    {idx, ~0u, vk::ImageLayout::eColorAttachmentOptimal});
+			}
 		}
 
 		if (rp.depthImageIdx != ~0u) {
@@ -1744,12 +1748,8 @@ void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 		}
 	}
 
-	for (uint32_t i = 0; i < graph.imageNodes.size(); ++i) {
-		if (graph.imageNodes[i].name.startsWith("swapchain")) {
-			graph.imageUsages[i].add(
-			    {~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
-		}
-	}
+	// imgui gets an extrawurst
+	graph.imageUsages[0].add({~0u, ~0u, vk::ImageLayout::ePresentSrcKHR});
 
 	// lets assume that all descriptorsetNodes that just float around
 	// e.g. aren't referenced in a pipelineNode are used for GUI output
@@ -1891,8 +1891,6 @@ uint32_t Graph::createRenderQueue(const String &entry)
 
 void Graph::configureRenderer(Renderer *renderer)
 {
-	// TODO: does this need to happen to all swapchains? KARL
-	// not doing anything... why is this here
 	auto & swpExtent = renderer->ctx.swapchains[0].details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }

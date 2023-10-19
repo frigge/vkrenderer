@@ -33,7 +33,7 @@ Renderer::~Renderer()
 
 void Renderer::init()
 {
-	int max_image_count = 0;
+	int max_image_count = 1;
 	for (auto &swapchain : ctx.swapchains) {
 		currentSwapchainImages.add(0);
 		max_image_count = std::max(max_image_count, int(swapchain.images.size()));
