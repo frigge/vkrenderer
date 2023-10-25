@@ -42,6 +42,23 @@ inline bool operator==(const ImageViewDesc &lhs, const ImageViewDesc &rhs)
 	       lhs.layerRangeEnd == rhs.layerRangeEnd && lhs.cubemap == rhs.cubemap;
 }
 
+enum class BlitMode
+{
+	DEFAULT,
+	CROP,
+	CROP_CENTER
+};
+
+struct BlitImageInfo
+{
+	vk::Image       img;
+	vk::ImageLayout layout;
+	uint32_t        width;
+	uint32_t        height;
+	uint32_t        depth;
+	BlitMode        mode = BlitMode::DEFAULT;
+};
+
 namespace frg_hash {
 template<>
 struct hash<ImageViewDesc>
@@ -109,6 +126,14 @@ struct Image
 	void createMipmaps(vk::CommandBuffer &cmd,
 	                   vk::Filter         filter,
 	                   uint32_t           numLevels);
+
+	void blit(vk::CommandBuffer &cmd,
+	          vk::Filter         filter,
+	          BlitImageInfo      info) const;
+	void blit(vk::CommandBuffer &cmd,
+	          vk::Filter         filter,
+	          Image             &target,
+	          BlitMode           mode) const;
 	void blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const;
 
 	void clearImage(vk::CommandBuffer &cmd);

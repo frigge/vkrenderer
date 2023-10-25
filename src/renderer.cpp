@@ -125,10 +125,10 @@ bool Renderer::present(Array<uint32_t> imageIndices)
 	return true;
 }
 
-bool Renderer::draw(Array<RenderQueueElement*> queues)
+bool Renderer::draw(const RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
-	for (auto queue : queues) { executeQueue(cmd, *queue); }
+	executeQueue(cmd, queue);
 	CHECK_VK_ERROR(cmd.end());
 
 	Array<VkFence> frameFences;

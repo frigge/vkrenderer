@@ -393,15 +393,17 @@ void Image::createMipmaps(vk::CommandBuffer &cmd,
 	                     vk::PipelineStageFlagBits::eAllCommands);
 }
 
-void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, BlitImageInfo info) const
 {
 	auto srcBarrier      = Image::getMemoryBarrier(image, 1);
 	srcBarrier.oldLayout = layout;
 	srcBarrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
 
-	auto dstBarrier      = Image::getMemoryBarrier(target.image, 1);
-	dstBarrier.oldLayout = target.layout;
+	auto dstBarrier      = Image::getMemoryBarrier(info.img, 1);
+	dstBarrier.oldLayout = info.layout;
 	dstBarrier.newLayout = vk::ImageLayout::eTransferDstOptimal;
+
+
 
 	vk::ImageBlit blit;
 
@@ -416,14 +418,66 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
 	blit.srcSubresource.mipLevel       = 0;
 
 	blit.dstOffsets[0] = vk::Offset3D{0, 0, 0};
-	blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(target.width),
-	                                  static_cast<int32_t>(target.height),
-	                                  static_cast<int32_t>(target.depth)};
+	blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(info.width),
+	                                  static_cast<int32_t>(info.height),
+	                                  static_cast<int32_t>(info.depth)};
 
 	blit.dstSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
 	blit.dstSubresource.baseArrayLayer = 0;
 	blit.dstSubresource.layerCount     = 1;
 	blit.dstSubresource.mipLevel       = 0;
+
+	switch (info.mode) {
+	case BlitMode::CROP: {
+		if (width < info.width) {
+			blit.dstOffsets[1].setX(static_cast<int32_t>(width));
+		} else {
+			blit.srcOffsets[1].setX(static_cast<int32_t>(info.width));
+		}
+		if (height < info.height) {
+			blit.dstOffsets[1].setY(static_cast<int32_t>(height));
+		} else {
+			blit.srcOffsets[1].setY(static_cast<int32_t>(info.height));
+		}
+		if (depth < info.depth) {
+			blit.dstOffsets[1].setZ(static_cast<int32_t>(depth));
+		} else {
+			blit.srcOffsets[1].setZ(static_cast<int32_t>(info.depth));
+		}
+		break;
+	}
+	case BlitMode::CROP_CENTER: {
+		uint32_t half;
+		if (width < info.width) {
+			half = (info.width - width) / 2;
+			blit.dstOffsets[0].setX(static_cast<int32_t>(half));
+			blit.dstOffsets[1].setX(static_cast<int32_t>(half + width));
+		} else {
+			half = (width - info.width) / 2;
+			blit.srcOffsets[0].setX(static_cast<int32_t>(half));
+			blit.srcOffsets[1].setX(static_cast<int32_t>(half + info.width));
+		}
+		if (height < info.height) {
+			half = (info.height - height) / 2;
+			blit.dstOffsets[0].setY(static_cast<int32_t>(half));
+			blit.dstOffsets[1].setY(static_cast<int32_t>(half + height));
+		} else {
+			half = (height - info.height) / 2;
+			blit.srcOffsets[0].setY(static_cast<int32_t>(half));
+			blit.srcOffsets[1].setY(static_cast<int32_t>(half + info.height));
+		}
+		if (depth < info.depth) {
+			half = (info.depth - depth) / 2;
+			blit.dstOffsets[0].setZ(static_cast<int32_t>(half));
+			blit.dstOffsets[1].setZ(static_cast<int32_t>(half + width));
+		} else {
+			half = (depth - info.depth) / 2;
+			blit.srcOffsets[0].setZ(static_cast<int32_t>(half));
+			blit.srcOffsets[1].setZ(static_cast<int32_t>(half + info.depth));
+		}
+		break;
+	}
+	}
 
 	Image::memoryBarrier(cmd,
 	                     srcBarrier,
@@ -436,7 +490,7 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
 
 	cmd.blitImage(image,
 	              vk::ImageLayout::eTransferSrcOptimal,
-	              target.image,
+	              info.img,
 	              vk::ImageLayout::eTransferDstOptimal,
 	              {blit},
 	              filter);
@@ -445,7 +499,7 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
 	srcBarrier.newLayout = layout;
 
 	dstBarrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
-	dstBarrier.newLayout = target.layout;
+	dstBarrier.newLayout = info.layout;
 
 	Image::memoryBarrier(cmd,
 	                     srcBarrier,
@@ -456,6 +510,32 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
 	                     dstBarrier,
 	                     vk::PipelineStageFlagBits::eAllCommands,
 	                     vk::PipelineStageFlagBits::eAllCommands);
+}
+
+void Image::blit(vk::CommandBuffer &cmd,
+                 vk::Filter         filter,
+                 Image             &target,
+                 BlitMode           mode) const
+{
+	blit(cmd,
+	     filter,
+	     {target.image,
+	      target.layout,
+	      target.width,
+	      target.height,
+	      target.depth,
+	      mode});
+}
+
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
+{
+	blit(cmd,
+	     filter,
+	     {target.image,
+	      target.layout,
+	      target.width,
+	      target.height,
+	      target.depth});
 }
 
 void Image::clearImage(vk::CommandBuffer &cmd)

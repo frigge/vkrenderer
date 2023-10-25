@@ -23,7 +23,7 @@ struct Renderer
 
 	void init();
 
-	bool draw(Array<RenderQueueElement*> queues);
+	bool draw(const RenderQueueElement &queue);
 	void executeQueue(vk::CommandBuffer cmd, const RenderQueueElement &queue);
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
