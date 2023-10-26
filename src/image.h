@@ -42,13 +42,6 @@ inline bool operator==(const ImageViewDesc &lhs, const ImageViewDesc &rhs)
 	       lhs.layerRangeEnd == rhs.layerRangeEnd && lhs.cubemap == rhs.cubemap;
 }
 
-enum class BlitMode
-{
-	DEFAULT,
-	CROP,
-	CROP_CENTER
-};
-
 struct BlitImageInfo
 {
 	vk::Image       img;
@@ -56,7 +49,8 @@ struct BlitImageInfo
 	uint32_t        width;
 	uint32_t        height;
 	uint32_t        depth;
-	BlitMode        mode = BlitMode::DEFAULT;
+	vk::Offset3D    offset = {0, 0, 0};
+	float           scale  = 1;
 };
 
 namespace frg_hash {
