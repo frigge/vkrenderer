@@ -124,6 +124,10 @@ struct Image
 	void blit(vk::CommandBuffer &cmd,
 	          vk::Filter         filter,
 	          BlitImageInfo      info) const;
+	void blit(vk::CommandBuffer &cmd,
+	          vk::Filter         filter,
+	          Image             &target,
+	          BlitImageInfo      info) const;
 	void blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const;
 
 	void clearImage(vk::CommandBuffer &cmd);

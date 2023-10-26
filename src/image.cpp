@@ -474,6 +474,16 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, BlitImageInfo info) 
 	                     vk::PipelineStageFlagBits::eAllCommands);
 }
 
+void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target, BlitImageInfo info) const
+{
+	info.img    = target.image;
+	info.layout = target.layout;
+	info.width  = target.width;
+	info.height = target.height;
+	info.depth  = target.depth;
+	blit(cmd, filter, info);
+}
+
 void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, Image &target) const
 {
 	blit(cmd,
