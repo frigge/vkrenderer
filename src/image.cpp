@@ -515,8 +515,9 @@ void copy_image(vk::CommandBuffer cmd,
 	using AccessFlags = vk::AccessFlagBits;
 
 	levels = std::min(dst.levels, std::min(src.levels, levels));
-	assert(src.width == dst.width && src.height == dst.height &&
-	       src.depth == dst.depth);
+	assert(src.width == dst.width);
+	assert(src.height == dst.height);
+	assert(src.depth == dst.depth);
 
 	auto srcBarrier = Image::getMemoryBarrier(src.image, 1);
 	srcBarrier.setSrcAccessMask(AccessFlags::eMemoryWrite)
