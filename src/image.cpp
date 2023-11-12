@@ -169,6 +169,23 @@ VkImageViewCreateInfo createImageViewInfo(const Image  &image,
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
+	switch (image.format) {
+	case vk::Format::eR8Sint:
+	case vk::Format::eR8Unorm:
+	case vk::Format::eR8Uint:
+	case vk::Format::eR16Sfloat:
+	case vk::Format::eR16Uint:
+	case vk::Format::eR32Sfloat:
+	case vk::Format::eR32Sint:
+	case vk::Format::eR32Uint:
+		viewInfo.components = vk::ComponentMapping(vk::ComponentSwizzle::eR,
+		                                           vk::ComponentSwizzle::eR,
+		                                           vk::ComponentSwizzle::eR,
+		                                           vk::ComponentSwizzle::eOne);
+		break;
+	default: break;
+	}
+
 	return (VkImageViewCreateInfo)viewInfo;
 }
 
