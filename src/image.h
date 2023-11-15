@@ -139,14 +139,15 @@ struct Image
 	VmaAllocator  allocator;
 	VmaAllocation allocation;
 
-	vk::Format      format;
-	vk::ImageLayout layout{vk::ImageLayout::eUndefined};
-	uint32_t        width;
-	uint32_t        height;
-	uint32_t        depth;
-	uint32_t        levels;
-	uint32_t        layers;
-	bool            cube{false};
+	vk::Format          format;
+	vk::ImageLayout     layout{vk::ImageLayout::eUndefined};
+	vk::ImageUsageFlags usage;
+	uint32_t            width;
+	uint32_t            height;
+	uint32_t            depth;
+	uint32_t            levels;
+	uint32_t            layers;
+	bool                cube{false};
 };
 
 void copy_image(vk::CommandBuffer cmd,
