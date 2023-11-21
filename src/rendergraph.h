@@ -83,6 +83,7 @@ enum class PipelineType
 	None
 };
 
+struct ImageNode;
 struct DescriptorSetNode : Node
 {
 	struct Descriptor
@@ -113,6 +114,7 @@ struct DescriptorSetNode : Node
 	          uint32_t          setIdx);
 
 	void update(RenderGraph::Graph *graph, Renderer *renderer);
+    ImageNode& getImageNode(uint32_t descIdx);
 
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};

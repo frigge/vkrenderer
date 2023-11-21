@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <fstream>
 #include "vulkan_include.h"
 #include "queue.h"
@@ -354,6 +355,23 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 
 		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
 	}
+}
+
+ImageNode& DescriptorSetNode::getImageNode(uint32_t descIdx)
+{
+    const auto &desc = descriptors[descIdx];
+	if (desc.type != vk::DescriptorType::eCombinedImageSampler &&
+	    desc.type != vk::DescriptorType::eStorageImage) {
+		fprintf(stderr,
+		        "Error: (DescriptorSet: \"%s\") Descriptor at index %i is not "
+		        "an image\n",
+		        name.begin(),
+		        descIdx);
+		assert(false);
+        exit(EXIT_FAILURE);
+	}
+
+	return graph->imageNodes[imageViewMeta[desc.idx].imageIdx];
 }
 
 void DescriptorSetNode::update()
