@@ -70,6 +70,25 @@ struct hash<ImageViewDesc>
 };
 }
 
+// TODO work on the vulkan abstraction
+// the goal here should be to be able to construct a simple rendering pipeline
+// without having to use the render graph or raw vulkan commands the rendergraph
+// itself would ideally use this abstraction as well bonus points if this
+// enables us to be a bit more dynamic as well
+struct ImageRef
+{
+    //meta info, because  vulkan doesn't store this for us
+	vk::Format          format;
+	vk::ImageLayout     layout{vk::ImageLayout::eUndefined};
+	vk::ImageUsageFlags usage;
+	uint32_t            width;
+	uint32_t            height;
+	uint32_t            depth;
+	uint32_t            levels;
+	uint32_t            layers;
+	bool                cube{false};
+};
+
 struct Image
 {
 	Image() = default;
