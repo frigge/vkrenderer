@@ -90,6 +90,8 @@ struct Device
 
 	vk::CommandPool commandPool;
 
+	vk::PhysicalDeviceProperties deviceProperties;
+
 	vk::Queue graphicsQueue;
 	vk::Queue computeQueue;
 	vk::Queue presentQueue;

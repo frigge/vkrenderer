@@ -206,6 +206,7 @@ Device::Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx) :
 	instance = create_instance(appInfo, layers, instanceExtensions);
 
 	physicalDevice = findPhysicalDevice(instance, defaultDeviceIdx);
+    deviceProperties = physicalDevice.getProperties();
 }
 
 Device::~Device()
