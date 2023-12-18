@@ -1,3 +1,4 @@
+#include <vulkan/vulkan_core.h>
 #include "vulkan_include.h"
 
 #define PARSER_BASE_IMPL
@@ -163,27 +164,21 @@ void parse_buffer_nodes(Graph &graph, Parser &parser)
 			if (kv.key == "size") {
 				size_t size     = parse_int(kv.value);
 				bufferNode.size = size;
-			}
-			else if (kv.key == "per_swapchain_image") {
+			} else if (kv.key == "per_swapchain_image") {
 				printf("WARNING: (%s) per_swapchain_image is deprecated\n", node.name.begin());
-
-			}
-			else if (kv.key == "transfer_destination") {
+			} else if (kv.key == "transfer_destination" && parse_bool(kv.value)) {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-			}
-			else if (kv.key == "transfer_source") {
+			} else if (kv.key == "transfer_source" && parse_bool(kv.value)) {
 				bufferNode.usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-			}
-			else if (kv.key == "external") {
+			} else if (kv.key == "external") {
 				bufferNode.external = parse_bool(kv.value);
-			}
-			else if (kv.key == "hostvisible") {
+			} else if (kv.key == "hostvisible") {
 				bufferNode.host_visible = parse_bool(kv.value);
-			}
-			else if (kv.key == "cuda_visible") {
+			} else if (kv.key == "device_address" && parse_bool(kv.value)) {
+				bufferNode.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+			} else if (kv.key == "cuda_visible") {
 				bufferNode.cuda_visible = parse_bool(kv.value);
-			}
-			else {
+			} else {
 				auto msg = String().format("Unknown key: %s", kv.key.begin());
 				report_error_and_exit(
 				    report_parser_error(kv.value_parser, msg));

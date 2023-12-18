@@ -372,7 +372,7 @@ void Device::initAllocator()
 	allocatorInfo.instance               = instance;
 	// allocatorInfo.frameInUseCount        = 2;
 	// allocatorInfo.min
-	// allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+	allocatorInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 	vmaCreateAllocator(&allocatorInfo, &vma_allocator);
 
 	simple_allocator.device         = dev;

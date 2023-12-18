@@ -1,8 +1,9 @@
 #pragma once
-#include "vulkan_include.h"
 #include "vkallocator.h"
+#include "vulkan_include.h"
 
-//TODO we should introduce a BufferRange struct as well with (Buffer(Ref?), offset, size)
+// TODO we should introduce a BufferRange struct as well with (Buffer(Ref?),
+// offset, size)
 struct BufferRef
 {
 	vk::Buffer vkbuffer;
@@ -10,7 +11,7 @@ struct BufferRef
 
 	void memoryBarrier(vk::CommandBuffer      cmd,
 	                   vk::PipelineStageFlags srcStages =
-	                      vk::PipelineStageFlagBits::eAllCommands,
+	                       vk::PipelineStageFlagBits::eAllCommands,
 	                   vk::PipelineStageFlags dstStages =
 	                       vk::PipelineStageFlagBits::eAllCommands) const;
 };
@@ -23,7 +24,8 @@ struct set_buffer_allocation_helper
 };
 
 struct Image;
-//TODO inherit from BufferRef to make accessing the vkbuffer a little less awkward
+// TODO inherit from BufferRef to make accessing the vkbuffer a little less
+// awkward
 struct Buffer
 {
 	Buffer() = default;
@@ -35,7 +37,7 @@ struct Buffer
 	static const VkFlags gpu_only_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
 	template<typename Allocation>
-	Buffer(Allocation &&        allocation,
+	Buffer(Allocation         &&allocation,
 	       size_t               size,
 	       vk::BufferUsageFlags usage,
 	       VkFlags              memoryProperties,
@@ -63,7 +65,9 @@ struct Buffer
 	void resize(size_t newsize)
 	{
 		if (!vma_allocation.allocation) {
-			fprintf(stderr, "ERROR: buffer needs to be allocated with VMA to be resizeable\n");
+			fprintf(stderr,
+			        "ERROR: buffer needs to be allocated with VMA to be "
+			        "resizeable\n");
 			assert(false);
 			exit(EXIT_FAILURE);
 		}
@@ -71,15 +75,15 @@ struct Buffer
 		vma_allocation.resize(ref.vkbuffer, newsize);
 	}
 
-	//TODO map, unmap and memoryBarrier should be members of BufferRef
+	// TODO map, unmap and memoryBarrier should be members of BufferRef
 	void *map();
 	void  unmap();
 
 	void copyToImage(vk::CommandBuffer cmd, const Image &image) const;
 	void copyTo(vk::CommandBuffer cmd,
-	            const BufferRef &buff,
-	            size_t offset = 0,
-	            size_t size = ~0u) const;
+	            const BufferRef  &buff,
+	            size_t            offset = 0,
+	            size_t            size   = ~0u) const;
 
 	void fill(vk::CommandBuffer cmd, uint32_t data);
 	void clear(vk::CommandBuffer cmd);
@@ -90,6 +94,7 @@ struct Buffer
 	                   vk::PipelineStageFlags dstStages =
 	                       vk::PipelineStageFlagBits::eAllCommands) const;
 
+	VkDeviceAddress      address(vk::Device dev) const;
 	vk::BufferCreateInfo info;
 	BufferRef            ref;
 
@@ -99,8 +104,8 @@ struct Buffer
 
 struct BufferMapper
 {
-	Buffer &   buffer;
-	void *     data{nullptr};
+	Buffer &buffer;
+	void   *data{nullptr};
 
 	BufferMapper(Buffer &buffer);
 
@@ -109,8 +114,8 @@ struct BufferMapper
 
 	~BufferMapper();
 
-	BufferMapper& operator=(const BufferMapper &other) = delete;
-	BufferMapper& operator=(BufferMapper &&other);
+	BufferMapper &operator=(const BufferMapper &other) = delete;
+	BufferMapper &operator=(BufferMapper &&other);
 
 	operator bool() { return data; }
 };
@@ -180,7 +185,7 @@ struct CommandBuffer
 
 	CommandBuffer &operator=(const CommandBuffer &other) = delete;
 	CommandBuffer &operator=(CommandBuffer &&other);
-	void destroy();
+	void           destroy();
 
 	void reset();
 
@@ -194,7 +199,7 @@ struct CommandBuffer
 	vk::CommandPool   pool;
 	vk::CommandBuffer cmd;
 	vk::Queue         queue;
-    bool              initialized = false;
+	bool              initialized = false;
 };
 
 struct OneShotCommandBuffer : CommandBuffer

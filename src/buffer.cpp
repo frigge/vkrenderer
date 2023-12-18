@@ -154,6 +154,13 @@ void Buffer::clear(vk::CommandBuffer cmd)
 	fill(cmd, 0);
 }
 
+VkDeviceAddress Buffer::address(vk::Device dev) const
+{
+    vk::BufferDeviceAddressInfo info;
+    info.buffer = ref.vkbuffer;
+    return dev.getBufferAddress(&info);
+}
+
 BufferMapper::BufferMapper(Buffer &buffer) :
 	    buffer(buffer)
 {
