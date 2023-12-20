@@ -869,7 +869,20 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 
 void BufferNode::create(Graph *graph, Renderer *renderer)
 {
-	if (!usage || !buffers.empty() || size == 0) return;
+	if (!usage && !size) return;
+
+	if (!usage) {
+		fprintf(
+		    stdout, "INFO: usage of BufferNode \"%s\" is 0\n", name.begin());
+	}
+	if (usage && !size) {
+		fprintf(stdout,
+		        "WARNING, size of BufferNode \"%s\" is 0 but it's being used\n",
+		        name.begin());
+        return;
+	}
+
+	if (!buffers.empty()) return;
 
 	// if (per_swapchain_image) {
 	// 	createBufferPerSwapchainImage(renderer);
@@ -918,10 +931,13 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 
 void BufferNode::recreate(Graph &graph, Renderer &renderer)
 {
-	buffers.clear();
-	bufferRefs.clear();
-	total_size -= size;
+	if (!buffers.empty()) {
+		buffers.clear();
+		bufferRefs.clear();
+		total_size -= size;
+	}
 	create(&graph, &renderer);
+
 	// TODO descriptorset is not updated. This crashes
 
 	uint32_t this_idx = graph.bufferNodeMap[name];
@@ -952,6 +968,7 @@ void BufferNode::recreate(Graph &graph, Renderer &renderer)
 Buffer &BufferNode::getBuffer(uint32_t i)
 {
 	if (i == ~0u) i = renderer->currentSwapchainImages[0];
+	if (buffers.empty()) { create(graph, renderer); }
 	return buffers[i % buffers.size()];
 }
 
@@ -1130,7 +1147,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 	if (renderPassIdx == ~0u || type == PipelineType::None) {
 		return;
 	}
-								
+
 	printf("Init Pipeline: %s\n", name.begin());
 	init(graph, renderer);
 	auto &pass = renderer->passes[renderPassIdx];
