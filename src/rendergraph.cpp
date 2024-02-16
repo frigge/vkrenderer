@@ -442,7 +442,8 @@ void DescriptorSetNode::update()
 				                   .mipRangeEnd   = imageMeta.baseMipLevel +
 				                                  imageMeta.mipLevelCount,
 				                   .layerRangeStart = 0,
-				                   .layerRangeEnd   = 1}));
+				                   .layerRangeEnd   = 1,
+				                   .texture = true}));
 			}
 			descriptorSet.updateTextureBinding(descIdx, imageViews);
 			break;

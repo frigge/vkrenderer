@@ -32,6 +32,7 @@ struct ImageViewDesc
 	uint32_t layerRangeStart = 0u;
 	uint32_t layerRangeEnd   = ~0u;
 	bool     cubemap         = false;
+	bool     texture         = false;
 };
 
 inline bool operator==(const ImageViewDesc &lhs, const ImageViewDesc &rhs)

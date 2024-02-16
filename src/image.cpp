@@ -172,7 +172,7 @@ VkImageViewCreateInfo createImageViewInfo(const Image  &image,
 		viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 	}
 
-	if (!(image.usage & vk::ImageUsageFlagBits::eStorage)) {
+	if (desc.texture) {
 		switch (image.format) {
 		case vk::Format::eR8Sint:
 		case vk::Format::eR8Unorm:
