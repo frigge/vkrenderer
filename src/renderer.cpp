@@ -145,6 +145,7 @@ bool Renderer::draw(const RenderQueueElement &queue)
 		if (res == VK_ERROR_DEVICE_LOST) {
 			fprintf(stderr,
 			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+            assert(false);
 			exit(EXIT_FAILURE);
 		}
 	}
@@ -179,6 +180,7 @@ void Renderer::waitForLastFrame()
 		if (res == VK_ERROR_DEVICE_LOST) {
 			fprintf(stderr,
 			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+            assert(false);
 			exit(EXIT_FAILURE);
 		}
 	}
