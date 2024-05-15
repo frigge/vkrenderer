@@ -145,7 +145,7 @@ bool Renderer::draw(const RenderQueueElement &queue)
 		if (res == VK_ERROR_DEVICE_LOST) {
 			fprintf(stderr,
 			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
-            assert(false);
+			assert(false);
 			exit(EXIT_FAILURE);
 		}
 	}
@@ -180,7 +180,7 @@ void Renderer::waitForLastFrame()
 		if (res == VK_ERROR_DEVICE_LOST) {
 			fprintf(stderr,
 			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
-            assert(false);
+			assert(false);
 			exit(EXIT_FAILURE);
 		}
 	}
@@ -191,6 +191,7 @@ void Renderer::waitForLastFrame()
 	}
 }
 
+//TODO resize handling here as well
 Array<uint32_t> Renderer::prepareDraw()
 {
 	waitForLastFrame();
