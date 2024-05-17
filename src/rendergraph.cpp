@@ -263,7 +263,7 @@ void AccelerationStructureNode::buildAccelerationStructure(
 
 	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
 	cmd.buildAccelerationStructureNV(topLevel.info,
-	                                 instanceDataBuffer.buffers[0].ref.vkbuffer,
+	                                 instanceDataBuffer.getBuffer().ref.vkbuffer,
 	                                 0,
 	                                 update ? VK_TRUE : VK_FALSE,
 	                                 topLevel.structure,
@@ -281,7 +281,53 @@ void AccelerationStructureNode::buildAccelerationStructure(
 		{});
 }
 
-void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
+void AccelerationStructureNode::updateTransformations(uint32_t objIdx)
+{
+	auto &assetNode = graph->assetNodes[asset];
+	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
+	auto & transformBuffer =
+	    graph->bufferNodes[transformationsIdx].getBuffer();
+	{
+		BufferMapper mapper(stagingBuffer);
+		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
+
+		BufferMapper mapper2(transformBuffer);
+		auto *       transformData = (glm::mat4 *)mapper2.data;
+
+        if (objIdx < ~0u) {
+				auto t                    = transformData[objIdx];
+				auto x                    = t[0];
+				auto y                    = t[1];
+				auto z                    = t[2];
+				instanceData[objIdx].transform = glm::mat3x4{x.x, y.x, z.x, t[3].x,
+				                                             x.y, y.y, z.y, t[3].y,
+			                                                 x.z, y.z, z.z, t[3].z};
+		} else {
+			for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
+				auto t                    = transformData[i];
+				auto x                    = t[0];
+				auto y                    = t[1];
+				auto z                    = t[2];
+				instanceData[i].transform = glm::mat3x4{x.x, y.x, z.x, t[3].x,
+				                                        x.y, y.y, z.y, t[3].y,
+				                                        x.z, y.z, z.z, t[3].z};
+			}
+		}
+	}
+	{
+		OneShotCommandBuffer cmd{renderer->ctx.dev,
+		                         renderer->ctx.commandPool,
+		                         renderer->ctx.graphicsQueue};
+
+		cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
+		                   instanceDataBuffer.getBuffer().ref.vkbuffer,
+		                   {{0, 0, stagingBuffer.ref.size}});
+
+		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
+	}
+}
+
+void AccelerationStructureNode::init()
 {
 	if (asset == ~0u) return;
 	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
@@ -294,26 +340,18 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 		instanceDataBuffer.size = sizeof(VkGeometryInstanceNV) * bottomLevels.size();
 		instanceDataBuffer.create(graph, renderer);
 	}
+	stagingBuffer = Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
+	                       instanceDataBuffer.getBuffer().ref.size,
+	                       vk::BufferUsageFlagBits::eTransferSrc,
+	                       HostVisible::flags);
 
-	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
+
 	auto &assetNode = graph->assetNodes[asset];
-	auto & transformBuffer =
-	    graph->bufferNodes[transformationsIdx].buffers[0];
-	Buffer stagingBuffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
-	                     instanceDataBuffer.buffers[0].ref.size,
-	                     vk::BufferUsageFlagBits::eTransferSrc,
-	                     HostVisible::flags);
 	{
 		BufferMapper mapper(stagingBuffer);
 		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
 
-		BufferMapper mapper2(transformBuffer);
-		auto *       transformData = (glm::mat4 *)mapper2.data;
-
 		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
-			totalScratchBufferSize = std::max(
-			    totalScratchBufferSize, bottomLevels[i].getScratchMemorySize());
-
 			uint64_t accelHandle{0};
 			CHECK_VK_ERROR(renderer->ctx.dev.getAccelerationStructureHandleNV(
 			    bottomLevels[i].structure,
@@ -321,18 +359,8 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			    &accelHandle,
 			    renderer->ctx.dldi));
 
-			// instanceData[i].transform =
-			// 	glm::mat3x4{1, 0, 0, 0,
-			// 				0, 1, 0, 0,
-			// 				0, 0, 1, 0};
-			auto t = transformData[i];
-			auto x = t[0];
-			auto y = t[1];
-			auto z = t[2];
-			instanceData[i].transform  = glm::mat3x4{x.x, y.x, z.x, t[3].x,
-                                                    x.y, y.y, z.y, t[3].y,
-                                                    x.z, y.z, z.z, t[3].z};
-			instanceData[i].instanceCustomIndex = assetNode.objects.meshData.perMesh.firstIndex[i];
+			instanceData[i].instanceCustomIndex =
+			    assetNode.objects.meshData.perMesh.firstIndex[i];
 			instanceData[i].mask       = 0xff;
 			instanceData[i].hitGroupId = 0;
 			instanceData[i].flags =
@@ -340,21 +368,19 @@ void AccelerationStructureNode::init(Graph *graph, Renderer *renderer)
 			instanceData[i].accelerationStructureHandle = accelHandle;
 		}
 	}
+
+
+	size_t totalScratchBufferSize = topLevel.getScratchMemorySize();
+	for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
+		totalScratchBufferSize = std::max(
+		    totalScratchBufferSize, bottomLevels[i].getScratchMemorySize());
+	}
+
 	scratchBuffer = Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 	                       totalScratchBufferSize,
 	                       vk::BufferUsageFlagBits::eRayTracingNV,
 	                       GPUVisible::flags);
-	{
-		OneShotCommandBuffer cmd{renderer->ctx.dev,
-		                         renderer->ctx.commandPool,
-		                         renderer->ctx.graphicsQueue};
-
-		cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
-		                   instanceDataBuffer.buffers[0].ref.vkbuffer,
-		                   {{0, 0, stagingBuffer.ref.size}});
-
-		buildAccelerationStructure(cmd.cmd, graph, renderer, false);
-	}
+	updateTransformations();
 }
 
 ImageNode& DescriptorSetNode::getImageNode(uint32_t descIdx)
@@ -1936,7 +1962,7 @@ void Graph::configureRenderer(Renderer *renderer)
 	auto & swpExtent = renderer->ctx.swapchains[0].details.capabilities.currentExtent;
 	for (auto &node : bufferNodes) { node.create(this, renderer); }
 	for (auto &node : imageNodes) { node.create(this, renderer); }
-	for (auto &node : accelerationStructureNodes) { node.init(this, renderer); }
+	for (auto &node : accelerationStructureNodes) { node.init(); }
 	for (auto &node : shaderNodes) { node.init(renderer); }
 	for (auto &node : renderPassNodes) { node.init(this, renderer); }
 

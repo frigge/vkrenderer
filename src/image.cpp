@@ -431,12 +431,10 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, BlitImageInfo info) 
 	vk::ImageBlit blit;
 	blit.srcOffsets[0] = info.offset;
 	blit.srcOffsets[1] = vk::Offset3D{
-	    static_cast<int32_t>(
-	        std::min(info.offset.x + uint32_t(info.width * info.scale), width)),
-	    static_cast<int32_t>(std::min(
-	        info.offset.y + uint32_t(info.height * info.scale), height)),
-	    static_cast<int32_t>(std::min(
-	        info.offset.z + uint32_t(info.depth * info.scale), depth))};
+	    int32_t(std::min(info.offset.x + uint32_t(info.width  * info.scale), width)),
+	    int32_t(std::min(info.offset.y + uint32_t(info.height * info.scale), height)),
+	    int32_t(std::min(info.offset.z + uint32_t(info.depth  * info.scale), depth))
+	};
 
 	blit.srcSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
 	blit.srcSubresource.baseArrayLayer = 0;
@@ -444,25 +442,13 @@ void Image::blit(vk::CommandBuffer &cmd, vk::Filter filter, BlitImageInfo info) 
 	blit.srcSubresource.mipLevel       = 0;
 
 	blit.dstOffsets[0] = vk::Offset3D(0, 0, 0);
-	blit.dstOffsets[1] = vk::Offset3D{static_cast<int32_t>(info.width),
-	                                  static_cast<int32_t>(info.height),
-	                                  static_cast<int32_t>(info.depth)};
+	blit.dstOffsets[1] = vk::Offset3D{
+	    int32_t(info.width), int32_t(info.height), int32_t(info.depth)};
 
 	blit.dstSubresource.aspectMask     = vk::ImageAspectFlagBits::eColor;
 	blit.dstSubresource.baseArrayLayer = 0;
 	blit.dstSubresource.layerCount     = 1;
 	blit.dstSubresource.mipLevel       = 0;
-
-
-	if (blit.srcOffsets[1].x >= width) {
-		blit.srcOffsets[0].setX(std::max(width - uint32_t(info.width * info.scale), 0u));
-	}
-	if (blit.srcOffsets[1].y >= height) {
-		blit.srcOffsets[0].setY(std::max(height - uint32_t(info.height * info.scale), 0u));
-	}
-	if (blit.srcOffsets[1].z >= depth) {
-		blit.srcOffsets[0].setZ(std::max(depth - uint32_t(info.depth * info.scale), 0u));
-	}
 
 	Image::memoryBarrier(cmd,
 	                     srcBarrier,

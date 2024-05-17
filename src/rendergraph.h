@@ -50,7 +50,7 @@ struct Node
 
 struct AccelerationStructureNode : Node
 {
-	void init(Graph *graph, Renderer *renderer);
+	void init();
 
 	void createBottomLevel(Graph *graph, Renderer *renderer);
 	void createTopLevel(Graph *graph, Renderer *renderer);
@@ -60,11 +60,15 @@ struct AccelerationStructureNode : Node
 	                                bool              update,
 	                                bool              tl_only = false);
 
+	void updateTransformations(uint32_t objIdx = ~0u);
+
 	AccelerationStructure        topLevel;
 	Array<AccelerationStructure> bottomLevels;
 
 	// TODO move all buffers to BufferNodes to make it more consistent
 	Buffer   scratchBuffer;
+	Buffer   stagingBuffer;
+
 	uint32_t instanceDataIdx    = ~0u;
 	uint32_t transformationsIdx = ~0u;
 
