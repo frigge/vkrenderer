@@ -1286,7 +1286,7 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 #endif
 }
 
-Pipeline* PipelineNode::getPipeline(Renderer *renderer)
+Pipeline* PipelineNode::getPipeline()
 {
 	switch (type) {
 	case PipelineType::Graphics: return &renderer->graphicsPipelines[idx];
@@ -1300,7 +1300,7 @@ void PipelineNode::bindDescriptorSets(Graph *            graph,
                                       Renderer *         renderer,
                                       vk::CommandBuffer  cmd)
 {
-	auto *pipeline = getPipeline(renderer);
+	auto *pipeline = getPipeline();
 	for (size_t i = 0; i < descriptorSets.size(); ++i) {
 		graph->descriptorSetNodes[descriptorSets[i]].bind(
 		    cmd, graph, renderer, pipeline, i);
@@ -1491,7 +1491,7 @@ void RenderPassNode::enable(Graph &graph, Renderer &renderer, bool enable)
 	renderer.passes[idx].enabled = enable;
 }
 
-void RenderPassNode::preTransitions(Graph *graph, Renderer *renderer)
+void RenderPassNode::preTransitions()
 {
 	auto              &pass = renderer->passes[idx];
 	vk::CommandBuffer &cmd  = pass.getCommandBuffer().cmd;
@@ -1520,8 +1520,13 @@ void RenderPassNode::preTransitions(Graph *graph, Renderer *renderer)
 	}
 }
 
-void RenderPassNode::postTransitions(Graph *   graph,
-                                     Renderer *renderer)
+PipelineNode &RenderPassNode::getPipelineNode(uint32_t idx)
+{
+    return graph->pipelineNodes[pipelines[idx]];
+}
+
+
+void RenderPassNode::postTransitions()
 {
 	auto &             pass = renderer->passes[idx];
 	vk::CommandBuffer &cmd  = pass.getCommandBuffer().cmd;

@@ -289,7 +289,7 @@ struct PipelineNode : Node
 	                           vk::CommandBuffer cmd,
 	                           uint32_t          i);
 
-	Pipeline *getPipeline(Renderer *renderer);
+	Pipeline *getPipeline();
 
 	uint32_t idx{~0u};
 	uint32_t renderPassIdx{~0u};
@@ -341,8 +341,9 @@ struct RenderPassNode : Node
 
 	RenderPass *getRenderPass();
 
-	void preTransitions(Graph *graph, Renderer *renderer);
-	void postTransitions(Graph *graph, Renderer *renderer);
+	void          preTransitions();
+	void          postTransitions();
+	PipelineNode &getPipelineNode(uint32_t idx);
 
 	void enable(Graph &graph, Renderer &renderer, bool enable);
 
