@@ -23,13 +23,14 @@ struct Renderer
 
 	void init();
 
-	bool draw(const RenderQueueElement &queue);
+	void draw(const RenderQueueElement &queue);
 	void executeQueue(vk::CommandBuffer cmd, const RenderQueueElement &queue);
+	void nextFrame();
 
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
-	Array<uint32_t> prepareDraw();
-	bool            present(Array<uint32_t> imageIndices);
+	uint32_t prepareDraw(uint32_t i);
+	bool     present(uint32_t i);
 
 	void waitForLastFrame();
 	void waitIdle() const;

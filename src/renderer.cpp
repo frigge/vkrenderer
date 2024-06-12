@@ -18,10 +18,11 @@ Renderer::~Renderer()
 		CHECK_VK_ERROR(ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9));
 		vkDestroyFence((VkDevice)ctx.dev, (VkFence)element.fence, nullptr);
 		// ctx.dev.destroyFence(element.fence);
-		vkDestroySemaphore(
-		    (VkDevice)ctx.dev, (VkSemaphore)element.waitSemaphore, nullptr);
-		vkDestroySemaphore(
-		    (VkDevice)ctx.dev, (VkSemaphore)element.signalSemaphore, nullptr);
+        for (int i = 0; i < ctx.swapchains.size(); ++i) {
+			vkDestroySemaphore((VkDevice)ctx.dev,
+			                   (VkSemaphore)element.signalSemaphores[i],
+			                   nullptr);
+		}
 		// ctx.dev.destroySemaphore(element.waitSemaphore);
 		// ctx.dev.destroySemaphore(element.signalSemaphore);
 	}
@@ -48,14 +49,13 @@ void Renderer::init()
 
 		VkSemaphoreCreateInfo createInfo = {};
 		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-		vkCreateSemaphore((VkDevice)ctx.dev,
-		                  &createInfo,
-		                  nullptr,
-		                  (VkSemaphore *)&element.waitSemaphore);
-		vkCreateSemaphore((VkDevice)ctx.dev,
-		                  &createInfo,
-		                  nullptr,
-		                  (VkSemaphore *)&element.signalSemaphore);
+		for (int i = 0; i < ctx.swapchains.size(); ++i) {
+            element.signalSemaphores.add({});
+			vkCreateSemaphore((VkDevice)ctx.dev,
+			                  &createInfo,
+			                  nullptr,
+			                  (VkSemaphore *)&element.signalSemaphores[i]);
+		}
 		VkFenceCreateInfo fenceCreateInfo = {};
 		fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 		fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
@@ -97,35 +97,34 @@ void Renderer::executeQueue(vk::CommandBuffer         cmd,
 	} while ((e = e->next));
 }
 
-void resize(Renderer *renderer) { renderer->ctx.resize(); }
+void Renderer::nextFrame()
+{
+	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+}
 
-bool Renderer::present(Array<uint32_t> imageIndices)
+bool Renderer::present(uint32_t i)
 {
 	vk::PresentInfoKHR      presentInfo;
 	SubmissionQueueElement &queueElement =
 	    submissionQueueElements[currentFrame];
 
-	Array<vk::SwapchainKHR> swapchains;
-	for (auto &swapchain : ctx.swapchains) swapchains.add(*swapchain.swapchain);
-
 	presentInfo.setWaitSemaphoreCount(1)
-	    .setPWaitSemaphores(&queueElement.signalSemaphore)
-	    .setSwapchainCount(swapchains.size())
-	    .setPSwapchains(swapchains.begin())
-	    .setPImageIndices(imageIndices.begin());
+	    .setPWaitSemaphores(&queueElement.signalSemaphores[i])
+	    .setSwapchainCount(1)
+	    .setPSwapchains(&*ctx.swapchains[i].swapchain)
+	    .setPImageIndices(&currentSwapchainImages[i]);
 
 	if (vkQueuePresentKHR(ctx.presentQueue,
 	                      (const VkPresentInfoKHR *)&presentInfo) !=
 	    VK_SUCCESS) {
-		resize(this);
+		ctx.swapchains[i].reset(ctx);
+		ctx.swapchains[i].setup(ctx, i);
 		return false;
 	}
-
-	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 	return true;
 }
 
-bool Renderer::draw(const RenderQueueElement &queue)
+void Renderer::draw(const RenderQueueElement &queue)
 {
 	auto cmd = beginRecordCommandBuffer(currentFrame);
 	executeQueue(cmd, queue);
@@ -151,11 +150,7 @@ bool Renderer::draw(const RenderQueueElement &queue)
 	}
 
 	auto &element = submissionQueueElements[currentFrame];
-	if (!ctx.submit(element)) {
-		resize(this);
-		return false;
-	}
-	return true;
+	ctx.submit(element);
 }
 
 uint32_t Renderer::addPass(const String &name, bool isGraphicsPass)
@@ -191,21 +186,17 @@ void Renderer::waitForLastFrame()
 	}
 }
 
-//TODO resize handling here as well
-Array<uint32_t> Renderer::prepareDraw()
+uint32_t Renderer::prepareDraw(uint32_t i)
 {
-	waitForLastFrame();
-	for (uint32_t i = 0; i < ctx.swapchains.size(); ++i) {
-		currentSwapchainImages[i] =
-		    ctx.dev
-		        .acquireNextImageKHR(*ctx.swapchains[i].swapchain,
-		                             ~0ull,
-		                             VK_NULL_HANDLE,
-		                             inFlightFences[i][currentFrame])
-		        .value;
-	}
+    currentSwapchainImages[i] =
+        ctx.dev
+            .acquireNextImageKHR(*ctx.swapchains[i].swapchain,
+                                 ~0ull,
+                                 VK_NULL_HANDLE,
+                                 inFlightFences[i][currentFrame])
+            .value;
 
-	return currentSwapchainImages;
+	return currentSwapchainImages[i];
 }
 
 void Renderer::waitIdle() const { ctx.waitIdle(); }

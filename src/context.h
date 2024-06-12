@@ -28,10 +28,9 @@ struct VulkanFunctions
 
 struct SubmissionQueueElement
 {
-	CommandBuffer cmd;
-	vk::Semaphore waitSemaphore;
-	vk::Semaphore signalSemaphore;
-	vk::Fence     fence;
+	CommandBuffer        cmd;
+	Array<vk::Semaphore> signalSemaphores;
+	vk::Fence            fence;
 
 	SubmissionQueueElement *prev{nullptr};
 	SubmissionQueueElement *next{nullptr};
@@ -50,11 +49,10 @@ struct Device
 	void initAllocator();
 	void setupDebugCallback();
 
-	bool submit(const SubmissionQueueElement &element);
+	void submit(const SubmissionQueueElement &element);
 
 	void setupDevice(Array<String> const &deviceExtension);
 	void reset();
-	void resize();
 	void waitIdle() const;
 
 	vk::BufferImageCopy copyImageRegion(vk::CommandBuffer cmd,

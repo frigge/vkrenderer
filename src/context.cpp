@@ -415,16 +415,7 @@ void Device::reset()
 	}
 }
 
-void Device::resize()
-{
-	reset();
-	for (uint32_t i = 0; i < swapchains.size(); ++i) {
-		auto &swapchain = swapchains[i];
-		swapchain.setup(*this, i);
-	}
-}
-
-bool Device::submit(const SubmissionQueueElement &element)
+void Device::submit(const SubmissionQueueElement &element)
 {
 	vk::SubmitInfo         submitInfo;
 	vk::PipelineStageFlags waitStages =
@@ -432,15 +423,11 @@ bool Device::submit(const SubmissionQueueElement &element)
 
 	submitInfo.setCommandBufferCount(1)
 	    .setPCommandBuffers(&element.cmd.cmd)
-	    // .setWaitSemaphoreCount(1)
-	    // .setPWaitSemaphores(&element.waitSemaphore)
 	    .setPWaitDstStageMask(&waitStages)
-	    .setSignalSemaphoreCount(1)
-	    .setPSignalSemaphores(&element.signalSemaphore);
+	    .setSignalSemaphoreCount(swapchains.size())
+	    .setPSignalSemaphores(element.signalSemaphores.begin());
 
-	return vkQueueSubmit(
-	           graphicsQueue, 1, (VkSubmitInfo *)&submitInfo, element.fence) ==
-	       VK_SUCCESS;
+	vkQueueSubmit(graphicsQueue, 1, (VkSubmitInfo *)&submitInfo, element.fence);
 }
 
 void Device::setupDescriptorPool()
