@@ -283,10 +283,9 @@ void AccelerationStructureNode::buildAccelerationStructure(
 
 void AccelerationStructureNode::updateTransformations(uint32_t objIdx)
 {
-	auto &assetNode = graph->assetNodes[asset];
+	auto &assetNode          = graph->assetNodes[asset];
 	auto &instanceDataBuffer = graph->bufferNodes[instanceDataIdx];
-	auto & transformBuffer =
-	    graph->bufferNodes[transformationsIdx].getBuffer();
+	auto &transformBuffer = graph->bufferNodes[transformationsIdx].getBuffer();
 	{
 		BufferMapper mapper(stagingBuffer);
 		auto *       instanceData = (VkGeometryInstanceNV *)mapper.data;
