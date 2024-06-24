@@ -77,7 +77,6 @@ struct Device
 	vk::Instance instance;
 
 	vk::DispatchLoaderDynamic  dldi;
-	vk::DebugUtilsMessengerEXT debugMessenger;
 
 	Array<vk::SurfaceKHR> surfaces;
 
@@ -93,8 +92,6 @@ struct Device
 	vk::Queue graphicsQueue;
 	vk::Queue computeQueue;
 	vk::Queue presentQueue;
-
-	vk::ApplicationInfo appInfo;
 
 	SimpleVulkanAllocator   simple_allocator;
 	CudaAccessibleAllocator cuda_accessible_allocator;

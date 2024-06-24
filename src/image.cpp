@@ -49,7 +49,7 @@ Image::Image(VmaAllocator         allocator,
 	                          &allocation,
 	                          &allocInfo);
 
-	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)));
+	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)).c_str());
 }
 
 Image::~Image()

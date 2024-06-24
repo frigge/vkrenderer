@@ -130,28 +130,36 @@ void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
 	}
 }
 
-vk::Instance create_instance(vk::ApplicationInfo &appInfo,
-                             Array<const char *> &layers,
+vk::Instance create_instance( Array<const char *> &layers,
                              Array<String>       &wanted_extensions)
 {
+	dbreached;
 	Array<const char *> extensions;
 	hashset<String>     supportedInstanceExtensions;
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
+        dbreached;
 
 #ifdef DEBUG
 	enableInstanceExtension(
 	    supportedInstanceExtensions, extensions, "VK_EXT_debug_utils");
 #endif
 
+        dbreached;
 	enableInstanceExtension(supportedInstanceExtensions,
 	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
+        dbreached;
 
 	for (String const &cur : wanted_extensions) {
 		enableInstanceExtension(
 		    supportedInstanceExtensions, extensions, cur.begin());
 	}
+        dbreached;
 
+	vk::ApplicationInfo appInfo;
+	appInfo.setPApplicationName("mtstudio")
+	    .setPEngineName("mtstudio")
+	    .setApiVersion(VKAPIVERSION);
 	VkInstanceCreateInfo instanceCreateInfo;
 	instanceCreateInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 	instanceCreateInfo.pNext = nullptr;
@@ -200,10 +208,7 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 Device::Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx) :
     defaultDeviceIdx(preferredDeviceIdx)
 {
-	appInfo.setPApplicationName("mtstudio")
-	    .setPEngineName("mtstudio")
-	    .setApiVersion(VKAPIVERSION);
-	instance = create_instance(appInfo, layers, instanceExtensions);
+	instance = create_instance(layers, instanceExtensions);
 
 	physicalDevice = findPhysicalDevice(instance, defaultDeviceIdx);
     deviceProperties = physicalDevice.getProperties();
@@ -213,10 +218,6 @@ Device::~Device()
 {
 	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
 	reset();
-
-#ifdef DEBUG
-	instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
-#endif
 
 	vmaDestroyAllocator(vma_allocator);
 
@@ -234,15 +235,21 @@ Device::~Device()
 
 void Device::finishLogicalCreation(Array<String> const &deviceExtensions)
 {
+    dbreached;
 	setupDevice(deviceExtensions);
+    dbreached;
 	dldi.init(instance, dev);
+    dbreached;
 	initAllocator();
+    dbreached;
 	setupCommandPool();
+    dbreached;
 }
 
 void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
+    dbreached;
 
 	formatProperties.insert(
 	    VK_FORMAT_R8G8B8A8_UNORM,
@@ -283,6 +290,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 	formatProperties.insert(
 	    VK_FORMAT_R32G32B32A32_SFLOAT,
 	    physicalDevice.getFormatProperties(vk::Format::eR32G32B32A32Sfloat));
+    dbreached;
 
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
 	float                     queuePriority   = 1.0f;
@@ -307,6 +315,7 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_NV_mesh_shader");
+    dbreached;
 #if defined(MT_WITH_CUDA)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
@@ -328,38 +337,76 @@ void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
 #endif
 #endif
 
-	for (String const &curExt : wantedDeviceExtensions) {
+    dbreached;
+	for (const String &curExt : wantedDeviceExtensions) {
 		enableDeviceExtension(
 		    supportedDeviceExtensions, enabledDeviceExtensions, curExt.begin());
 	}
+    dbreached;
 
 	vk::DeviceCreateInfo createInfo = {};
-	auto features =
-	    physicalDevice
-	        .getFeatures2<vk::PhysicalDeviceFeatures2,
-	                      vk::PhysicalDeviceBufferDeviceAddressFeatures,
-	                      vk::PhysicalDeviceDescriptorIndexingFeatures,
-	                      vk::PhysicalDevice8BitStorageFeatures,
-	                      vk::PhysicalDeviceAccelerationStructureFeaturesKHR,
-	                      // vk::PhysicalDevice8BitStorageFeaturesKHR,
-	                      vk::PhysicalDeviceMeshShaderFeaturesNV>();
+
+    VkPhysicalDeviceFeatures2 features2 = {};
+    features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    VkPhysicalDeviceBufferDeviceAddressFeatures bufferaddr = {};
+    bufferaddr.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
+    features2.pNext = &bufferaddr;
+    VkPhysicalDeviceDescriptorIndexingFeatures descindexing = {};
+    descindexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
+    bufferaddr.pNext = &descindexing;
+    VkPhysicalDevice8BitStorageFeatures bitstorage = {};
+    bitstorage.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
+    descindexing.pNext = &bitstorage;
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR accelStruct = {};
+    accelStruct.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    bitstorage.pNext = &accelStruct;
+    VkPhysicalDeviceMeshShaderFeaturesNV meshShader = {};
+    meshShader.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
+    accelStruct.pNext = &meshShader;
 
 	//just enable everything
-	std::get<0>(features).features = physicalDevice.getFeatures();
-	createInfo.setPNext(&std::get<0>(features));
+    vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
+    createInfo.setPNext(&features2);
+
+	// auto features =
+	//     physicalDevice
+	//         .getFeatures2<vk::PhysicalDeviceFeatures2,
+	//                       vk::PhysicalDeviceBufferDeviceAddressFeatures,
+	//                       vk::PhysicalDeviceDescriptorIndexingFeatures,
+	//                       vk::PhysicalDevice8BitStorageFeatures,
+	//                       vk::PhysicalDeviceAccelerationStructureFeaturesKHR,
+	//                       // vk::PhysicalDevice8BitStorageFeaturesKHR,
+	//                       vk::PhysicalDeviceMeshShaderFeaturesNV>();
+	//
+	// std::get<0>(features).features = physicalDevice.getFeatures();
+	// createInfo.setPNext(&std::get<0>(features));
 
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	createInfo.enabledExtensionCount = uint32_t(enabledDeviceExtensions.size());
-	createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
+	dbout(enabledDeviceExtensions);
+	dbout(layers);
+	if (!enabledDeviceExtensions.empty()) {
+		createInfo.enabledExtensionCount =
+		    uint32_t(enabledDeviceExtensions.size());
+		createInfo.ppEnabledExtensionNames = enabledDeviceExtensions.begin();
+	}
 
-	createInfo.enabledLayerCount   = static_cast<uint32_t>(layers.size());
-	createInfo.ppEnabledLayerNames = layers.begin();
+	if (!layers.empty()) {
+		createInfo.enabledLayerCount   = uint32_t(layers.size());
+		createInfo.ppEnabledLayerNames = layers.begin();
+	}
 
-	dev = physicalDevice.createDevice(createInfo).value;
+	dbreached;
+	auto res = vkCreateDevice((VkPhysicalDevice)physicalDevice,
+	                          (VkDeviceCreateInfo *)&createInfo,
+	                          nullptr,
+	                          (VkDevice *)&dev);
+	// dev = physicalDevice.createDevice(createInfo).value;
+	dbreached;
 
 	graphicsQueue = dev.getQueue(0, queueFamily);
+    dbreached;
 	presentQueue  = graphicsQueue;
 }
 
