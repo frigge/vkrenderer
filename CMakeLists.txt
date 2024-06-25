@@ -5,15 +5,6 @@ project(vkrenderer)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# /MP option only makes sense if compiler is msvc
-# Thus https://stackoverflow.com/a/33859728
-add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/MP>)
-# should actually be std library query, but oh well
-add_compile_options($<$<CXX_COMPILER_ID:MSVC>:-DNOMINMAX>)
-add_compile_options($<$<CXX_COMPILER_ID:MSVC>:-DWIN32_LEAN_AND_MEAN>)
-# https://stackoverflow.com/a/51190178
-add_compile_options($<$<CONFIG:DEBUG>:-DDEBUG>)
-
 if (WIN32)
 	find_package(glm QUIET)
 endif()
@@ -64,13 +55,18 @@ else ()
 endif()
 
 add_library(vkr STATIC ${files} ${tracy_files})
+# /MP option only makes sense if compiler is msvc
+# Thus https://stackoverflow.com/a/33859728
+target_compile_options(vkr PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/MP>)
+# should actually be std library query, but oh well
+target_compile_options(vkr PUBLIC $<$<CXX_COMPILER_ID:MSVC>:-DNOMINMAX>)
+target_compile_options(vkr PUBLIC $<$<CXX_COMPILER_ID:MSVC>:-DWIN32_LEAN_AND_MEAN>)
+# https://stackoverflow.com/a/51190178
+target_compile_options(vkr PUBLIC $<$<CONFIG:Debug>:-DDEBUG>)
+target_compile_options(vkr PUBLIC $<$<CONFIG:Release>:-DNDEBUG>)
 
-if (EXCLUSIVE_EXPERIMENT)
-  target_compile_definitions(vkr PRIVATE -DEXCLUSIVE_EXPERIMENT)
-else()
-  target_compile_definitions(vkr PRIVATE -DVKR_LIB)
-  set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
-endif()
+target_compile_definitions(vkr PRIVATE -DVKR_LIB)
+set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 if (WIN32)
   if (${glm_FOUND})
