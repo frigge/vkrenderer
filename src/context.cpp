@@ -130,31 +130,33 @@ void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
 	}
 }
 
-vk::Instance create_instance( Array<const char *> &layers,
-                             Array<String>       &wanted_extensions)
+vk::Instance create_instance(const Array<const char *> &layers,
+                             const Array<const char *> &wanted_extensions)
 {
 	dbreached;
 	Array<const char *> extensions;
 	hashset<String>     supportedInstanceExtensions;
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
-        dbreached;
+	dbreached;
 
 #ifdef DEBUG
 	enableInstanceExtension(
 	    supportedInstanceExtensions, extensions, "VK_EXT_debug_utils");
 #endif
 
-        dbreached;
+	dbreached;
 	enableInstanceExtension(supportedInstanceExtensions,
 	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
-        dbreached;
+	dbreached;
 
-	for (String const &cur : wanted_extensions) {
-		enableInstanceExtension(
-		    supportedInstanceExtensions, extensions, cur.begin());
+	for (const char * cur: wanted_extensions) {
+		enableInstanceExtension(supportedInstanceExtensions, extensions, cur);
 	}
-        dbreached;
+	dbreached;
+
+    dbout(layers);
+    dbout(extensions);
 
 	vk::ApplicationInfo appInfo;
 	appInfo.setPApplicationName("mtstudio")
@@ -205,13 +207,16 @@ void findSupportedDeviceExtensions(hashset<String>   &extensions,
 
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-Device::Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx) :
+Device::Device(const Array<const char *> &instanceExtensions,
+               uint32_t                   preferredDeviceIdx) :
     defaultDeviceIdx(preferredDeviceIdx)
 {
 	instance = create_instance(layers, instanceExtensions);
 
 	physicalDevice = findPhysicalDevice(instance, defaultDeviceIdx);
-    deviceProperties = physicalDevice.getProperties();
+	dbout(surfaces);
+
+	deviceProperties = physicalDevice.getProperties();
 }
 
 Device::~Device()
@@ -233,7 +238,7 @@ Device::~Device()
 	vkDestroyInstance((VkInstance)instance, nullptr);
 }
 
-void Device::finishLogicalCreation(Array<String> const &deviceExtensions)
+void Device::finishLogicalCreation(const Array<const char*> &deviceExtensions)
 {
     dbreached;
 	setupDevice(deviceExtensions);
@@ -246,7 +251,7 @@ void Device::finishLogicalCreation(Array<String> const &deviceExtensions)
     dbreached;
 }
 
-void Device::setupDevice(Array<String> const &wantedDeviceExtensions)
+void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
     dbreached;

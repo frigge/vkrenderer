@@ -6,8 +6,9 @@
 #include "swapchain.h"
 #include "vulkan_include.h"
 
-typedef bool (*get_device_extensions_fn)(vk::PhysicalDevice physicalDevice,
-                                         Array<String> &deviceExtensionsOut);
+typedef bool (*get_device_extensions_fn)(
+    vk::PhysicalDevice   physicalDevice,
+    Array<const char *> &deviceExtensionsOut);
 
 struct Device;
 
@@ -38,12 +39,13 @@ struct SubmissionQueueElement
 
 struct Device
 {
-	Device(Array<String> &instanceExtensions, uint32_t preferredDeviceIdx);
+	Device(const Array<const char *> &instanceExtensions,
+	       uint32_t                   preferredDeviceIdx);
 	~Device();
 
 	// needs to be called after desired physical device extensions have been
 	// queried
-	void finishLogicalCreation(Array<String> const &deviceExtensions);
+	void finishLogicalCreation(const Array<const char*> &deviceExtensions);
 
 	void checkAvailableExtensions();
 	void initAllocator();
@@ -51,7 +53,7 @@ struct Device
 
 	void submit(const SubmissionQueueElement &element);
 
-	void setupDevice(Array<String> const &deviceExtension);
+	void setupDevice(const Array<const char*> &deviceExtension);
 	void reset();
 	void waitIdle() const;
 
@@ -74,9 +76,8 @@ struct Device
 	// member data
 	Array<const char *> layers;
 
-	vk::Instance instance;
-
-	vk::DispatchLoaderDynamic  dldi;
+	vk::Instance              instance;
+	vk::DispatchLoaderDynamic dldi;
 
 	Array<vk::SurfaceKHR> surfaces;
 

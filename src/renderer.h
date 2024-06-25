@@ -17,8 +17,8 @@ struct RenderQueueElement
 
 struct Renderer
 {
-	Renderer(Array<String> &instanceExtensions,
-	         uint32_t       preferredDeviceIdx = 0);
+	Renderer(const Array<const char *> &instanceExtensions,
+	         uint32_t                   preferredDeviceIdx = 0);
 	~Renderer();
 
 	void init();

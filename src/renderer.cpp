@@ -1,14 +1,16 @@
 #include <chrono>
+#include "debug_helper.h"
+#include "vulkan_include.h"
 
 #include "renderer.h"
-#include "vulkan_include.h"
 
 int Renderer::MAX_FRAMES_IN_FLIGHT = 2;
 
-Renderer::Renderer(Array<String> &instanceExtensions,
-                   uint32_t       preferredDeviceIdx) :
+Renderer::Renderer(const Array<const char *> &instanceExtensions,
+                   uint32_t                   preferredDeviceIdx) :
     ctx(instanceExtensions, preferredDeviceIdx)
 {
+    dbout(ctx.surfaces);
 }
 
 Renderer::~Renderer()
