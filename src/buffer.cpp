@@ -220,9 +220,8 @@ CommandBuffer::CommandBuffer(vk::Device      device,
 	    .setCommandBufferCount(1);
 
 	{
-		std::vector<vk::CommandBuffer> commandBuffer =
-		    device.allocateCommandBuffers(allocInfo).value;
-		cmd = commandBuffer[0];
+		vkAllocateCommandBuffers(
+		    (VkDevice)device, (VkCommandBufferAllocateInfo *)&allocInfo, (VkCommandBuffer*)&cmd);
 	}
 }
 
