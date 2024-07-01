@@ -18,7 +18,8 @@ inline void cuda_missing() {
 struct HostVisible
 {
 	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
+                                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 };
 
 struct GPUVisible
