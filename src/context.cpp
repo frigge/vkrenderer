@@ -133,30 +133,22 @@ void enableInstanceExtension(const hashset<String> supportedInstanceExtensions,
 vk::Instance create_instance(const Array<const char *> &layers,
                              const Array<const char *> &wanted_extensions)
 {
-	dbreached;
 	Array<const char *> extensions;
 	hashset<String>     supportedInstanceExtensions;
 	findSupportedInstanceExtensions(supportedInstanceExtensions);
-	dbreached;
 
 #ifdef DEBUG
 	enableInstanceExtension(
 	    supportedInstanceExtensions, extensions, "VK_EXT_debug_utils");
 #endif
 
-	dbreached;
 	enableInstanceExtension(supportedInstanceExtensions,
 	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
-	dbreached;
 
 	for (const char * cur: wanted_extensions) {
 		enableInstanceExtension(supportedInstanceExtensions, extensions, cur);
 	}
-	dbreached;
-
-    dbout(layers);
-    dbout(extensions);
 
 	vk::ApplicationInfo appInfo;
 	appInfo.setPApplicationName("mtstudio")
@@ -214,7 +206,6 @@ Device::Device(const Array<const char *> &instanceExtensions,
 	instance = create_instance(layers, instanceExtensions);
 
 	physicalDevice = findPhysicalDevice(instance, defaultDeviceIdx);
-	dbout(surfaces);
 
 	deviceProperties = physicalDevice.getProperties();
 }
@@ -240,21 +231,15 @@ Device::~Device()
 
 void Device::finishLogicalCreation(const Array<const char*> &deviceExtensions)
 {
-    dbreached;
 	setupDevice(deviceExtensions);
-    dbreached;
 	dldi.init(instance, dev);
-    dbreached;
 	initAllocator();
-    dbreached;
 	setupCommandPool();
-    dbreached;
 }
 
 void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
-    dbreached;
 
 	formatProperties.insert(
 	    VK_FORMAT_R8G8B8A8_UNORM,
@@ -295,7 +280,6 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 	formatProperties.insert(
 	    VK_FORMAT_R32G32B32A32_SFLOAT,
 	    physicalDevice.getFormatProperties(vk::Format::eR32G32B32A32Sfloat));
-    dbreached;
 
 	vk::DeviceQueueCreateInfo queueCreateInfo = {};
 	float                     queuePriority   = 1.0f;
@@ -320,7 +304,6 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_NV_mesh_shader");
-    dbreached;
 #if defined(MT_WITH_CUDA)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
@@ -342,12 +325,10 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 #endif
 #endif
 
-    dbreached;
 	for (const String &curExt : wantedDeviceExtensions) {
 		enableDeviceExtension(
 		    supportedDeviceExtensions, enabledDeviceExtensions, curExt.begin());
 	}
-    dbreached;
 
 	vk::DeviceCreateInfo createInfo = {};
 
@@ -389,8 +370,6 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 	createInfo.setPQueueCreateInfos(&queueCreateInfo);
 	createInfo.setQueueCreateInfoCount(1);
 
-	dbout(enabledDeviceExtensions);
-	dbout(layers);
 	if (!enabledDeviceExtensions.empty()) {
 		createInfo.enabledExtensionCount =
 		    uint32_t(enabledDeviceExtensions.size());
@@ -402,16 +381,13 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 		createInfo.ppEnabledLayerNames = layers.begin();
 	}
 
-	dbreached;
 	auto res = vkCreateDevice((VkPhysicalDevice)physicalDevice,
 	                          (VkDeviceCreateInfo *)&createInfo,
 	                          nullptr,
 	                          (VkDevice *)&dev);
 	// dev = physicalDevice.createDevice(createInfo).value;
-	dbreached;
 
 	graphicsQueue = dev.getQueue(0, queueFamily);
-    dbreached;
 	presentQueue  = graphicsQueue;
 }
 
