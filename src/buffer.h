@@ -40,8 +40,7 @@ struct Buffer
 	Buffer(Allocation         &&allocation,
 	       size_t               size,
 	       vk::BufferUsageFlags usage,
-	       VkFlags              memoryProperties,
-	       bool                 external = false)
+	       VkFlags              memoryProperties)
 	{
 		ref.size = size;
 		info.setSize(size).setUsage(usage).setSharingMode(

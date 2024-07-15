@@ -871,14 +871,12 @@ void BufferNode::createBufferPerSwapchainImage(Renderer *renderer)
 			    CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 			    size,
 			    vk::BufferUsageFlags(usage),
-			    memoryProperties,
-			    true));
+			    memoryProperties));
 		} else {
 			buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 			                   size,
 			                   vk::BufferUsageFlags(usage),
-			                   memoryProperties,
-			                   true));
+			                   memoryProperties));
 		}
 #ifdef DEBUG
 		vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
@@ -900,6 +898,7 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 	if (!usage) {
 		fprintf(
 		    stdout, "INFO: usage of BufferNode \"%s\" is 0\n", name.begin());
+        return;
 	}
 	if (usage && !size) {
 		fprintf(stdout,
@@ -931,14 +930,12 @@ void BufferNode::create(Graph *graph, Renderer *renderer)
 		    Buffer(CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
 		           size,
 		           vk::BufferUsageFlags(usage),
-		           memoryProperties,
-		           true));
+		           memoryProperties));
 	} else {
 		buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
 		                   size,
 		                   vk::BufferUsageFlags(usage),
-		                   memoryProperties,
-		                   true));
+		                   memoryProperties));
 	}
 
 #ifdef DEBUG
