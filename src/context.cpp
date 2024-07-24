@@ -431,6 +431,7 @@ void Device::waitIdle() const
 
 	if (err) {
 		fprintf(stderr, "ERROR: %s\n", err);
+		assert(false);
 		exit(EXIT_FAILURE);
 	}
 }
