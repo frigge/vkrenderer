@@ -1292,9 +1292,7 @@ Pipeline* PipelineNode::getPipeline()
 	return nullptr;
 }
 
-void PipelineNode::bindDescriptorSets(Graph *            graph,
-                                      Renderer *         renderer,
-                                      vk::CommandBuffer  cmd)
+void PipelineNode::bindDescriptorSets(vk::CommandBuffer  cmd)
 {
 	auto *pipeline = getPipeline();
 	for (size_t i = 0; i < descriptorSets.size(); ++i) {

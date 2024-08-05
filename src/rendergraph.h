@@ -280,9 +280,7 @@ struct PipelineNode : Node
 
 	void create(Graph *graph, Renderer *renderer);
 
-	void bindDescriptorSets(Graph            *graph,
-	                        Renderer         *renderer,
-	                        vk::CommandBuffer cmd);
+	void bindDescriptorSets(vk::CommandBuffer cmd);
 
 	void executePreTransitions(Graph            *graph,
 	                           Renderer         *renderer,

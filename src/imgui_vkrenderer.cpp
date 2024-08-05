@@ -198,7 +198,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 	pipeline.bind(cmd);
 	imguiAssetNode.bindAttributes(&graph, &renderer, cmd);
 
-	pipelineNode.bindDescriptorSets(&graph, &renderer, cmd);
+	pipelineNode.bindDescriptorSets(cmd);
 
 	for (int n = 0; n < draw_data->CmdListsCount; n++) {
 		const ImDrawList *cmd_list = draw_data->CmdLists[n];
