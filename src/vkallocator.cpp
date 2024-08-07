@@ -559,13 +559,18 @@ void VmaBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	//                 &allocation,
 	//                 &allocInfo);
 
-	vmaCreateBufferWithAlignment(allocator,
+	VkResult res = vmaCreateBufferWithAlignment(allocator,
 	                             reinterpret_cast<VkBufferCreateInfo *>(&info),
 	                             &allocCreateInfo,
 	                             64,
 	                             reinterpret_cast<VkBuffer *>(pBufferOut),
 	                             &allocation,
 	                             &allocInfo);
+	if (res != VK_SUCCESS) {
+		fprintf(stderr, "ERROR: could not allocate buffer\n");
+		assert(false);
+		exit(EXIT_FAILURE);
+	}
 }
 
 void VmaBufferAllocation::destroy(vk::Buffer buffer)

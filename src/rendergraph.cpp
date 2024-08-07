@@ -839,7 +839,7 @@ float human_readable_bytes(size_t size)
 
 const char* human_readable_byte_unit(size_t size)
 {
-	int unit = int(log10(size)) / 3;
+	int unit = int(log2(size)) / 10;
 	switch(unit) {
 	case 0: return "B";
 	case 1: return "KB";
