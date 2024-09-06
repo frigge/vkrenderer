@@ -17,7 +17,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 	Buffer stagingBuffer(VmaBufferAllocation{allocator},
 	                     tx.size(),
 	                     vk::BufferUsageFlagBits::eTransferSrc,
-	                     HostVisible::flags);
+	                     HostLocated::flags);
 
 	{
 		BufferMapper mapper(stagingBuffer);

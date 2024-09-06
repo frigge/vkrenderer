@@ -15,6 +15,12 @@ inline void cuda_missing() {
 	exit(EXIT_FAILURE);
 }
 
+struct HostLocated
+{
+	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+	                             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+};
+
 struct HostVisible
 {
 	static const VkFlags flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
