@@ -146,7 +146,7 @@ vk::Instance create_instance(const Array<const char *> &layers,
 	                        extensions,
 	                        "VK_KHR_get_physical_device_properties2");
 
-	for (const char * cur: wanted_extensions) {
+	for (const char *cur : wanted_extensions) {
 		enableInstanceExtension(supportedInstanceExtensions, extensions, cur);
 	}
 
@@ -217,9 +217,10 @@ Device::~Device()
 
 	vmaDestroyAllocator(vma_allocator);
 
-	for (uint32_t i = surfaces.size()-1; i >= 0; ++i) {
+	for (uint32_t i = surfaces.size() - 1; i >= 0; ++i) {
 		vk::SurfaceKHR &surface = surfaces[i];
-		vkDestroySurfaceKHR((VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
+		vkDestroySurfaceKHR(
+		    (VkInstance)instance, (VkSurfaceKHR)surface, nullptr);
 		surfaces.remove(i);
 	}
 	vkDestroyDescriptorPool(
@@ -229,7 +230,7 @@ Device::~Device()
 	vkDestroyInstance((VkInstance)instance, nullptr);
 }
 
-void Device::finishLogicalCreation(const Array<const char*> &deviceExtensions)
+void Device::finishLogicalCreation(const Array<const char *> &deviceExtensions)
 {
 	setupDevice(deviceExtensions);
 	dldi.init(instance, dev);
@@ -237,7 +238,7 @@ void Device::finishLogicalCreation(const Array<const char*> &deviceExtensions)
 	setupCommandPool();
 }
 
-void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
+void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
 
@@ -295,6 +296,15 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_NV_ray_tracing");
+	// enableDeviceExtension(supportedDeviceExtensions,
+	//                       enabledDeviceExtensions,
+	//                       "VK_KHR_raytracing");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_acceleration_structure");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_deferred_host_operations");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_shader_draw_parameters");
@@ -332,27 +342,31 @@ void Device::setupDevice(const Array<const char*> &wantedDeviceExtensions)
 
 	vk::DeviceCreateInfo createInfo = {};
 
-    VkPhysicalDeviceFeatures2 features2 = {};
-    features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    VkPhysicalDeviceBufferDeviceAddressFeatures bufferaddr = {};
-    bufferaddr.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
-    features2.pNext = &bufferaddr;
-    VkPhysicalDeviceDescriptorIndexingFeatures descindexing = {};
-    descindexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
-    bufferaddr.pNext = &descindexing;
-    VkPhysicalDevice8BitStorageFeatures bitstorage = {};
-    bitstorage.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
-    descindexing.pNext = &bitstorage;
-    VkPhysicalDeviceAccelerationStructureFeaturesKHR accelStruct = {};
-    accelStruct.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
-    bitstorage.pNext = &accelStruct;
-    VkPhysicalDeviceMeshShaderFeaturesNV meshShader = {};
-    meshShader.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
-    accelStruct.pNext = &meshShader;
+	VkPhysicalDeviceFeatures2 features2 = {};
+	features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+	VkPhysicalDeviceBufferDeviceAddressFeatures bufferaddr = {};
+	bufferaddr.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
+	features2.pNext                                         = &bufferaddr;
+	VkPhysicalDeviceDescriptorIndexingFeatures descindexing = {};
+	descindexing.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
+	bufferaddr.pNext                               = &descindexing;
+	VkPhysicalDevice8BitStorageFeatures bitstorage = {};
+	bitstorage.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
+	descindexing.pNext                                           = &bitstorage;
+	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelStruct = {};
+	accelStruct.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+	bitstorage.pNext                                = &accelStruct;
+	VkPhysicalDeviceMeshShaderFeaturesNV meshShader = {};
+	meshShader.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
+	accelStruct.pNext = &meshShader;
 
-	//just enable everything
-    vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
-    createInfo.setPNext(&features2);
+	// just enable everything
+	vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
+	createInfo.setPNext(&features2);
 
 	// auto features =
 	//     physicalDevice
@@ -439,9 +453,7 @@ void Device::waitIdle() const
 void Device::reset()
 {
 	waitIdle();
-	for (auto &swapchain: swapchains) {
-		swapchain.reset(*this);
-	}
+	for (auto &swapchain : swapchains) { swapchain.reset(*this); }
 }
 
 void Device::submit(const SubmissionQueueElement &element)
