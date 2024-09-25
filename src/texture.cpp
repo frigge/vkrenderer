@@ -156,6 +156,9 @@ struct TextureUncompressed : public Texture
 		case VK_FORMAT_R8G8B8A8_SNORM:
 			s *= sizeof(char) * 4;
 			break;
+		case VK_FORMAT_R8G8B8_UNORM:
+			s *= sizeof(char) * 3;
+			break;
 		case VK_FORMAT_R8G8B8A8_UNORM:
 			s *= sizeof(char) * 4;
 			break;
