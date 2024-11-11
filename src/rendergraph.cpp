@@ -26,7 +26,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
 
 	OneShotCommandBuffer cmd{renderer->ctx.dev,
 	                         renderer->ctx.commandPool,
-	                         renderer->ctx.graphicsQueue};
+	                         renderer->ctx.queue.queue};
 
 	auto transition = defaultTransition();
 	transition.newLayout = vk::ImageLayout::eTransferDstOptimal;
@@ -73,7 +73,7 @@ void RenderGraph::downloadTexture(Renderer *renderer,
 	{
 		OneShotCommandBuffer cmd{renderer->ctx.dev,
 		                         renderer->ctx.commandPool,
-		                         renderer->ctx.graphicsQueue};
+		                         renderer->ctx.queue.queue};
 
 		auto prev_layout     = img.layout;
 		auto transition      = defaultTransition();
@@ -316,7 +316,7 @@ void AccelerationStructureNode::updateTransformations(uint32_t objIdx)
 	{
 		OneShotCommandBuffer cmd{renderer->ctx.dev,
 		                         renderer->ctx.commandPool,
-		                         renderer->ctx.graphicsQueue};
+		                         renderer->ctx.queue.queue};
 
 		cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
 		                   instanceDataBuffer.getBuffer().ref.vkbuffer,
@@ -728,7 +728,7 @@ void ImageNode::createArrayElement(Graph *                 graph,
 	    if (setLayout) {
 			OneShotCommandBuffer cmd{renderer->ctx.dev,
 			                         renderer->ctx.commandPool,
-			                         renderer->ctx.graphicsQueue};
+			                         renderer->ctx.queue.queue};
 
 			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
 			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&

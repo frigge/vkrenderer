@@ -178,7 +178,6 @@ struct CommandBuffer
 	CommandBuffer(
 	    vk::Device             device,
 	    vk::CommandPool        pool,
-	    vk::Queue              queue,
 	    vk::CommandBufferLevel level = vk::CommandBufferLevel::ePrimary);
 	~CommandBuffer();
 
@@ -192,12 +191,12 @@ struct CommandBuffer
 	               vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 
 	void end();
-	void submit(vk::Fence fence = nullptr);
+	void submit(vk::Queue queue);
 
 	vk::Device        device;
 	vk::CommandPool   pool;
 	vk::CommandBuffer cmd;
-	vk::Queue         queue;
+	vk::Fence         fence       = nullptr;
 	bool              initialized = false;
 };
 
@@ -207,4 +206,6 @@ struct OneShotCommandBuffer : CommandBuffer
 	                     vk::CommandPool pool,
 	                     vk::Queue       queue);
 	~OneShotCommandBuffer();
+
+	vk::Queue queue;
 };

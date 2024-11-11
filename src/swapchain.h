@@ -3,8 +3,10 @@
 struct Device;
 struct Swapchain
 {
-	void reset(Device &device);
-	void setup(Device &device, uint32_t surface_idx);
+	void reset();
+	void destroy();
+
+	void setup(Device &ctx, uint32_t surface_idx);
 	bool checkSupport(vk::PhysicalDevice physicalDevice,
 	                  vk::SurfaceKHR     surface);
 
@@ -18,6 +20,11 @@ struct Swapchain
 	vk::SurfaceFormatKHR getFormat();
 	vk::PresentModeKHR getPresentMode();
 
+	uint32_t nextImage();
+	void     waitForImage();
+
+	vk::Device                 device;
+	vk::Fence                  fence;
 	Array<vk::Image>           images;
 	Array<vk::UniqueImageView> views;
 	vk::UniqueSwapchainKHR     swapchain;

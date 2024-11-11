@@ -3,11 +3,45 @@
 
 #include "swapchain.h"
 
-void Swapchain::reset(Device &device)
+void Swapchain::destroy()
+{
+	CHECK_VK_ERROR(device.waitForFences({fence}, VK_TRUE, 1e9));
+	vkDestroyFence((VkDevice)device, (VkFence)fence, nullptr);
+}
+
+void Swapchain::reset()
 {
 	swapchain.reset();
 	images.clear();
 	views.clear();
+}
+
+
+
+uint32_t Swapchain::nextImage()
+{
+	uint32_t idx = device
+	                   .acquireNextImageKHR(
+	                       *swapchain, ~0ull, VK_NULL_HANDLE, fence)
+	                   .value;
+
+	return idx;
+}
+
+void Swapchain::waitForImage()
+{
+	VkResult res;
+	while ((res = vkWaitForFences(
+	            device, 1, (VkFence *)&fence, VK_TRUE, 1e10)) != VK_SUCCESS) {
+		if (res == VK_ERROR_DEVICE_LOST) {
+			fprintf(stderr,
+			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+	}
+
+	device.resetFences({fence});
 }
 
 bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,
@@ -70,9 +104,10 @@ vk::PresentModeKHR Swapchain::getPresentMode()
 }
 
 
-void Swapchain::setup(Device &device, uint32_t surface_idx)
+void Swapchain::setup(Device &ctx, uint32_t surface_idx)
 {
-	if (!checkSupport(device.physicalDevice, device.surfaces[surface_idx])) {
+	device = ctx.dev;
+	if (!checkSupport(ctx.physicalDevice, ctx.surfaces[surface_idx])) {
 		fprintf(stderr, "no swapchain support\n");
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -97,7 +132,7 @@ void Swapchain::setup(Device &device, uint32_t surface_idx)
 	}
 
 	vk::SwapchainCreateInfoKHR createInfo;
-	createInfo.setSurface(device.surfaces[surface_idx])
+	createInfo.setSurface(ctx.surfaces[surface_idx])
 	    .setMinImageCount(imageCount)
 	    .setImageFormat(format.format)
 	    .setImageColorSpace(format.colorSpace)
@@ -110,19 +145,19 @@ void Swapchain::setup(Device &device, uint32_t surface_idx)
 	    .setPresentMode(presentMode)
 	    .setClipped(VK_TRUE);
 
-	if (!device.physicalDevice.getSurfaceSupportKHR(device.queueFamily, device.surfaces[surface_idx]).value) {
+	if (!ctx.physicalDevice.getSurfaceSupportKHR(ctx.queueFamily, ctx.surfaces[surface_idx]).value) {
 		fprintf(stderr, "getSurfaceSupportKHR failed\n");
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
 
-	swapchain = device.dev.createSwapchainKHRUnique(createInfo).value;
-	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	swapchain = ctx.dev.createSwapchainKHRUnique(createInfo).value;
+	vkGetSwapchainImagesKHR((VkDevice)ctx.dev,
 	                        (VkSwapchainKHR)*swapchain,
 	                        &imageCount,
 	                        nullptr);
 	images.resize(imageCount);
-	vkGetSwapchainImagesKHR((VkDevice)device.dev,
+	vkGetSwapchainImagesKHR((VkDevice)ctx.dev,
 	                        (VkSwapchainKHR)*swapchain,
 	                        &imageCount,
 	                        (VkImage *)images.begin());
@@ -137,6 +172,14 @@ void Swapchain::setup(Device &device, uint32_t surface_idx)
 		    .setFormat(format.format)
 		    .setSubresourceRange({vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
 
-		views.add(device.dev.createImageViewUnique(createInfo).value);
+		views.add(ctx.dev.createImageViewUnique(createInfo).value);
 	}
+
+	VkFenceCreateInfo fenceCreateInfo = {};
+	fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+	fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+	vkCreateFence((VkDevice)ctx.dev,
+	              &fenceCreateInfo,
+	              nullptr,
+	              (VkFence *)&fence);
 }

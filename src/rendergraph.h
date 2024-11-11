@@ -214,7 +214,7 @@ struct AssetNode : Node
 		{
 			OneShotCommandBuffer cmd{renderer->ctx.dev,
 			                         renderer->ctx.commandPool,
-			                         renderer->ctx.graphicsQueue};
+			                         renderer->ctx.queue.queue};
 			cmd.cmd.copyBuffer(stagingBuffer.ref.vkbuffer,
 			                   buffer.ref.vkbuffer,
 			                   {{0, 0, size}});

@@ -1,4 +1,5 @@
 #pragma once
+// #include <vulkan/vulkan_handles.hpp>
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
@@ -29,7 +30,10 @@ struct VulkanFunctions
 
 struct SubmissionQueueElement
 {
-	CommandBuffer        cmd;
+	CommandBuffer cmd;
+	// we need a signalSemaphore per swapchain because we cannot wait/signal on
+	// and the swapchain present waits on it, since we write to it in the main
+	// command buffer, where it needs to be signaled
 	Array<vk::Semaphore> signalSemaphores;
 	vk::Fence            fence;
 
@@ -37,6 +41,14 @@ struct SubmissionQueueElement
 	SubmissionQueueElement *next{nullptr};
 };
 
+struct GPUQueue
+{
+    void submit(CommandBuffer &cmd);
+    void submit(const SubmissionQueueElement &element);
+    vk::Queue queue;
+};
+
+//This structure is right now used once per frame in flight by the renderer
 struct Device
 {
 	Device(const Array<const char *> &instanceExtensions,
@@ -90,9 +102,7 @@ struct Device
 
 	vk::PhysicalDeviceProperties deviceProperties;
 
-	vk::Queue graphicsQueue;
-	vk::Queue computeQueue;
-	vk::Queue presentQueue;
+	GPUQueue queue;
 
 	SimpleVulkanAllocator   simple_allocator;
 	CudaAccessibleAllocator cuda_accessible_allocator;
@@ -108,3 +118,11 @@ struct Device
 	uint32_t queueFamily;
 	uint32_t defaultDeviceIdx;
 };
+
+void submission_queue_create(vk::Device              dev,
+                             vk::CommandPool         pool,
+                             SubmissionQueueElement &element,
+                             uint32_t                swapchainCnt);
+
+void submission_queue_destroy(vk::Device dev, SubmissionQueueElement &element);
+

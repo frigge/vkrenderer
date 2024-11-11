@@ -67,6 +67,7 @@ target_compile_options(vkr PUBLIC $<$<CONFIG:Release>:-DNDEBUG>)
 
 target_compile_definitions(vkr PRIVATE -DVKR_LIB)
 set_property(TARGET vkr PROPERTY POSITION_INDEPENDENT_CODE ON)
+# set_property(TARGET vkr PROPERTY UNITY_BUILD TRUE)
 
 if (WIN32)
   if (${glm_FOUND})

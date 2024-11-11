@@ -29,10 +29,9 @@ void set_buffer_allocation_helper<CudaAccessibleBufferAllocation>::set(
 	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
 }
 
-
 void BufferRef::memoryBarrier(vk::CommandBuffer      cmd,
-                           vk::PipelineStageFlags srcStages,
-                           vk::PipelineStageFlags dstStages) const
+                              vk::PipelineStageFlags srcStages,
+                              vk::PipelineStageFlags dstStages) const
 {
 	vk::BufferMemoryBarrier barrier;
 	assert(vkbuffer);
@@ -201,18 +200,17 @@ CommandBuffer::CommandBuffer() {}
 CommandBuffer::CommandBuffer(CommandBuffer &&other) :
     device(other.device),
     pool(other.pool),
-    queue(other.queue),
     cmd(other.cmd),
+    fence(other.fence),
     initialized(other.initialized)
 {
 	other.cmd = nullptr;
 }
 
-CommandBuffer::CommandBuffer(vk::Device      device,
-                             vk::CommandPool pool,
-                             vk::Queue       queue,
+CommandBuffer::CommandBuffer(vk::Device             device,
+                             vk::CommandPool        pool,
                              vk::CommandBufferLevel level) :
-    device(device), pool(pool), queue(queue)
+    device(device), pool(pool)
 {
 	vk::CommandBufferAllocateInfo allocInfo;
 	allocInfo.setLevel(level)
@@ -231,9 +229,9 @@ CommandBuffer& CommandBuffer::operator=(CommandBuffer &&other)
 {
 	device      = other.device;
 	pool        = other.pool;
-	queue       = other.queue;
 	cmd         = other.cmd;
 	initialized = other.initialized;
+	fence       = other.fence;
 	other.cmd   = nullptr;
 	return *this;
 }
@@ -256,7 +254,7 @@ void CommandBuffer::end()
 	CHECK_VK_ERROR(cmd.end());
 }
 
-void CommandBuffer::submit(vk::Fence fence)
+void CommandBuffer::submit(vk::Queue queue)
 {
 	vk::SubmitInfo submitInfo;
 	submitInfo.setCommandBufferCount(1).setPCommandBuffers(&cmd);
@@ -271,7 +269,7 @@ void CommandBuffer::reset() {
 OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
                                            vk::CommandPool pool,
                                            vk::Queue       queue) :
-    CommandBuffer(device, pool, queue)
+    CommandBuffer(device, pool), queue(queue)
 {
 	begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
 }
@@ -279,6 +277,6 @@ OneShotCommandBuffer::OneShotCommandBuffer(vk::Device      device,
 OneShotCommandBuffer::~OneShotCommandBuffer()
 {
 	end();
-	submit();
+	submit(queue);
 	CHECK_VK_ERROR(device.waitIdle());
 }

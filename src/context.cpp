@@ -21,6 +21,23 @@
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
 
+void GPUQueue::submit(CommandBuffer &cmd) { cmd.submit(queue); }
+
+void GPUQueue::submit(const SubmissionQueueElement &element)
+{
+	vk::SubmitInfo         submitInfo;
+	vk::PipelineStageFlags waitStages =
+	    vk::PipelineStageFlagBits::eBottomOfPipe;
+
+	submitInfo.setCommandBufferCount(1)
+	    .setPCommandBuffers(&element.cmd.cmd)
+	    .setPWaitDstStageMask(&waitStages)
+	    .setSignalSemaphoreCount(element.signalSemaphores.size())
+	    .setPSignalSemaphores(element.signalSemaphores.begin());
+
+	vkQueueSubmit(queue, 1, (VkSubmitInfo *)&submitInfo, element.fence);
+}
+
 void printQueueFamilyFlags(VkQueueFamilyProperties properties)
 {
 	if (properties.queueFlags & VK_QUEUE_GRAPHICS_BIT) { printf("Graphics, "); }
@@ -213,6 +230,7 @@ Device::Device(const Array<const char *> &instanceExtensions,
 Device::~Device()
 {
 	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
+	for (auto &swapchain : swapchains) { swapchain.destroy(); }
 	reset();
 
 	vmaDestroyAllocator(vma_allocator);
@@ -401,8 +419,7 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	                          (VkDevice *)&dev);
 	// dev = physicalDevice.createDevice(createInfo).value;
 
-	graphicsQueue = dev.getQueue(0, queueFamily);
-	presentQueue  = graphicsQueue;
+	queue.queue = dev.getQueue(0, queueFamily);
 }
 
 void Device::initAllocator()
@@ -453,22 +470,12 @@ void Device::waitIdle() const
 void Device::reset()
 {
 	waitIdle();
-	for (auto &swapchain : swapchains) { swapchain.reset(*this); }
+	for (auto &swapchain : swapchains) { swapchain.reset(); }
 }
 
 void Device::submit(const SubmissionQueueElement &element)
 {
-	vk::SubmitInfo         submitInfo;
-	vk::PipelineStageFlags waitStages =
-	    vk::PipelineStageFlagBits::eBottomOfPipe;
-
-	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&element.cmd.cmd)
-	    .setPWaitDstStageMask(&waitStages)
-	    .setSignalSemaphoreCount(swapchains.size())
-	    .setPSignalSemaphores(element.signalSemaphores.begin());
-
-	vkQueueSubmit(graphicsQueue, 1, (VkSubmitInfo *)&submitInfo, element.fence);
+	queue.submit(element);
 }
 
 void Device::setupDescriptorPool()
@@ -525,3 +532,38 @@ void Device::setupCommandPool()
 	    .setQueueFamilyIndex(queueFamily);
 	commandPool = dev.createCommandPool(poolInfo).value;
 }
+
+void submission_queue_create(vk::Device              dev,
+                             vk::CommandPool         pool,
+                             SubmissionQueueElement &element,
+                             uint32_t                swapchainCnt)
+{
+	VkSemaphoreCreateInfo createInfo = {};
+	createInfo.sType                 = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+	for (uint32_t i = 0; i < swapchainCnt; ++i) {
+		element.signalSemaphores.add({});
+		vkCreateSemaphore((VkDevice)dev,
+		                  &createInfo,
+		                  nullptr,
+		                  (VkSemaphore *)&element.signalSemaphores[i]);
+	}
+	VkFenceCreateInfo fenceCreateInfo = {};
+	fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+	fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+	vkCreateFence((VkDevice)dev,
+	              &fenceCreateInfo,
+	              nullptr,
+	              (VkFence *)&element.fence);
+
+	element.cmd = CommandBuffer(dev, pool);
+}
+
+void submission_queue_destroy(vk::Device dev, SubmissionQueueElement &element)
+{
+	CHECK_VK_ERROR(dev.waitForFences({element.fence}, VK_TRUE, 1e9));
+	vkDestroyFence((VkDevice)dev, (VkFence)element.fence, nullptr);
+	for (vk::Semaphore sem : element.signalSemaphores) {
+		vkDestroySemaphore((VkDevice)dev, (VkSemaphore)sem, nullptr);
+	}
+}
+

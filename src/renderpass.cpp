@@ -72,7 +72,6 @@ void Pass::setupCommandBuffers(Device &device)
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		commandBuffers.add(CommandBuffer(device.dev,
 		                                 device.commandPool,
-		                                 device.graphicsQueue,
 		                                 vk::CommandBufferLevel::eSecondary));
 	}
 }

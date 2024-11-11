@@ -17,20 +17,7 @@ Renderer::~Renderer()
 {
 	waitIdle();
 	for (auto &element : submissionQueueElements) {
-		CHECK_VK_ERROR(ctx.dev.waitForFences({element.fence}, VK_TRUE, 1e9));
-		vkDestroyFence((VkDevice)ctx.dev, (VkFence)element.fence, nullptr);
-		// ctx.dev.destroyFence(element.fence);
-        for (int i = 0; i < ctx.swapchains.size(); ++i) {
-			vkDestroySemaphore((VkDevice)ctx.dev,
-			                   (VkSemaphore)element.signalSemaphores[i],
-			                   nullptr);
-		}
-		// ctx.dev.destroySemaphore(element.waitSemaphore);
-		// ctx.dev.destroySemaphore(element.signalSemaphore);
-	}
-
-	for (auto &fences : inFlightFences) {
-		for (vk::Fence &fence : fences) { ctx.dev.destroyFence(fence); }
+		submission_queue_destroy(ctx.dev, element);
 	}
 }
 
@@ -43,37 +30,12 @@ void Renderer::init()
 	}
 	MAX_FRAMES_IN_FLIGHT = std::min(MAX_FRAMES_IN_FLIGHT, max_image_count);
 
-	inFlightFences.resize(ctx.swapchains.size());
-
 	for (int frame = 0; frame < MAX_FRAMES_IN_FLIGHT; ++frame) {
 		submissionQueueElements.add({});
 		auto &element = submissionQueueElements.last();
 
-		VkSemaphoreCreateInfo createInfo = {};
-		createInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-		for (int i = 0; i < ctx.swapchains.size(); ++i) {
-            element.signalSemaphores.add({});
-			vkCreateSemaphore((VkDevice)ctx.dev,
-			                  &createInfo,
-			                  nullptr,
-			                  (VkSemaphore *)&element.signalSemaphores[i]);
-		}
-		VkFenceCreateInfo fenceCreateInfo = {};
-		fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-		fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
-		vkCreateFence((VkDevice)ctx.dev,
-		              &fenceCreateInfo,
-		              nullptr,
-		              (VkFence *)&element.fence);
-
-		element.cmd =
-		    CommandBuffer(ctx.dev, ctx.commandPool, ctx.graphicsQueue);
-
-		for (uint32_t i = 0; i < ctx.swapchains.size(); ++i) {
-			inFlightFences[i].resize(MAX_FRAMES_IN_FLIGHT);
-			inFlightFences[i][frame] =
-			    ctx.dev.createFence({vk::FenceCreateFlagBits::eSignaled}).value;
-		}
+		submission_queue_create(
+		    ctx.dev, ctx.commandPool, element, ctx.swapchains.size());
 	}
 }
 
@@ -116,10 +78,10 @@ bool Renderer::present(uint32_t i)
 	    .setPSwapchains(&*ctx.swapchains[i].swapchain)
 	    .setPImageIndices(&currentSwapchainImages[i]);
 
-	if (vkQueuePresentKHR(ctx.presentQueue,
+	if (vkQueuePresentKHR(ctx.queue.queue,
 	                      (const VkPresentInfoKHR *)&presentInfo) !=
 	    VK_SUCCESS) {
-		ctx.swapchains[i].reset(ctx);
+		ctx.swapchains[i].reset();
 		ctx.swapchains[i].setup(ctx, i);
 		return false;
 	}
@@ -132,26 +94,8 @@ void Renderer::draw(const RenderQueueElement &queue)
 	executeQueue(cmd, queue);
 	CHECK_VK_ERROR(cmd.end());
 
-	Array<VkFence> frameFences;
-	for (auto &fences : inFlightFences) {
-		frameFences.add(fences[currentFrame]);
-	}
-
-	VkResult res;
-	while ((res = vkWaitForFences(ctx.dev,
-	                              frameFences.size(),
-	                              frameFences.begin(),
-	                              VK_TRUE,
-	                              1e10)) != VK_SUCCESS) {
-		if (res == VK_ERROR_DEVICE_LOST) {
-			fprintf(stderr,
-			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
-			assert(false);
-			exit(EXIT_FAILURE);
-		}
-	}
-
 	auto &element = submissionQueueElements[currentFrame];
+	for (auto &swapchain : ctx.swapchains) { swapchain.waitForImage(); }
 	ctx.submit(element);
 }
 
@@ -183,21 +127,11 @@ void Renderer::waitForLastFrame()
 	}
 
 	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
-	for (uint32_t i = 0; i < inFlightFences.size(); ++i) {
-		ctx.dev.resetFences({inFlightFences[i][currentFrame]});
-	}
 }
 
 uint32_t Renderer::prepareDraw(uint32_t i)
 {
-    currentSwapchainImages[i] =
-        ctx.dev
-            .acquireNextImageKHR(*ctx.swapchains[i].swapchain,
-                                 ~0ull,
-                                 VK_NULL_HANDLE,
-                                 inFlightFences[i][currentFrame])
-            .value;
-
+	currentSwapchainImages[i] = ctx.swapchains[i].nextImage();
 	return currentSwapchainImages[i];
 }
 
