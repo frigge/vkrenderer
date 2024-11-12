@@ -1951,7 +1951,7 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		added.insert(idx);
 		e.queue.add(idx);
 	}
-	create_layout_transitions(*this, e);
+	// create_layout_transitions(*this, e);
 
 	return ret;
 }

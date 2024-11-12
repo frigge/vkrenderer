@@ -3,6 +3,7 @@
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
+#include "queue.h"
 #include "str.h"
 #include "swapchain.h"
 #include "vulkan_include.h"
@@ -36,16 +37,15 @@ struct SubmissionQueueElement
 	// command buffer, where it needs to be signaled
 	Array<vk::Semaphore> signalSemaphores;
 	vk::Fence            fence;
-
-	SubmissionQueueElement *prev{nullptr};
-	SubmissionQueueElement *next{nullptr};
 };
 
 struct GPUQueue
 {
-    void submit(CommandBuffer &cmd);
-    void submit(const SubmissionQueueElement &element);
-    vk::Queue queue;
+	void submit(CommandBuffer &cmd);
+	void submit(const SubmissionQueueElement &element);
+
+	vk::Queue                     queue;
+	Queue<SubmissionQueueElement> submission_queue;
 };
 
 //This structure is right now used once per frame in flight by the renderer
