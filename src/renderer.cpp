@@ -16,8 +16,8 @@ Renderer::Renderer(const Array<const char *> &instanceExtensions,
 Renderer::~Renderer()
 {
 	waitIdle();
-	for (auto &element : submissionQueueElements) {
-		submission_queue_destroy(ctx.dev, element);
+	for (auto &element : queueSubmissions) {
+		submission_destroy(element);
 	}
 }
 
@@ -31,17 +31,17 @@ void Renderer::init()
 	MAX_FRAMES_IN_FLIGHT = std::min(MAX_FRAMES_IN_FLIGHT, max_image_count);
 
 	for (int frame = 0; frame < MAX_FRAMES_IN_FLIGHT; ++frame) {
-		submissionQueueElements.add({});
-		auto &element = submissionQueueElements.last();
+		queueSubmissions.add({});
+		auto &element = queueSubmissions.last();
 
-		submission_queue_create(
+		submission_create(
 		    ctx.dev, ctx.commandPool, element, ctx.swapchains.size());
 	}
 }
 
 vk::CommandBuffer Renderer::beginRecordCommandBuffer(uint32_t i)
 {
-	auto &cmd = submissionQueueElements[i].cmd;
+	auto &cmd = queueSubmissions[i].cmd;
 	cmd.begin();
 	return cmd.cmd;
 }
@@ -69,8 +69,8 @@ void Renderer::nextFrame()
 bool Renderer::present(uint32_t i)
 {
 	vk::PresentInfoKHR      presentInfo;
-	SubmissionQueueElement &queueElement =
-	    submissionQueueElements[currentFrame];
+	QueueSubmission &queueElement =
+	    queueSubmissions[currentFrame];
 
 	presentInfo.setWaitSemaphoreCount(1)
 	    .setPWaitSemaphores(&queueElement.signalSemaphores[i])
@@ -94,7 +94,7 @@ void Renderer::draw(const RenderQueueElement &queue)
 	executeQueue(cmd, queue);
 	CHECK_VK_ERROR(cmd.end());
 
-	auto &element = submissionQueueElements[currentFrame];
+	auto &element = queueSubmissions[currentFrame];
 	for (auto &swapchain : ctx.swapchains) { swapchain.waitForImage(); }
 	ctx.submit(element);
 }
@@ -111,22 +111,7 @@ void Renderer::waitForLastFrame()
 {
 	// 1 second should be plenty. But just in case we have a very slow
 	// shader, try not to crash directly
-	VkResult res;
-	while ((res = vkWaitForFences(
-	            ctx.dev,
-	            1,
-	            (VkFence *)&submissionQueueElements[currentFrame].fence,
-	            VK_TRUE,
-	            1e10)) != VK_SUCCESS) {
-		if (res == VK_ERROR_DEVICE_LOST) {
-			fprintf(stderr,
-			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
-			assert(false);
-			exit(EXIT_FAILURE);
-		}
-	}
-
-	ctx.dev.resetFences({submissionQueueElements[currentFrame].fence});
+	submission_wait(queueSubmissions[currentFrame]);
 }
 
 uint32_t Renderer::prepareDraw(uint32_t i)

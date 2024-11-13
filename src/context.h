@@ -29,7 +29,7 @@ struct VulkanFunctions
 	PFN_vkCreateRayTracingPipelinesNV vkCreateRayTracingPipelinesNV;
 };
 
-struct SubmissionQueueElement
+struct QueueSubmission
 {
 	CommandBuffer cmd;
 	// we need a signalSemaphore per swapchain because we cannot wait/signal on
@@ -37,15 +37,17 @@ struct SubmissionQueueElement
 	// command buffer, where it needs to be signaled
 	Array<vk::Semaphore> signalSemaphores;
 	vk::Fence            fence;
+	vk::Device           dev;
+	bool                 submitted = false;
 };
 
 struct GPUQueue
 {
 	void submit(CommandBuffer &cmd);
-	void submit(const SubmissionQueueElement &element);
+	void submit(QueueSubmission &element);
 
 	vk::Queue                     queue;
-	Queue<SubmissionQueueElement> submission_queue;
+	Queue<QueueSubmission> submission_queue;
 };
 
 //This structure is right now used once per frame in flight by the renderer
@@ -63,7 +65,7 @@ struct Device
 	void initAllocator();
 	void setupDebugCallback();
 
-	void submit(const SubmissionQueueElement &element);
+	void submit(QueueSubmission &element);
 
 	void setupDevice(const Array<const char*> &deviceExtension);
 	void reset();
@@ -119,10 +121,11 @@ struct Device
 	uint32_t defaultDeviceIdx;
 };
 
-void submission_queue_create(vk::Device              dev,
-                             vk::CommandPool         pool,
-                             SubmissionQueueElement &element,
-                             uint32_t                swapchainCnt);
+void submission_create(vk::Device       dev,
+                       vk::CommandPool  pool,
+                       QueueSubmission &element,
+                       uint32_t         semaphoreCount);
 
-void submission_queue_destroy(vk::Device dev, SubmissionQueueElement &element);
-
+void submission_destroy(QueueSubmission &element);
+bool submission_finished(QueueSubmission &element);
+void submission_wait(QueueSubmission &element);

@@ -23,19 +23,20 @@
 
 void GPUQueue::submit(CommandBuffer &cmd) { cmd.submit(queue); }
 
-void GPUQueue::submit(const SubmissionQueueElement &element)
+void GPUQueue::submit(QueueSubmission &sub)
 {
 	vk::SubmitInfo         submitInfo;
 	vk::PipelineStageFlags waitStages =
 	    vk::PipelineStageFlagBits::eBottomOfPipe;
 
 	submitInfo.setCommandBufferCount(1)
-	    .setPCommandBuffers(&element.cmd.cmd)
+	    .setPCommandBuffers(&sub.cmd.cmd)
 	    .setPWaitDstStageMask(&waitStages)
-	    .setSignalSemaphoreCount(element.signalSemaphores.size())
-	    .setPSignalSemaphores(element.signalSemaphores.begin());
+	    .setSignalSemaphoreCount(sub.signalSemaphores.size())
+	    .setPSignalSemaphores(sub.signalSemaphores.begin());
 
-	vkQueueSubmit(queue, 1, (VkSubmitInfo *)&submitInfo, element.fence);
+	vkQueueSubmit(queue, 1, (VkSubmitInfo *)&submitInfo, sub.fence);
+	sub.submitted = true;
 }
 
 void printQueueFamilyFlags(VkQueueFamilyProperties properties)
@@ -473,10 +474,7 @@ void Device::reset()
 	for (auto &swapchain : swapchains) { swapchain.reset(); }
 }
 
-void Device::submit(const SubmissionQueueElement &element)
-{
-	queue.submit(element);
-}
+void Device::submit(QueueSubmission &element) { queue.submit(element); }
 
 void Device::setupDescriptorPool()
 {
@@ -533,37 +531,67 @@ void Device::setupCommandPool()
 	commandPool = dev.createCommandPool(poolInfo).value;
 }
 
-void submission_queue_create(vk::Device              dev,
-                             vk::CommandPool         pool,
-                             SubmissionQueueElement &element,
-                             uint32_t                swapchainCnt)
+void submission_create(vk::Device       dev,
+                       vk::CommandPool  pool,
+                       QueueSubmission &sub,
+                       uint32_t         semaphoreCount)
 {
 	VkSemaphoreCreateInfo createInfo = {};
 	createInfo.sType                 = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-	for (uint32_t i = 0; i < swapchainCnt; ++i) {
-		element.signalSemaphores.add({});
+	for (uint32_t i = 0; i < semaphoreCount; ++i) {
+		sub.signalSemaphores.add({});
 		vkCreateSemaphore((VkDevice)dev,
 		                  &createInfo,
 		                  nullptr,
-		                  (VkSemaphore *)&element.signalSemaphores[i]);
+		                  (VkSemaphore *)&sub.signalSemaphores[i]);
 	}
 	VkFenceCreateInfo fenceCreateInfo = {};
 	fenceCreateInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-	fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
-	vkCreateFence((VkDevice)dev,
-	              &fenceCreateInfo,
-	              nullptr,
-	              (VkFence *)&element.fence);
+	// fenceCreateInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+	vkCreateFence(
+	    (VkDevice)dev, &fenceCreateInfo, nullptr, (VkFence *)&sub.fence);
 
-	element.cmd = CommandBuffer(dev, pool);
+	sub.cmd = CommandBuffer(dev, pool);
+	sub.dev = dev;
 }
 
-void submission_queue_destroy(vk::Device dev, SubmissionQueueElement &element)
+void submission_destroy(QueueSubmission &sub)
 {
-	CHECK_VK_ERROR(dev.waitForFences({element.fence}, VK_TRUE, 1e9));
-	vkDestroyFence((VkDevice)dev, (VkFence)element.fence, nullptr);
-	for (vk::Semaphore sem : element.signalSemaphores) {
-		vkDestroySemaphore((VkDevice)dev, (VkSemaphore)sem, nullptr);
+	CHECK_VK_ERROR(sub.dev.waitForFences({sub.fence}, VK_TRUE, 1e9));
+	vkDestroyFence((VkDevice)sub.dev, (VkFence)sub.fence, nullptr);
+	for (vk::Semaphore sem : sub.signalSemaphores) {
+		vkDestroySemaphore((VkDevice)sub.dev, (VkSemaphore)sem, nullptr);
 	}
 }
 
+void submission_wait(QueueSubmission &sub)
+{
+	if (!sub.submitted) return;
+
+	VkResult res;
+	while ((res = vkWaitForFences(
+	            sub.dev, 1, (VkFence *)&sub.fence, VK_TRUE, 1e10)) !=
+	       VK_SUCCESS) {
+		if (res == VK_ERROR_DEVICE_LOST) {
+			fprintf(stderr,
+			        "ERROR: waitForFence returned VK_ERROR_DEVICE_LOST\n");
+			assert(false);
+			exit(EXIT_FAILURE);
+		}
+	}
+
+	sub.submitted = false;
+	vkResetFences(sub.dev, 1, (VkFence *)&sub.fence);
+}
+
+bool submission_finished(QueueSubmission &sub)
+{
+	// submission_wait(sub);
+	if (!sub.submitted) return true;
+	if (vkGetFenceStatus(sub.dev, sub.fence) == VK_SUCCESS) {
+		vkResetFences(sub.dev, 1, (VkFence *)&sub.fence);
+		sub.submitted = false;
+		return true;
+	}
+	return false;
+}

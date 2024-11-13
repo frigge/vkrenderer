@@ -45,8 +45,7 @@ struct Renderer
 	Array<RaytracingPipeline> raytracingPipelines;
 	Array<DescriptorSet>      descriptorSets;
 	Array<ShaderModule>       shaderModules;
-
-	Array<SubmissionQueueElement> submissionQueueElements;
+	Array<QueueSubmission>    queueSubmissions;
 
 	//TODO: renderer should hold all the resources as well, so that
 	//the RenderGraph really only configures the renderer
