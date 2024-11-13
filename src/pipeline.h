@@ -90,7 +90,7 @@ struct RaytracingPipeline : Pipeline
 {
 	using Pipeline::Pipeline;
 	RaytracingPipeline(vk::Device device) :
-	    Pipeline(device, vk::PipelineBindPoint::eRayTracingNV)
+	    Pipeline(device, vk::PipelineBindPoint::eRayTracingKHR)
 	{
 	}
 

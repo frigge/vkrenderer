@@ -149,53 +149,53 @@ void RaytracingPipeline::init(
 {
 	Pipeline::init(device, descriptorSetLayouts);
 
-	auto relevantStages = vk::ShaderStageFlagBits::eRaygenNV |
-	                      vk::ShaderStageFlagBits::eAnyHitNV |
-	                      vk::ShaderStageFlagBits::eClosestHitNV |
-	                      vk::ShaderStageFlagBits::eMissNV;
+	auto relevantStages = vk::ShaderStageFlagBits::eRaygenKHR |
+	                      vk::ShaderStageFlagBits::eAnyHitKHR |
+	                      vk::ShaderStageFlagBits::eClosestHitKHR |
+	                      vk::ShaderStageFlagBits::eMissKHR;
 
 	for (uint32_t i = 0; i < shaders.size(); ++i) {
 		const auto &shaderInfo = shaders[i];
 		if (!(shaderInfo.stages & relevantStages)) continue;
 		shaderGroups.add({});
 		if (shaderInfo.stages &
-		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eRaygenNV)) {
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eRaygenKHR)) {
 			shaderGroups.last()
 			    .setGeneralShader(i)
-			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
-			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
-			    .setIntersectionShader(VK_SHADER_UNUSED_NV);
+			    .setClosestHitShader(VK_SHADER_UNUSED_KHR)
+			    .setAnyHitShader(VK_SHADER_UNUSED_KHR)
+			    .setIntersectionShader(VK_SHADER_UNUSED_KHR);
 		}
 		if (shaderInfo.stages &
-		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eMissNV)) {
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eMissKHR)) {
 			shaderGroups.last()
 			    .setGeneralShader(i)
-			    .setClosestHitShader(VK_SHADER_UNUSED_NV)
-			    .setAnyHitShader(VK_SHADER_UNUSED_NV)
-			    .setIntersectionShader(VK_SHADER_UNUSED_NV);
+			    .setClosestHitShader(VK_SHADER_UNUSED_KHR)
+			    .setAnyHitShader(VK_SHADER_UNUSED_KHR)
+			    .setIntersectionShader(VK_SHADER_UNUSED_KHR);
 		}
 		if (shaderInfo.stages &
-		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eAnyHitNV)) {
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eAnyHitKHR)) {
 			// TODO the anyhit shader could also be used in the context
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
-			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
-				.setGeneralShader(VK_SHADER_UNUSED_NV)
-				.setClosestHitShader(VK_SHADER_UNUSED_NV)
+			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeKHR::eTrianglesHitGroup)
+				.setGeneralShader(VK_SHADER_UNUSED_KHR)
+				.setClosestHitShader(VK_SHADER_UNUSED_KHR)
 				.setAnyHitShader(i)
-				.setIntersectionShader(VK_SHADER_UNUSED_NV);
+				.setIntersectionShader(VK_SHADER_UNUSED_KHR);
 		}
 		if (shaderInfo.stages &
-		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eClosestHitNV)) {
+		    vk::ShaderStageFlags(vk::ShaderStageFlagBits::eClosestHitKHR)) {
 			// TODO the closesthit shader could also be used in the context
 			// of custom geometry (non-triangle based). Support custom
 			// intersection kernels as well
-			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
-			    .setType(vk::RayTracingShaderGroupTypeNV::eTrianglesHitGroup)
-				.setGeneralShader(VK_SHADER_UNUSED_NV)
+			shaderGroups.last().setType(vk::RayTracingShaderGroupTypeKHR::eTrianglesHitGroup)
+			    .setType(vk::RayTracingShaderGroupTypeKHR::eTrianglesHitGroup)
+				.setGeneralShader(VK_SHADER_UNUSED_KHR)
 				.setClosestHitShader(i)
-				.setAnyHitShader(VK_SHADER_UNUSED_NV)
-				.setIntersectionShader(VK_SHADER_UNUSED_NV);
+				.setAnyHitShader(VK_SHADER_UNUSED_KHR)
+				.setIntersectionShader(VK_SHADER_UNUSED_KHR);
 		}
 	}
 	vk::RayTracingPipelineCreateInfoNV createInfo;

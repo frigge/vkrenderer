@@ -186,8 +186,8 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 		    AccelerationStructure(&renderer->ctx.simple_allocator));
 		auto &bottomLevel = bottomLevels[i];
 		geometry[i]
-		    .setFlags(vk::GeometryFlagBitsNV::eOpaque)
-		    .setGeometryType(vk::GeometryTypeNV::eTriangles)
+		    .setFlags(vk::GeometryFlagBitsKHR::eOpaque)
+		    .setGeometryType(vk::GeometryTypeKHR::eTriangles)
 		    .geometry.triangles.setVertexData(vertexBuffer.vkbuffer)
 		    .setVertexFormat(vk::Format::eR32G32B32Sfloat)
 		    .setVertexStride(sizeof(glm::vec3))
@@ -202,10 +202,10 @@ void AccelerationStructureNode::createBottomLevel(Graph *   graph,
 
 		bottomLevel.info.setGeometryCount(1)
 		    .setPGeometries(&geometry[i])
-		    .setType(vk::AccelerationStructureTypeNV::eBottomLevel)
+		    .setType(vk::AccelerationStructureTypeKHR::eBottomLevel)
 		    .setFlags(
-		        vk::BuildAccelerationStructureFlagBitsNV::ePreferFastTrace |
-		        vk::BuildAccelerationStructureFlagBitsNV::eAllowUpdate);
+		        vk::BuildAccelerationStructureFlagBitsKHR::ePreferFastTrace |
+		        vk::BuildAccelerationStructureFlagBitsKHR::eAllowUpdate);
 
 		bottomLevel.create();
 	}
@@ -217,9 +217,9 @@ void AccelerationStructureNode::createTopLevel(Graph *graph, Renderer *renderer)
 	topLevel = AccelerationStructure(&renderer->ctx.simple_allocator);
 
 	topLevel.info
-	    .setFlags(vk::BuildAccelerationStructureFlagBitsNV::ePreferFastBuild |
-	              vk::BuildAccelerationStructureFlagBitsNV::eAllowUpdate)
-	    .setType(vk::AccelerationStructureTypeNV::eTopLevel)
+	    .setFlags(vk::BuildAccelerationStructureFlagBitsKHR::ePreferFastBuild |
+	              vk::BuildAccelerationStructureFlagBitsKHR::eAllowUpdate)
+	    .setType(vk::AccelerationStructureTypeKHR::eTopLevel)
 	    .setInstanceCount(bottomLevels.size());
 
 	topLevel.create();
@@ -233,9 +233,9 @@ void AccelerationStructureNode::buildAccelerationStructure(
 		return;
 	vk::MemoryBarrier memoryBarrier;
 	memoryBarrier.srcAccessMask =
-	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
+	    vk::AccessFlagBits::eAccelerationStructureWriteKHR;
 	memoryBarrier.dstAccessMask =
-	    vk::AccessFlagBits::eAccelerationStructureWriteNV;
+	    vk::AccessFlagBits::eAccelerationStructureWriteKHR;
 
 	if (!tl_only) {
 		for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
@@ -252,8 +252,8 @@ void AccelerationStructureNode::buildAccelerationStructure(
 			    renderer->ctx.dldi);
 
 			cmd.pipelineBarrier(
-			    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
-			    vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+			    vk::PipelineStageFlagBits::eAccelerationStructureBuildKHR,
+			    vk::PipelineStageFlagBits::eAccelerationStructureBuildKHR,
 			    {},
 			    {memoryBarrier},
 			    {},
@@ -273,8 +273,8 @@ void AccelerationStructureNode::buildAccelerationStructure(
 	                                 renderer->ctx.dldi);
 
 	cmd.pipelineBarrier(
-		vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
-		vk::PipelineStageFlagBits::eAccelerationStructureBuildNV,
+		vk::PipelineStageFlagBits::eAccelerationStructureBuildKHR,
+		vk::PipelineStageFlagBits::eAccelerationStructureBuildKHR,
 		{},
 		{memoryBarrier},
 		{},
@@ -1244,19 +1244,19 @@ void PipelineNode::create(Graph *graph, Renderer *renderer)
 
 			for (uint32_t i = 0; i < shaders.size(); ++i) {
 				if (vk::ShaderStageFlags(shaders[i].stage) &
-				    vk::ShaderStageFlagBits::eClosestHitNV) {
+				    vk::ShaderStageFlagBits::eClosestHitKHR) {
 					hitShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
-				    vk::ShaderStageFlagBits::eAnyHitNV) {
+				    vk::ShaderStageFlagBits::eAnyHitKHR) {
 					hitShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
-				    vk::ShaderStageFlagBits::eMissNV) {
+				    vk::ShaderStageFlagBits::eMissKHR) {
 					missShaderOffset = i * handleSize;
 				}
 				if (vk::ShaderStageFlags(shaders[i].stage) &
-				    vk::ShaderStageFlagBits::eRaygenNV) {
+				    vk::ShaderStageFlagBits::eRaygenKHR) {
 					raygenShaderOffset = i * handleSize;
 				}
 			}
@@ -1700,7 +1700,7 @@ vk::PipelineStageFlags new_pipeline_stage_from_pipeline_type(PipelineType type)
 	case PipelineType::Compute:
 		return vk::PipelineStageFlagBits::eComputeShader;
 	case PipelineType::Raytracing:
-		return vk::PipelineStageFlagBits::eRayTracingShaderNV;
+		return vk::PipelineStageFlagBits::eRayTracingShaderKHR;
 	case PipelineType::None:
 		return {};
 	}
@@ -1755,6 +1755,8 @@ void cache_buffer_usages(RenderGraph::Graph &graph)
 
 void RenderGraph::create_layout_transitions(Graph &graph, RenderQueueElement &e)
 {
+	// TODO this is extremely buggy. Only works correctly for a single
+	// renderqueue
 	graph.imageUsages.clear();
 	graph.imageUsages.resize(graph.imageNodes.size());
 
@@ -1951,7 +1953,7 @@ uint32_t Graph::createRenderQueue(const String &entry)
 		added.insert(idx);
 		e.queue.add(idx);
 	}
-	// create_layout_transitions(*this, e);
+	create_layout_transitions(*this, e);
 
 	return ret;
 }

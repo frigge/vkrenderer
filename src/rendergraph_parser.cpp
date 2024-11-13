@@ -123,13 +123,13 @@ vk::ShaderStageFlagBits parse_shader_stage(ParserState &state, StringView str)
 	if (str == "fragment") return vk::ShaderStageFlagBits::eFragment;
     if (str == "compute") return vk::ShaderStageFlagBits::eCompute;
     if (str == "geometry") return vk::ShaderStageFlagBits::eGeometry;
-	if (str == "raygen") return vk::ShaderStageFlagBits::eRaygenNV;
-	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionNV;
-	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitNV;
-	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitNV;
-    if (str == "miss") return vk::ShaderStageFlagBits::eMissNV;
-    if (str == "task") return vk::ShaderStageFlagBits::eTaskNV;
-    if (str == "mesh") return vk::ShaderStageFlagBits::eMeshNV;
+	if (str == "raygen") return vk::ShaderStageFlagBits::eRaygenKHR;
+	if (str == "intersection") return vk::ShaderStageFlagBits::eIntersectionKHR;
+	if (str == "closesthit") return vk::ShaderStageFlagBits::eClosestHitKHR;
+	if (str == "anyhit") return vk::ShaderStageFlagBits::eAnyHitKHR;
+    if (str == "miss") return vk::ShaderStageFlagBits::eMissKHR;
+    if (str == "task") return vk::ShaderStageFlagBits::eTaskEXT;
+    if (str == "mesh") return vk::ShaderStageFlagBits::eMeshEXT;
 
 	String msg;
 	msg.format("Unknown Shader Stage: %s", String(str).begin());
