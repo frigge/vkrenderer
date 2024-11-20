@@ -382,6 +382,15 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	meshShader.sType =
 	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
 	accelStruct.pNext = &meshShader;
+	VkPhysicalDeviceNestedCommandBufferFeaturesEXT nestedCommandBuffer = {};
+	nestedCommandBuffer.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NESTED_COMMAND_BUFFER_FEATURES_EXT;
+	meshShader.pNext = &nestedCommandBuffer;
+
+	VkPhysicalDevice16BitStorageFeatures device16bitStorage = {};
+	device16bitStorage.sType =
+	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES;
+	nestedCommandBuffer.pNext = &device16bitStorage;
 
 	// just enable everything
 	vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
@@ -428,7 +437,7 @@ void Device::initAllocator()
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
 	allocatorInfo.device                 = dev;
-	allocatorInfo.vulkanApiVersion       = VKAPIVERSION;
+	allocatorInfo.vulkanApiVersion       = VKAPIVERSION; 
 	allocatorInfo.instance               = instance;
 	// allocatorInfo.frameInUseCount        = 2;
 	// allocatorInfo.min
@@ -586,7 +595,7 @@ void submission_wait(QueueSubmission &sub)
 
 bool submission_finished(QueueSubmission &sub)
 {
-	// submission_wait(sub);
+	submission_wait(sub);
 	if (!sub.submitted) return true;
 	if (vkGetFenceStatus(sub.dev, sub.fence) == VK_SUCCESS) {
 		vkResetFences(sub.dev, 1, (VkFence *)&sub.fence);

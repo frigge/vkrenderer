@@ -20,6 +20,7 @@ void Swapchain::reset()
 
 uint32_t Swapchain::nextImage()
 {
+	device.resetFences({fence});
 	uint32_t idx = device
 	                   .acquireNextImageKHR(
 	                       *swapchain, ~0ull, VK_NULL_HANDLE, fence)
@@ -40,8 +41,6 @@ void Swapchain::waitForImage()
 			exit(EXIT_FAILURE);
 		}
 	}
-
-	device.resetFences({fence});
 }
 
 bool Swapchain::checkSupport(vk::PhysicalDevice physicalDevice,

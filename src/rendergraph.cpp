@@ -671,6 +671,27 @@ void ImageNode::create(Graph *   graph,
 		}
 	}
 
+	if (swapchain_idx != ~0) {
+#ifdef DEBUG
+		for (int i = 0;
+		     i < renderer->ctx.swapchains[swapchain_idx].images.size();
+		     ++i) {
+			String objName = name;
+			if (array_size > 1) {
+				objName = String().format("%s[%i]", name.begin(), i);
+			}
+			vk::DebugUtilsObjectNameInfoEXT objectNameInfo(
+			    vk::ObjectType::eImage,
+			    (uint64_t)VkImage(
+			        renderer->ctx.swapchains[swapchain_idx].images[i]),
+			    objName.begin());
+			CHECK_VK_ERROR(renderer->ctx.dev.setDebugUtilsObjectNameEXT(
+			    objectNameInfo, renderer->ctx.dldi));
+		}
+#endif
+		return;
+	}
+
 	if (idx == ~0u) {
 		idx = graph->imageStore.size();
 		for (int j = 0; j < array_size; ++j) {

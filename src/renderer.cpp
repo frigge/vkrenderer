@@ -109,8 +109,7 @@ uint32_t Renderer::addPass(const String &name, bool isGraphicsPass)
 
 void Renderer::waitForLastFrame()
 {
-	// 1 second should be plenty. But just in case we have a very slow
-	// shader, try not to crash directly
+    waitIdle();
 	submission_wait(queueSubmissions[currentFrame]);
 }
 
