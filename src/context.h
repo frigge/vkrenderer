@@ -1,5 +1,6 @@
 #pragma once
 // #include <vulkan/vulkan_handles.hpp>
+#include <vulkan/vulkan_core.h>
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
@@ -26,7 +27,8 @@ void enableDeviceExtension(const hashset<String> supportedDeviceExtensions,
 
 struct VulkanFunctions
 {
-	PFN_vkCreateRayTracingPipelinesNV vkCreateRayTracingPipelinesNV;
+	PFN_vkCreateRayTracingPipelinesKHR             vkCreateRayTracingPipelinesKHR;
+	PFN_vkGetAccelerationStructureDeviceAddressKHR vkGetAccelerationStructureDeviceAddressKHR;
 };
 
 struct QueueSubmission

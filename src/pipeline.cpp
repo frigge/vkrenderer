@@ -44,8 +44,8 @@ void ShaderModule::create(Array<uint32_t> byteCode)
 	module = device.createShaderModule(shaderInfo).value;
 }
 
-Pipeline::Pipeline(vk::Device device, vk::PipelineBindPoint bp) :
-	device(device), bindPoint(bp)
+Pipeline::Pipeline(Device &device, vk::PipelineBindPoint bp) :
+	device(&device), bindPoint(bp)
 {
 }
 
@@ -64,9 +64,9 @@ Pipeline::Pipeline(Pipeline &&other) :
 Pipeline::~Pipeline()
 {
 	if (pipeline) {
-		vkDestroyPipeline((VkDevice)device, (VkPipeline)pipeline, nullptr);
+		vkDestroyPipeline((VkDevice)device->dev, (VkPipeline)pipeline, nullptr);
 		vkDestroyPipelineLayout(
-		    (VkDevice)device, (VkPipelineLayout)pipelineLayout, nullptr);
+		    (VkDevice)device->dev, (VkPipelineLayout)pipelineLayout, nullptr);
 	}
 }
 
@@ -84,8 +84,7 @@ Pipeline& Pipeline::operator=(Pipeline &&other)
 	return *this;
 }
 
-void Pipeline::init(Device &                             device,
-                    Array<vk::DescriptorSetLayout> descriptorSetLayouts)
+void Pipeline::init(Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
 	vk::PipelineLayoutCreateInfo pipelineLayoutInfo;
 	if (!descriptorSetLayouts.empty())
@@ -96,7 +95,7 @@ void Pipeline::init(Device &                             device,
 		pipelineLayoutInfo.setPushConstantRangeCount(pushConstants.size())
 		    .setPPushConstantRanges(pushConstants.begin());
 
-	pipelineLayout = device.dev.createPipelineLayout(pipelineLayoutInfo).value;
+	pipelineLayout = device->dev.createPipelineLayout(pipelineLayoutInfo).value;
 
 	for (auto &shader : shaders) {
 		vk::PipelineShaderStageCreateInfo info;
@@ -129,14 +128,13 @@ void Pipeline::addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages)
 	pushConstants.add({shaderStages, offset, size});
 }
 
-void ComputePipeline::init(
-    Device &device, Array<vk::DescriptorSetLayout> descriptorSetLayouts)
+void ComputePipeline::init(Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(descriptorSetLayouts);
 
 	vk::ComputePipelineCreateInfo createInfo;
 	createInfo.setStage(shaderStages[0]).setLayout(pipelineLayout);
-	vkCreateComputePipelines(device.dev,
+	vkCreateComputePipelines(device->dev,
 	                         vk::PipelineCache(),
 	                         1,
 	                         (VkComputePipelineCreateInfo *)&createInfo,
@@ -144,10 +142,9 @@ void ComputePipeline::init(
 	                         (VkPipeline*)&pipeline);
 }
 
-void RaytracingPipeline::init(
-    Device &device, Array<vk::DescriptorSetLayout> descriptorSetLayouts)
+void RaytracingPipeline::init(Array<vk::DescriptorSetLayout> descriptorSetLayouts)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(descriptorSetLayouts);
 
 	auto relevantStages = vk::ShaderStageFlagBits::eRaygenKHR |
 	                      vk::ShaderStageFlagBits::eAnyHitKHR |
@@ -198,31 +195,56 @@ void RaytracingPipeline::init(
 				.setIntersectionShader(VK_SHADER_UNUSED_KHR);
 		}
 	}
-	vk::RayTracingPipelineCreateInfoNV createInfo;
+	vk::RayTracingPipelineCreateInfoKHR createInfo;
 	createInfo.setStageCount(shaderStages.size())
 	    .setPStages(shaderStages.begin())
-		.setMaxRecursionDepth(maxRecursionDepth)
+		.setMaxPipelineRayRecursionDepth(maxRecursionDepth)
 		.setGroupCount(shaderGroups.size())
 		.setPGroups(shaderGroups.begin())
 		.setLayout(pipelineLayout);
 
-	device.dldi.vkCreateRayTracingPipelinesNV(
-	    device.dev,
+	device->dldi.vkCreateRayTracingPipelinesKHR(
+	    device->dev,
+	    VK_NULL_HANDLE,
 	    vk::PipelineCache(),
 	    1,
-	    (VkRayTracingPipelineCreateInfoNV *)&createInfo,
+	    (VkRayTracingPipelineCreateInfoKHR *)&createInfo,
 	    nullptr,
 	    (VkPipeline *)&pipeline);
 }
 
-void GraphicsPipeline::init(Device &                       device,
-                            vk::RenderPass                 renderPass,
+void RaytracingPipeline::traceRays(vk::CommandBuffer cmd,
+                                   Buffer           &table,
+                                   uint32_t          width,
+                                   uint32_t          height,
+                                   uint32_t          depth)
+{
+	size_t size      = table.ref.size;
+	size_t stride    = size / shaders.size();
+	auto   tableAddr = table.address(device->dev);
+
+	VkStridedDeviceAddressRegionKHR raygenRegion   = {tableAddr, stride, stride};
+	VkStridedDeviceAddressRegionKHR missRegion     = {tableAddr + missShaderOffset, stride, stride};
+	VkStridedDeviceAddressRegionKHR hitRegion      = {tableAddr + hitShaderOffset, stride, stride};
+	VkStridedDeviceAddressRegionKHR callableRegion = {};
+
+	device->dldi.vkCmdTraceRaysKHR(cmd,
+	                           &raygenRegion,
+	                           &missRegion,
+	                           &hitRegion,
+	                           &callableRegion,
+	                           width,
+	                           height,
+	                           1);
+}
+
+void GraphicsPipeline::init(vk::RenderPass                 renderPass,
                             Array<vk::DescriptorSetLayout> descriptorSetLayouts,
                             uint32_t                       width,
                             uint32_t                       height,
                             bool                           depth)
 {
-	Pipeline::init(device, descriptorSetLayouts);
+	Pipeline::init(descriptorSetLayouts);
 
 	initRasterizer();
 	initMultisampling();
@@ -231,7 +253,7 @@ void GraphicsPipeline::init(Device &                       device,
 	initDynamicState();
 	initViewport(width, height);
 
-	createGraphicsPipeline(device.dev, renderPass);
+	createGraphicsPipeline(renderPass);
 }
 
 void GraphicsPipeline::addVertexBinding(uint32_t stride)
@@ -318,8 +340,7 @@ void GraphicsPipeline::initDynamicState()
 	    .setPDynamicStates(dynamicState.begin());
 }
 
-void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
-                                              vk::RenderPass renderPass)
+void GraphicsPipeline::createGraphicsPipeline(vk::RenderPass renderPass)
 {
 	initInputAssembly();
 
@@ -340,7 +361,7 @@ void GraphicsPipeline::createGraphicsPipeline(vk::Device     device,
 	    .setRenderPass(renderPass)
 	    .setSubpass(0);
 
-	vkCreateGraphicsPipelines(device,
+	vkCreateGraphicsPipelines(device->dev,
 	                          vk::PipelineCache(),
 	                          1,
 	                          (VkGraphicsPipelineCreateInfo *)&createInfo,

@@ -36,6 +36,7 @@ public:
 	uint32_t height(int level = 0) const;
 	void *   data() const;
 	int      format() const;
+	bool     isValid() const;
 
 private:
 	std::unique_ptr<Impl::Texture> m_pimpl;

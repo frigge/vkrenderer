@@ -1,38 +1,44 @@
 #pragma once
 #include "vkallocator.h"
 
-struct AccelerationStructureAllocator
-{
-	AccelerationStructureAllocator() = default;
-	AccelerationStructureAllocator(SimpleVulkanAllocator *allocator);
-
-	void allocate(vk::AccelerationStructureCreateInfoNV &info,
-	              vk::AccelerationStructureNV *          accelerationStructure,
-	              VkFlags                                memoryProperties);
-
-	void destroy(vk::AccelerationStructureNV acc);
-
-	SimpleVulkanAllocator *allocator{nullptr};
-	VkAllocatorAllocation  allocation;
-};
+struct Device;
 
 struct AccelerationStructure
 {
-	AccelerationStructure();
+	AccelerationStructure() {};
 	AccelerationStructure(AccelerationStructure &&other) noexcept;
 
 	AccelerationStructure(const AccelerationStructure &other) = delete;
-	AccelerationStructure(AccelerationStructureAllocator allocator);
 
 	~AccelerationStructure();
 	AccelerationStructure &operator=(const AccelerationStructure &other) = delete;
 
 	AccelerationStructure &operator=(AccelerationStructure &&other);
 
-	void   create();
-	size_t getScratchMemorySize();
+	void initTopLevel(Device         &ctx_,
+	                  uint32_t        instanceCount,
+	                  VkDeviceAddress instanceData);
+	void initBottomLevel(Device         &ctx_,
+	                     uint32_t        triangleCount,
+	                     VkDeviceAddress vertexData,
+	                     VkDeviceAddress indexData,
+	                     uint32_t        vertexCnt);
+	void create();
 
-	AccelerationStructureAllocator  allocator;
-	vk::AccelerationStructureNV     structure;
-	vk::AccelerationStructureInfoNV info;
+	VkDeviceAddress getAddress() const;
+
+	size_t getScratchSize() const;
+	size_t getUpdateScratchSize() const;
+	size_t getStructureSize() const;
+
+	VkAccelerationStructureBuildGeometryInfoKHR getBuildInfo() const;
+	void build(vk::CommandBuffer cmd, VkDeviceAddress scratchData);
+
+	// Bottomlevel has 1, top level has one per primitive
+	Array<VkAccelerationStructureGeometryKHR> geometry;
+	uint32_t                                  geometryCount = 0;
+	Device                                   *ctx           = nullptr;
+	VkAccelerationStructureKHR                structure     = nullptr;
+	VkAccelerationStructureCreateInfoKHR      info          = {};
+	VkAccelerationStructureTypeKHR            type;
 };

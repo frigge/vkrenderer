@@ -31,7 +31,7 @@ struct ShaderModule
 
 struct Pipeline
 {
-	Pipeline(vk::Device device, vk::PipelineBindPoint bp);
+	Pipeline(Device &device, vk::PipelineBindPoint bp);
 	Pipeline(const Pipeline &other) = delete;
 	Pipeline(Pipeline &&other);
 
@@ -50,12 +50,11 @@ struct Pipeline
 	Pipeline& operator=(const Pipeline &other) = delete;
 	void bind(vk::CommandBuffer cmd);
 
-	void init(Device &                       device,
-	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 
 	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
-	vk::Device                               device;
+	Device                                  *device;
 	vk::PipelineLayout                       pipelineLayout;
 	vk::Pipeline                             pipeline;
 	vk::PipelineBindPoint                    bindPoint;
@@ -67,52 +66,59 @@ struct Pipeline
 struct ComputePipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	ComputePipeline(vk::Device device) :
+	ComputePipeline(Device &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eCompute)
 	{
 	}
 
-	void init(Device &                       device,
-	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Array<vk::DescriptorSetLayout> descriptorSetLayouts);
 };
 
-struct VkGeometryInstanceNV
-{
-	glm::mat3x4 transform;
-	uint32_t    instanceCustomIndex : 24;
-	uint32_t    mask : 8;
-	uint32_t    hitGroupId : 24;
-	uint32_t    flags : 8;
-	uint64_t    accelerationStructureHandle;
-};
-
+// struct VkGeometryInstanceKHR
+// {
+// 	glm::mat3x4 transform;
+// 	uint32_t    instanceCustomIndex : 24;
+// 	uint32_t    mask : 8;
+// 	uint32_t    hitGroupId : 24;
+// 	uint32_t    flags : 8;
+// 	uint64_t    accelerationStructureHandle;
+// };
+//
 struct RaytracingPipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	RaytracingPipeline(vk::Device device) :
+	RaytracingPipeline(Device &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eRayTracingKHR)
 	{
 	}
 
-	void init(Device &                       device,
-	          Array<vk::DescriptorSetLayout> descriptorSetLayouts);
+	void init(Array<vk::DescriptorSetLayout> descriptorSetLayouts);
+
+	void traceRays(vk::CommandBuffer cmd,
+	               Buffer           &buffer,
+	               uint32_t          width,
+	               uint32_t          height,
+	               uint32_t          depth);
 
 	uint32_t maxRecursionDepth{0};
 
-	Array<vk::RayTracingShaderGroupCreateInfoNV> shaderGroups;
+	Array<vk::RayTracingShaderGroupCreateInfoKHR> shaderGroups;
+
+	BufferRef shaderBindingTable = {};
+	uint32_t  missShaderOffset   = 0;
+	uint32_t  hitShaderOffset    = 0;
 };
 
 struct GraphicsPipeline : Pipeline
 {
-	GraphicsPipeline(vk::Device device) :
+	GraphicsPipeline(Device &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eGraphics)
 	{
 	}
 
 	using Pipeline::Pipeline;
 
-	void init(Device &                       device,
-	          vk::RenderPass                 renderPass,
+	void init(vk::RenderPass                 renderPass,
 	          Array<vk::DescriptorSetLayout> descriptorSetLayouts,
 	          uint32_t                       width,
 	          uint32_t                       height,
@@ -122,14 +128,13 @@ struct GraphicsPipeline : Pipeline
 	void initViewport(uint32_t width, uint32_t height);
 	void initRasterizer();
 	void initMultisampling();
-	void initDepthTest(bool depth);
+	void initDepthTest(bool depth );
 	void initColorBlendAttachment();
 	void initDynamicState();
 
 	Array<char> readShader(String filepath) const;
 
-	void createGraphicsPipeline(vk::Device         device,
-	                            vk::RenderPass     renderPass);
+	void createGraphicsPipeline(vk::RenderPass renderPass);
 
 	void addVertexBinding(uint32_t stride);
 	void addVertexAttribute(uint32_t binding, vk::Format format, size_t offset);

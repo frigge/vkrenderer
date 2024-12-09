@@ -9,10 +9,11 @@ struct Texture
 {
 	Texture() { }
 	virtual ~Texture() {}
-	virtual size_t   size(int level) const        = 0;
-	virtual uint32_t width(int level) const       = 0;
-	virtual uint32_t height(int level) const      = 0;
-	virtual void *   data()                       = 0;
+	virtual size_t   size(int level) const   = 0;
+	virtual uint32_t width(int level) const  = 0;
+	virtual uint32_t height(int level) const = 0;
+	virtual void    *data()                  = 0;
+	virtual bool     isValid() const         = 0;
 
 	int      format{0};
 	uint32_t levels{1};
@@ -48,6 +49,7 @@ struct TextureCompressed : public Texture
 	}
 
 	void *data() override { return tx.data(); }
+	bool  isValid() const override { return width(0) >= 4 && height(0) >= 4; }
 };
 
 struct TextureUncompressed : public Texture
@@ -251,6 +253,8 @@ struct TextureUncompressed : public Texture
 		return mipmapHeight[level];
 	}
 
+	bool isValid() const override { return !tx.empty(); }
+
 	void *data() override { return tx.begin(); }
 };
 
@@ -299,6 +303,8 @@ uint32_t Texture::height(int level) const
 {
 	return m_pimpl->height(level);
 }
+
+bool Texture::isValid() const { return m_pimpl->isValid(); }
 
 //-1 is total size
 size_t Texture::size(int level) const

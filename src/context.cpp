@@ -314,10 +314,7 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	    supportedDeviceExtensions, enabledDeviceExtensions, "VK_KHR_swapchain");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
-	                      "VK_NV_ray_tracing");
-	// enableDeviceExtension(supportedDeviceExtensions,
-	//                       enabledDeviceExtensions,
-	//                       "VK_KHR_raytracing");
+	                      "VK_KHR_ray_tracing_pipeline");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_acceleration_structure");
@@ -332,7 +329,13 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	                      "VK_KHR_get_memory_requirements2");
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
-	                      "VK_NV_mesh_shader");
+	                      "VK_EXT_mesh_shader");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_EXT_shader_atomic_float");
+	enableDeviceExtension(supportedDeviceExtensions,
+	                      enabledDeviceExtensions,
+	                      "VK_KHR_fragment_shading_rate");
 #if defined(MT_WITH_CUDA)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
@@ -362,35 +365,63 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	vk::DeviceCreateInfo createInfo = {};
 
 	VkPhysicalDeviceFeatures2 features2 = {};
-	features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+	features2.sType   = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+	VkBaseOutStructure *last = (VkBaseOutStructure *)&features2;
+
 	VkPhysicalDeviceBufferDeviceAddressFeatures bufferaddr = {};
-	bufferaddr.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
-	features2.pNext                                         = &bufferaddr;
+	bufferaddr.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
+	last->pNext      = (VkBaseOutStructure *)&bufferaddr;
+	last             = last->pNext;
+
 	VkPhysicalDeviceDescriptorIndexingFeatures descindexing = {};
-	descindexing.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
-	bufferaddr.pNext                               = &descindexing;
+	descindexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
+	last->pNext        = (VkBaseOutStructure *)&descindexing;
+	last               = last->pNext;
+
 	VkPhysicalDevice8BitStorageFeatures bitstorage = {};
 	bitstorage.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
-	descindexing.pNext                                           = &bitstorage;
+	last->pNext      = (VkBaseOutStructure *)&bitstorage;
+	last             = last->pNext;
+
 	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelStruct = {};
-	accelStruct.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
-	bitstorage.pNext                                = &accelStruct;
-	VkPhysicalDeviceMeshShaderFeaturesNV meshShader = {};
-	meshShader.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
-	accelStruct.pNext = &meshShader;
+	accelStruct.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+	last->pNext       = (VkBaseOutStructure *)&accelStruct;
+	last              = last->pNext;
+
+	VkPhysicalDeviceMeshShaderFeaturesEXT meshShader = {};
+	meshShader.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
+	last->pNext      = (VkBaseOutStructure *)&meshShader;
+	last             = last->pNext;
+
 	VkPhysicalDeviceNestedCommandBufferFeaturesEXT nestedCommandBuffer = {};
-	nestedCommandBuffer.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NESTED_COMMAND_BUFFER_FEATURES_EXT;
-	meshShader.pNext = &nestedCommandBuffer;
+	nestedCommandBuffer.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NESTED_COMMAND_BUFFER_FEATURES_EXT;
+	last->pNext               = (VkBaseOutStructure *)&nestedCommandBuffer;
+	last                      = last->pNext;
 
 	VkPhysicalDevice16BitStorageFeatures device16bitStorage = {};
-	device16bitStorage.sType =
-	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES;
-	nestedCommandBuffer.pNext = &device16bitStorage;
+	device16bitStorage.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES;
+	last->pNext              = (VkBaseOutStructure *)&device16bitStorage;
+	last                     = last->pNext;
+
+	VkPhysicalDeviceShaderAtomicFloatFeaturesEXT atomicFloat = {};
+	atomicFloat.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_FLOAT_FEATURES_EXT;
+	last->pNext       = (VkBaseOutStructure *)&atomicFloat;
+	last              = last->pNext;
+
+	VkPhysicalDeviceMultiviewFeaturesKHR multiView = {};
+	multiView.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES_KHR;
+	last->pNext     = (VkBaseOutStructure *)&multiView;
+	last            = last->pNext;
+
+	VkPhysicalDeviceFragmentShadingRateFeaturesKHR fragShadingRate = {};
+	fragShadingRate.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR;
+	last->pNext           = (VkBaseOutStructure *)&fragShadingRate;
+	last                  = last->pNext;
+
+	VkPhysicalDeviceRayTracingPipelineFeaturesKHR raytracingPipeline = {};
+	raytracingPipeline.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
+	last->pNext              = (VkBaseOutStructure *)&raytracingPipeline;
+	last                     = last->pNext;
 
 	// just enable everything
 	vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
@@ -404,7 +435,7 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	//                       vk::PhysicalDevice8BitStorageFeatures,
 	//                       vk::PhysicalDeviceAccelerationStructureFeaturesKHR,
 	//                       // vk::PhysicalDevice8BitStorageFeaturesKHR,
-	//                       vk::PhysicalDeviceMeshShaderFeaturesNV>();
+	//                       vk::PhysicalDeviceMeshShaderFeaturesKHR>();
 	//
 	// std::get<0>(features).features = physicalDevice.getFeatures();
 	// createInfo.setPNext(&std::get<0>(features));
@@ -437,7 +468,7 @@ void Device::initAllocator()
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
 	allocatorInfo.device                 = dev;
-	allocatorInfo.vulkanApiVersion       = VKAPIVERSION; 
+	allocatorInfo.vulkanApiVersion       = VKAPIVERSION;
 	allocatorInfo.instance               = instance;
 	// allocatorInfo.frameInUseCount        = 2;
 	// allocatorInfo.min
@@ -516,7 +547,7 @@ void Device::setupDescriptorPool()
 	if (accelerationStructureDescriptorCnt > 0) {
 		poolSize.add(
 		    vk::DescriptorPoolSize()
-		        .setType(vk::DescriptorType::eAccelerationStructureNV)
+		        .setType(vk::DescriptorType::eAccelerationStructureKHR)
 		        .setDescriptorCount(accelerationStructureDescriptorCnt));
 	}
 

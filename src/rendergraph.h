@@ -27,10 +27,6 @@ uint32_t get_node_idx(const hashmap<String, uint32_t> &map,
                       StringView                       error_message);
 
 struct Graph;
-bool enable_renderpass(Graph      &graph,
-                       Renderer   &renderer,
-                       const char *name,
-                       bool        enable);
 
 void uploadTexture(Renderer *renderer,
                    Texture  &tx,
@@ -52,11 +48,9 @@ struct AccelerationStructureNode : Node
 {
 	void init();
 
-	void createBottomLevel(Graph *graph, Renderer *renderer);
-	void createTopLevel(Graph *graph, Renderer *renderer);
+	void createBottomLevel();
+	void createTopLevel();
 	void buildAccelerationStructure(vk::CommandBuffer cmd,
-	                                Graph            *graph,
-	                                Renderer         *renderer,
 	                                bool              update,
 	                                bool              tl_only = false);
 
@@ -66,15 +60,14 @@ struct AccelerationStructureNode : Node
 	Array<AccelerationStructure> bottomLevels;
 
 	// TODO move all buffers to BufferNodes to make it more consistent
-	Buffer   scratchBuffer;
-	Buffer   stagingBuffer;
+	uint32_t scratchBufferIdx          = ~0u;
+	uint32_t stagingBufferIdx          = ~0u;
+	uint32_t bottomLevelAccelBufferIdx = ~0u;
+	uint32_t topLevelAccelBufferIdx    = ~0u;
+	uint32_t instanceDataIdx           = ~0u;
+	uint32_t transformationsIdx        = ~0u;
 
-	uint32_t instanceDataIdx    = ~0u;
-	uint32_t transformationsIdx = ~0u;
-
-	Array<vk::GeometryNV> geometry;
-
-	Array<vk::AccelerationStructureNV> topLevelRefs;
+	Array<vk::AccelerationStructureKHR> topLevelRefs;
 
 	uint32_t asset{~0u};
 };
@@ -117,8 +110,7 @@ struct DescriptorSetNode : Node
 	          Pipeline         *pipeline,
 	          uint32_t          setIdx);
 
-	void update(RenderGraph::Graph *graph, Renderer *renderer);
-    ImageNode& getImageNode(uint32_t descIdx);
+	ImageNode &getImageNode(uint32_t descIdx);
 
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};
@@ -139,18 +131,16 @@ struct SamplerNode : Node
 
 struct ImageNode : Node
 {
-	void create(Graph *graph, Renderer *renderer, bool setLayout = true);
+	void create(bool setLayout = true);
 
-	void createArrayElement(Graph                  *graph,
-	                        Renderer               *renderer,
-	                        uint32_t                width,
+	void createArrayElement(uint32_t                width,
 	                        uint32_t                height,
 	                        uint32_t                depth,
 	                        uint32_t                i,
 	                        vk::ImageAspectFlagBits imageAspect,
 	                        bool                    setLayout,
 	                        bool                    depthImage);
-	void createImagePerSwapchain(Graph *graph, Renderer *renderer);
+	void createImagePerSwapchain();
 
 	Image       &getImage(uint32_t array_idx = 0);
 	const Image &getImage(uint32_t array_idx = 0) const;
@@ -186,7 +176,7 @@ struct RenderPassNode;
 
 struct AssetNode : Node
 {
-	void        createGeometryBuffers(Graph *graph, Renderer *renderer);
+	void        createGeometryBuffers();
 	static void uploadTexture(Renderer *renderer, Texture &tx, Image &img);
 
 	void bindAttributes(Graph            *graph,
@@ -243,7 +233,7 @@ struct AssetNode : Node
 
 struct ShaderNode : Node
 {
-	void init(Renderer *renderer);
+	void init();
 
 	uint32_t idx{~0u};
 
@@ -252,9 +242,9 @@ struct ShaderNode : Node
 
 struct BufferNode : Node
 {
-	void create(Graph *graph, Renderer *renderer);
-	void createBufferPerSwapchainImage(Renderer *renderer);
-	void recreate(Graph &graph, Renderer &renderer);
+	void create();
+	void createBufferPerSwapchainImage();
+	void recreate();
 
 	Buffer &getBuffer(uint32_t i = ~0u);
 
@@ -272,13 +262,13 @@ struct BufferNode : Node
 
 struct PipelineNode : Node
 {
-	void init(Graph *graph, Renderer *renderer);
+	void init();
 
-	void initAsGraphicsPipeline(Graph *graph, Renderer *renderer);
-	void initAsComputePipeline(Graph *graph, Renderer *renderer);
-	bool initAsRaytracingPipeline(Graph *graph, Renderer *renderer);
+	void initAsGraphicsPipeline();
+	void initAsComputePipeline();
+	bool initAsRaytracingPipeline();
 
-	void create(Graph *graph, Renderer *renderer);
+	void create();
 
 	void bindDescriptorSets(vk::CommandBuffer cmd);
 
@@ -318,10 +308,10 @@ struct PipelineNode : Node
 	PipelineType      type{PipelineType::Graphics};
 
 	// TODO move buffer to BufferNode to make it more consistent
-	Buffer shaderBindingTable;
-	size_t raygenShaderOffset{0};
-	size_t missShaderOffset{0};
-	size_t hitShaderOffset{0};
+	uint32_t bindingTableNodeIdx = ~0u;
+	// size_t   raygenShaderOffset{0};
+	// size_t   missShaderOffset{0};
+	// size_t   hitShaderOffset{0};
 
 	vk::PrimitiveTopology topology{vk::PrimitiveTopology::eTriangleList};
 	vk::PolygonMode       polygonMode{vk::PolygonMode::eFill};
@@ -335,7 +325,7 @@ struct RenderPassNode : Node
 {
 	RenderPassNode();
 
-	void init(Graph *graph, Renderer *renderer);
+	void init();
 
 	RenderPass *getRenderPass();
 
@@ -343,13 +333,12 @@ struct RenderPassNode : Node
 	void          postTransitions();
 	PipelineNode &getPipelineNode(uint32_t idx);
 
-	void enable(Graph &graph, Renderer &renderer, bool enable);
+	void enable(bool enable);
 
 	void buildDependencyList(
-	    Graph                                 *graph,
 	    const hashmap<uint32_t, uint32_t, 16> &renderPassOutputImages);
 
-	void addOutput(Graph &graph, uint32_t imageNodeIdx, uint32_t mipLevel);
+	void addOutput(uint32_t imageNodeIdx, uint32_t mipLevel);
 
 	Array<uint32_t> outputs;
 	Array<uint32_t> outputMipLevels;
@@ -394,7 +383,7 @@ struct BufferUsage
 
 struct Graph
 {
-	Graph(cfg::Parser parser, uint32_t window_count);
+	Graph(Renderer *renderer, cfg::Parser parser, uint32_t window_count);
 	void     configureRenderer(Renderer *renderer);
 	uint32_t createRenderQueue(const String &lastRenderPass);
 

@@ -55,7 +55,7 @@ void initImGui(GLFWwindow *        window,
 	fontImageNode.width  = width;
 	fontImageNode.height = height;
 
-	fontImageNode.create(&graph, &renderer);
+	fontImageNode.create();
 	// fontDescriptorSetNode.init(&graph, &renderer);
 
 	io.Fonts->TexID = (ImTextureID)fontDescriptorSetNodeIdx;

@@ -37,7 +37,7 @@ struct DescriptorSet
 
 	void updateAccelerationStructureBinding(
 	    uint32_t                               bindingIndex,
-	    ArrayView<vk::AccelerationStructureNV> accelerationStructures);
+	    ArrayView<vk::AccelerationStructureKHR> accelerationStructures);
 
 	void addTextureBinding(vk::ShaderStageFlags shaderStages,
 	                       uint32_t             count,

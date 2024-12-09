@@ -203,7 +203,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				                 report_parser_error(kv.value_parser, ""));
 
 				graph.bufferNodes[idx].usage |=
-				    VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
+				    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
 				accelerationStructureNode.instanceDataIdx = idx;
 			}
 			if (kv.key == "asset") {
@@ -212,6 +212,60 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 				                 "AssetNode",
 				                  kv.value,
 				                 report_parser_error(kv.value_parser, ""));
+				auto &assetNode =
+				    graph.assetNodes[accelerationStructureNode.asset];
+				// hardcode first vertex attribute of asset for position for now
+				// TODO find nicer way to map vertex position buffer
+				auto &vertexAttributeNode = graph.vertexAttributeNodes.sub(
+				    assetNode.vertexAttributes[0]);
+
+				auto &vertexBufferNode =
+				    graph.bufferNodes[vertexAttributeNode.bufferIdx];
+				auto &indexBufferNode =
+				    graph.bufferNodes[assetNode.indexBufferIdx];
+				vertexBufferNode.usage |=
+				    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+				indexBufferNode.usage |=
+				    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+			}
+			if (kv.key == "scratch") {
+				auto idx =
+					get_node_idx(graph.bufferNodeMap,
+					             "BufferNode",
+					              kv.value,
+					             report_parser_error(kv.value_parser, ""));
+				graph.bufferNodes[idx].usage |=
+					VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+				accelerationStructureNode.scratchBufferIdx = idx;
+			}
+			if (kv.key == "staging") {
+				auto idx =
+					get_node_idx(graph.bufferNodeMap,
+					             "BufferNode",
+					              kv.value,
+					             report_parser_error(kv.value_parser, ""));
+				graph.bufferNodes[idx].usage |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+				accelerationStructureNode.stagingBufferIdx = idx;
+			}
+			if (kv.key == "top_level_storage") {
+				auto idx =
+					get_node_idx(graph.bufferNodeMap,
+					             "BufferNode",
+					              kv.value,
+					             report_parser_error(kv.value_parser, ""));
+				graph.bufferNodes[idx].usage |=
+					VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
+				accelerationStructureNode.topLevelAccelBufferIdx = idx;
+			}
+			if (kv.key == "bottom_level_storage") {
+				auto idx =
+					get_node_idx(graph.bufferNodeMap,
+					             "BufferNode",
+					              kv.value,
+					             report_parser_error(kv.value_parser, ""));
+				graph.bufferNodes[idx].usage |=
+					VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
+				accelerationStructureNode.bottomLevelAccelBufferIdx = idx;
 			}
 			if (kv.key == "transformations") {
 				auto idx =
@@ -221,7 +275,7 @@ void parse_acceleration_structure_nodes(Graph &graph, Parser &parser)
 					             report_parser_error(kv.value_parser, ""));
 				
 				graph.bufferNodes[idx].usage |=
-					VK_BUFFER_USAGE_RAY_TRACING_BIT_NV;
+					VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 				accelerationStructureNode.transformationsIdx = idx;
 			}
 		}
@@ -594,7 +648,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					                   name,
 					                  report_parser_error(kv.value_parser, "")),
 					     bindingOffset++,
-					     vk::DescriptorType::eAccelerationStructureNV,
+					     vk::DescriptorType::eAccelerationStructureKHR,
 					     shaderStages});
 				}
 			}
@@ -690,6 +744,17 @@ void parse_pipeline_nodes(Graph &graph, Parser &parser)
 			} else if (kv.key == "maxrecursiondepth") {
 				pipelineNode.maxRecursionDepth =
 				    std::atoi(String(kv.value).begin());
+			} else if (kv.key == "shaderbindingtable") {
+				pipelineNode.bindingTableNodeIdx =
+				    get_node_idx(graph.bufferNodeMap,
+				                 "BufferNode",
+				                 kv.value,
+				                 report_parser_error(kv.value_parser, ""));
+
+				auto &bufferNode =
+				    graph.bufferNodes[pipelineNode.bindingTableNodeIdx];
+				bufferNode.usage |=
+				    VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 			} else if (kv.key == "shaders") {
 				pipelineNode.shaders.clear();
 				for (kv.value_parser.str = kv.value;
@@ -884,7 +949,7 @@ void parse_renderpass_nodes(Graph &graph, Parser &parser)
 						                  Token::Type::CloseAngleBracket);
 					}
 
-					renderPassNode.addOutput(graph, imageNodeIdx, baseMipLevel);
+					renderPassNode.addOutput(imageNodeIdx, baseMipLevel);
 				}
 			}
 
@@ -945,7 +1010,7 @@ void maybe_create_node(Graph                     *graph,
 
 Graph* parse_render_graph(Renderer *renderer, Parser &parser, uint32_t window_count)
 {
-	auto graph = new Graph(parser, window_count);
+	auto graph = new Graph(renderer, parser, window_count);
 	for (auto &node : parser.nodes) {
 		node.type = parse_node_type(node);
 		if (node.type == NODETYPE_Ignore) continue;

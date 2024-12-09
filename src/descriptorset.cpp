@@ -152,7 +152,7 @@ void DescriptorSet::addAccelerationStructureBinding(
     vk::ShaderStageFlags shaderStages, uint32_t count)
 {
 	device->accelerationStructureDescriptorCnt += count;
-	descriptors.add({vk::DescriptorType::eAccelerationStructureNV,
+	descriptors.add({vk::DescriptorType::eAccelerationStructureKHR,
 	                 shaderStages,
 	                 uint32_t(descriptors.size()),
 	                 count});
@@ -278,10 +278,10 @@ void DescriptorSet::updateStorageBufferBinding(uint32_t             bindingIdx,
 
 void DescriptorSet::updateAccelerationStructureBinding(
     uint32_t                               bindingIdx,
-    ArrayView<vk::AccelerationStructureNV> accelerationStructures)
+    ArrayView<vk::AccelerationStructureKHR> accelerationStructures)
 {
 	const auto &descriptor = descriptors[bindingIdx];
-	assert(descriptor.type == vk::DescriptorType::eAccelerationStructureNV);
+	assert(descriptor.type == vk::DescriptorType::eAccelerationStructureKHR);
 
 	vk::WriteDescriptorSet desc;
 	desc.setDstSet(set)
@@ -289,7 +289,7 @@ void DescriptorSet::updateAccelerationStructureBinding(
 	    .setDescriptorType(descriptor.type)
 	    .setDescriptorCount(descriptor.count);
 
-	vk::WriteDescriptorSetAccelerationStructureNV accelInfo;
+	vk::WriteDescriptorSetAccelerationStructureKHR accelInfo;
 	accelInfo.setPAccelerationStructures(accelerationStructures.begin())
 	    .setAccelerationStructureCount(accelerationStructures.size());
 
