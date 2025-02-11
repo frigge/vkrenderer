@@ -1,7 +1,7 @@
 #include "renderer.h"
 #include "descriptorset.h"
 
-DescriptorSet::DescriptorSet(Device &device_) :
+DescriptorSet::DescriptorSet(VulkanDevice &device_) :
 	device(&device_)
 {
 	device_.descriptorSetCnt++;

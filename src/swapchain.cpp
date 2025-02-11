@@ -103,7 +103,7 @@ vk::PresentModeKHR Swapchain::getPresentMode()
 }
 
 
-void Swapchain::setup(Device &ctx, uint32_t surface_idx)
+void Swapchain::setup(VulkanDevice &ctx, uint32_t surface_idx)
 {
 	device = ctx.dev;
 	if (!checkSupport(ctx.physicalDevice, ctx.surfaces[surface_idx])) {

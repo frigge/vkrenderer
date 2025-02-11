@@ -31,7 +31,7 @@ struct ShaderModule
 
 struct Pipeline
 {
-	Pipeline(Device &device, vk::PipelineBindPoint bp);
+	Pipeline(VulkanDevice &device, vk::PipelineBindPoint bp);
 	Pipeline(const Pipeline &other) = delete;
 	Pipeline(Pipeline &&other);
 
@@ -54,7 +54,7 @@ struct Pipeline
 
 	void addPushConstant(uint32_t size, vk::ShaderStageFlags shaderStages);
 
-	Device                                  *device;
+	VulkanDevice                                  *device;
 	vk::PipelineLayout                       pipelineLayout;
 	vk::Pipeline                             pipeline;
 	vk::PipelineBindPoint                    bindPoint;
@@ -66,7 +66,7 @@ struct Pipeline
 struct ComputePipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	ComputePipeline(Device &device) :
+	ComputePipeline(VulkanDevice &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eCompute)
 	{
 	}
@@ -87,7 +87,7 @@ struct ComputePipeline : Pipeline
 struct RaytracingPipeline : Pipeline
 {
 	using Pipeline::Pipeline;
-	RaytracingPipeline(Device &device) :
+	RaytracingPipeline(VulkanDevice &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eRayTracingKHR)
 	{
 	}
@@ -111,7 +111,7 @@ struct RaytracingPipeline : Pipeline
 
 struct GraphicsPipeline : Pipeline
 {
-	GraphicsPipeline(Device &device) :
+	GraphicsPipeline(VulkanDevice &device) :
 	    Pipeline(device, vk::PipelineBindPoint::eGraphics)
 	{
 	}

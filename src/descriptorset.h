@@ -14,7 +14,7 @@ struct Descriptor
 
 struct DescriptorSet
 {
-	DescriptorSet(Device &device);
+	DescriptorSet(VulkanDevice &device);
 	DescriptorSet(const DescriptorSet &other) = delete;
 	DescriptorSet(DescriptorSet &&other);
 
@@ -57,12 +57,12 @@ struct DescriptorSet
 
 	void reset();
 
-	Device *device;
+	VulkanDevice *device;
 
 	vk::Filter               samplerFilter;
 	Array<vk::UniqueSampler> samplers;
 
-	//TODO: move this to either Pipeline or Device
+	//TODO: move this to either Pipeline or VulkanDevice
 	//because the descriptorset itself doen't need it.
 	vk::UniqueDescriptorSetLayout layout;
 	vk::DescriptorSet set;

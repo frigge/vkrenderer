@@ -67,14 +67,14 @@ void initImGui(GLFWwindow *        window,
 
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		posBuffer.buffers.add(
-		    Buffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
+		    Buffer(renderer.ctx.vma_allocator,
 		           sizeof(ImDrawVert),
 		           vk::BufferUsageFlags(posBuffer.usage),
 		           HostVisible::flags));
 		posBuffer.bufferRefs.add(posBuffer.buffers.last().ref);
 
 		indexBufferNode.buffers.add(
-		    Buffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
+		    Buffer(renderer.ctx.vma_allocator,
 		           sizeof(ImDrawIdx),
 		           vk::BufferUsageFlags(indexBufferNode.usage),
 		           HostVisible::flags));
@@ -126,7 +126,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 		uint32_t bufferIdx =
 		    renderer.currentSwapchainImages[0] % posBufferNode.buffers.size();
 		posBufferNode.buffers[bufferIdx] =
-		    VertexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
+		    VertexBuffer(renderer.ctx.vma_allocator,
 		                 vertex_size,
 		                 HostVisible::flags);
 		posBufferNode.bufferRefs[bufferIdx] =
@@ -138,7 +138,7 @@ void renderImGui(RenderGraph::Graph &graph, Renderer &renderer)
 		                     indexBufferNode.buffers.size();
 		indexBufferNode.size = index_size;
 		indexBufferNode.buffers[bufferIdx] =
-		    IndexBuffer(VmaBufferAllocation{renderer.ctx.vma_allocator},
+		    IndexBuffer(renderer.ctx.vma_allocator,
 		                index_size,
 		                HostVisible::flags);
 		indexBufferNode.bufferRefs[bufferIdx] =

@@ -37,7 +37,7 @@ struct Renderer
 
 	uint32_t addPass(const String &name, bool isGraphicsPass);
 
-	Device ctx;
+	VulkanDevice ctx;
 
 	Array<RenderPass>         passes;
 	Array<GraphicsPipeline>   graphicsPipelines;

@@ -11,10 +11,7 @@ void RenderGraph::uploadTexture(Renderer *renderer,
                                 Image &   img,
                                 bool      compute_mipmaps)
 {
-	auto device    = renderer->ctx.dev;
-	auto allocator = renderer->ctx.vma_allocator;
-
-	Buffer stagingBuffer(VmaBufferAllocation{allocator},
+	Buffer stagingBuffer(renderer->ctx.vma_allocator,
 	                     tx.size(),
 	                     vk::BufferUsageFlagBits::eTransferSrc,
 	                     HostLocated::flags);
@@ -65,7 +62,7 @@ void RenderGraph::downloadTexture(Renderer *renderer,
 	auto device    = renderer->ctx.dev;
 	auto allocator = renderer->ctx.vma_allocator;
 	
-	Buffer stagingBuffer(VmaBufferAllocation{allocator},
+	Buffer stagingBuffer(allocator,
 	                     tx.size(),
 	                     vk::BufferUsageFlagBits::eTransferDst,
 	                     HostVisible::flags);
@@ -669,16 +666,29 @@ void ImageNode::createArrayElement(uint32_t                width,
                                    bool                    setLayout,
                                    bool                    depthImage)
 {
-	graph->imageStore[idx + i] = Image(renderer->ctx.vma_allocator,
-	                                   renderer->ctx.dev,
-	                                   width,
-	                                   height,
-	                                   depth,
-	                                   levels,
-	                                   layers,
-	                                   vk::Format(format),
-	                                   vk::ImageUsageFlags(usage),
-	                                   imageAspect);
+	if (cuda_visible) {
+		graph->imageStore[idx + i] = Image(&renderer->ctx.cuda_accessible_allocator,
+		                                   renderer->ctx.dev,
+		                                   width,
+		                                   height,
+		                                   depth,
+		                                   levels,
+		                                   layers,
+		                                   vk::Format(format),
+		                                   vk::ImageUsageFlags(usage),
+		                                   imageAspect);
+	} else {
+		graph->imageStore[idx + i] = Image(renderer->ctx.vma_allocator,
+		                                   renderer->ctx.dev,
+		                                   width,
+		                                   height,
+		                                   depth,
+		                                   levels,
+		                                   layers,
+		                                   vk::Format(format),
+		                                   vk::ImageUsageFlags(usage),
+		                                   imageAspect);
+	}
 
 #ifdef DEBUG
 		String objName = name;
@@ -836,12 +846,12 @@ void BufferNode::createBufferPerSwapchainImage()
 			memoryProperties = HostVisible::flags;
 		if (cuda_visible) {
 			buffers.add(Buffer(
-			    CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
+			    &renderer->ctx.cuda_accessible_allocator,
 			    size,
 			    vk::BufferUsageFlags(usage),
 			    memoryProperties));
 		} else {
-			buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
+			buffers.add(Buffer(renderer->ctx.vma_allocator,
 			                   size,
 			                   vk::BufferUsageFlags(usage),
 			                   memoryProperties));
@@ -895,12 +905,12 @@ void BufferNode::create()
 		memoryProperties = HostVisible::flags;
 	if (cuda_visible) {
 		buffers.add(
-		    Buffer(CudaAccessibleBufferAllocation{&renderer->ctx.cuda_accessible_allocator},
+		    Buffer(&renderer->ctx.cuda_accessible_allocator,
 		           size,
 		           vk::BufferUsageFlags(usage),
 		           memoryProperties));
 	} else {
-		buffers.add(Buffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
+		buffers.add(Buffer(renderer->ctx.vma_allocator,
 		                   size,
 		                   vk::BufferUsageFlags(usage),
 		                   memoryProperties));

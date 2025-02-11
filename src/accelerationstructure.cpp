@@ -58,7 +58,7 @@ AccelerationStructure &AccelerationStructure ::operator=(
 	return *this;
 }
 
-void AccelerationStructure::initTopLevel(Device         &ctx_,
+void AccelerationStructure::initTopLevel(VulkanDevice         &ctx_,
                                          uint32_t        instanceCount,
                                          VkDeviceAddress instanceData)
 {
@@ -77,7 +77,7 @@ void AccelerationStructure::initTopLevel(Device         &ctx_,
 	info.size = getStructureSize();
 }
 
-void AccelerationStructure::initBottomLevel(Device         &ctx_,
+void AccelerationStructure::initBottomLevel(VulkanDevice         &ctx_,
                                             uint32_t        triangleCount,
                                             VkDeviceAddress vertexData,
                                             VkDeviceAddress indexData,

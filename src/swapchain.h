@@ -1,12 +1,12 @@
 #pragma once
 
-struct Device;
+struct VulkanDevice;
 struct Swapchain
 {
 	void reset();
 	void destroy();
 
-	void setup(Device &ctx, uint32_t surface_idx);
+	void setup(VulkanDevice &ctx, uint32_t surface_idx);
 	bool checkSupport(vk::PhysicalDevice physicalDevice,
 	                  vk::SurfaceKHR     surface);
 

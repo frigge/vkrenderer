@@ -1,7 +1,7 @@
 #pragma once
 #include "vkallocator.h"
 
-struct Device;
+struct VulkanDevice;
 
 struct AccelerationStructure
 {
@@ -15,10 +15,10 @@ struct AccelerationStructure
 
 	AccelerationStructure &operator=(AccelerationStructure &&other);
 
-	void initTopLevel(Device         &ctx_,
+	void initTopLevel(VulkanDevice         &ctx_,
 	                  uint32_t        instanceCount,
 	                  VkDeviceAddress instanceData);
-	void initBottomLevel(Device         &ctx_,
+	void initBottomLevel(VulkanDevice         &ctx_,
 	                     uint32_t        triangleCount,
 	                     VkDeviceAddress vertexData,
 	                     VkDeviceAddress indexData,
@@ -37,7 +37,7 @@ struct AccelerationStructure
 	// Bottomlevel has 1, top level has one per primitive
 	Array<VkAccelerationStructureGeometryKHR> geometry;
 	uint32_t                                  geometryCount = 0;
-	Device                                   *ctx           = nullptr;
+	VulkanDevice                                   *ctx           = nullptr;
 	VkAccelerationStructureKHR                structure     = nullptr;
 	VkAccelerationStructureCreateInfoKHR      info          = {};
 	VkAccelerationStructureTypeKHR            type;

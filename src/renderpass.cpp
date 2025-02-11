@@ -10,7 +10,7 @@ RenderPass::RenderPass(std::string name, bool graphics, Renderer *renderer_)
 {
 }
 
-void RenderPass::init(Device &             device,
+void RenderPass::init(VulkanDevice &             device,
                       uint32_t             w,
                       uint32_t             h,
                       Array<vk::ImageView> views,
@@ -67,7 +67,7 @@ void RenderPass::init(Device &             device,
 	setupFramebuffers(device);
 }
 
-void Pass::setupCommandBuffers(Device &device)
+void Pass::setupCommandBuffers(VulkanDevice &device)
 {
 	for (uint32_t i = 0; i < Renderer::MAX_FRAMES_IN_FLIGHT; ++i) {
 		commandBuffers.add(CommandBuffer(device.dev,
@@ -204,7 +204,7 @@ void RenderPass::setDepthAttachment(vk::ImageLayout postLayout)
 	depthAttachmentRef = attachmentRef;
 }
 
-void RenderPass::setupFramebuffers(Device &device)
+void RenderPass::setupFramebuffers(VulkanDevice &device)
 {
 	// int numNeededFrameBufferes = Renderer::MAX_FRAMES_IN_FLIGHT;
 	int numNeededFrameBufferes = 1;

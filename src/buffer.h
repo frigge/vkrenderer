@@ -17,10 +17,19 @@ struct BufferRef
 };
 
 struct Buffer;
-template<typename Allocation>
+template<typename Allocator>
 struct set_buffer_allocation_helper
 {
-	static void set(Allocation allocation, Buffer &buffer);
+	static void set(Allocator allocator, VkFlags memoryProperties, Buffer &buffer);
+};
+
+template<typename Allocator>
+struct set_buffer_allocation_helper<Allocator const&>
+{
+	static void set(Allocator const &allocator, VkFlags memoryProperties, Buffer &buffer)
+    {
+        static_assert(false, "const Allocator not allowed");
+    }
 };
 
 struct Image;
@@ -36,8 +45,8 @@ struct Buffer
 
 	static const VkFlags gpu_only_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-	template<typename Allocation>
-	Buffer(Allocation         &&allocation,
+	template<typename Allocator>
+	Buffer(Allocator            allocator,
 	       size_t               size,
 	       vk::BufferUsageFlags usage,
 	       VkFlags              memoryProperties)
@@ -47,9 +56,7 @@ struct Buffer
 		    vk::SharingMode::eExclusive);
 
 		assert(usage);
-		allocation.allocate(info, memoryProperties, &ref.vkbuffer);
-		set_buffer_allocation_helper<Allocation>::set(
-		    std::forward<Allocation>(allocation), *this);
+		set_buffer_allocation_helper<Allocator>::set(allocator, memoryProperties, *this);
 	}
 
 	Buffer(const Buffer &other) = delete;

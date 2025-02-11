@@ -217,7 +217,7 @@ void findSupportedDeviceExtensions(hashset<String>   &extensions,
 
 uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice);
 
-Device::Device(const Array<const char *> &instanceExtensions,
+VulkanDevice::VulkanDevice(const Array<const char *> &instanceExtensions,
                uint32_t                   preferredDeviceIdx) :
     defaultDeviceIdx(preferredDeviceIdx)
 {
@@ -228,7 +228,7 @@ Device::Device(const Array<const char *> &instanceExtensions,
 	deviceProperties = physicalDevice.getProperties();
 }
 
-Device::~Device()
+VulkanDevice::~VulkanDevice()
 {
 	vkDestroyCommandPool((VkDevice)dev, (VkCommandPool)commandPool, nullptr);
 	for (auto &swapchain : swapchains) { swapchain.destroy(); }
@@ -249,7 +249,7 @@ Device::~Device()
 	vkDestroyInstance((VkInstance)instance, nullptr);
 }
 
-void Device::finishLogicalCreation(const Array<const char *> &deviceExtensions)
+void VulkanDevice::finishLogicalCreation(const Array<const char *> &deviceExtensions)
 {
 	setupDevice(deviceExtensions);
 	dldi.init(instance, dev);
@@ -257,7 +257,7 @@ void Device::finishLogicalCreation(const Array<const char *> &deviceExtensions)
 	setupCommandPool();
 }
 
-void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
+void VulkanDevice::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 {
 	queueFamily = findSuitableQueueFamily(physicalDevice);
 
@@ -463,7 +463,7 @@ void Device::setupDevice(const Array<const char *> &wantedDeviceExtensions)
 	queue.queue = dev.getQueue(0, queueFamily);
 }
 
-void Device::initAllocator()
+void VulkanDevice::initAllocator()
 {
 	VmaAllocatorCreateInfo allocatorInfo = {};
 	allocatorInfo.physicalDevice         = physicalDevice;
@@ -487,7 +487,7 @@ void Device::initAllocator()
 vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
                                       uint32_t     preferredDeviceIdx);
 
-void Device::waitIdle() const
+void VulkanDevice::waitIdle() const
 {
 	const char *err = nullptr;
 	switch (vkDeviceWaitIdle((VkDevice)dev)) {
@@ -508,15 +508,15 @@ void Device::waitIdle() const
 	}
 }
 
-void Device::reset()
+void VulkanDevice::reset()
 {
 	waitIdle();
 	for (auto &swapchain : swapchains) { swapchain.reset(); }
 }
 
-void Device::submit(QueueSubmission &element) { queue.submit(element); }
+void VulkanDevice::submit(QueueSubmission &element) { queue.submit(element); }
 
-void Device::setupDescriptorPool()
+void VulkanDevice::setupDescriptorPool()
 {
 	Array<vk::DescriptorPoolSize> poolSize;
 
@@ -563,7 +563,7 @@ void Device::setupDescriptorPool()
 	}
 }
 
-void Device::setupCommandPool()
+void VulkanDevice::setupCommandPool()
 {
 	vk::CommandPoolCreateInfo poolInfo;
 	poolInfo.setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)

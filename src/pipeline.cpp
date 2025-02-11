@@ -44,7 +44,7 @@ void ShaderModule::create(Array<uint32_t> byteCode)
 	module = device.createShaderModule(shaderInfo).value;
 }
 
-Pipeline::Pipeline(Device &device, vk::PipelineBindPoint bp) :
+Pipeline::Pipeline(VulkanDevice &device, vk::PipelineBindPoint bp) :
 	device(&device), bindPoint(bp)
 {
 }

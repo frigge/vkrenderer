@@ -382,8 +382,8 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
 	                     &cudaMemory);
 
 	// 3. bind the buffer to the externally visible memory
-	pAllocator->device.bindBufferMemory(
-	    *pBufferOut, vkDeviceMemory, 0, pAllocator->dldi);
+	CHECK_VK_ERROR(pAllocator->device.bindBufferMemory(
+	    *pBufferOut, vkDeviceMemory, 0, pAllocator->dldi));
 
 	// 4. get mapped cuda accessible buffer pointer
 	// apparently this buffer stays valid for the lifetime
@@ -431,7 +431,7 @@ void CudaAccessibleBufferAllocation::unmap()
 #endif
 }
 
-void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
+void CudaAccessibleImageAllocation::allocate(VkImageCreateInfo &info,
                                              VkFlags    memoryProperties,
                                              vk::Image *pImageOut)
 {
@@ -447,7 +447,7 @@ void CudaAccessibleImageAllocation::allocate(vk::ImageCreateInfo &info,
 
 	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
 	externalMemImageCInfo.setHandleTypes(handleType);
-	info.setPNext(&externalMemImageCInfo);
+	info.pNext = &externalMemImageCInfo;
 	*pImageOut =
 	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi).value;
 	vk::MemoryRequirements memReqs =
@@ -594,11 +594,11 @@ void VmaBufferAllocation::resize(vk::Buffer &buffer, size_t newsize)
 	vmaBindBufferMemory(allocator, allocation, buffer);
 }
 
-void VmaImageAllocation::allocate(vk::ImageCreateInfo &info,
-                                  VkFlags              memoryProperties,
-                                  vk::Image           *pImageOut)
+void VmaImageAllocation::allocate(VkImageCreateInfo &info,
+                                  VkFlags            memoryFlags,
+                                  vk::Image         *pImageOut)
 {
-	allocCreateInfo.requiredFlags = memoryProperties;
+	allocCreateInfo.requiredFlags = GPUVisible::flags | memoryFlags;
 	VmaAllocationInfo allocInfo   = {};
 	auto              res         = vmaCreateImage(allocator,
                               reinterpret_cast<VkImageCreateInfo *>(&info),

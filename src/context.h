@@ -13,7 +13,7 @@ typedef bool (*get_device_extensions_fn)(
     vk::PhysicalDevice   physicalDevice,
     Array<const char *> &deviceExtensionsOut);
 
-struct Device;
+struct VulkanDevice;
 
 bool VKR_DLL_EXPORT isDeviceSuitable(vk::PhysicalDevice            device,
                                      vk::PhysicalDeviceProperties *properties);
@@ -53,11 +53,11 @@ struct GPUQueue
 };
 
 //This structure is right now used once per frame in flight by the renderer
-struct Device
+struct VulkanDevice
 {
-	Device(const Array<const char *> &instanceExtensions,
+	VulkanDevice(const Array<const char *> &instanceExtensions,
 	       uint32_t                   preferredDeviceIdx);
-	~Device();
+	~VulkanDevice();
 
 	// needs to be called after desired physical device extensions have been
 	// queried
@@ -93,7 +93,7 @@ struct Device
 	Array<const char *> layers;
 
 	vk::Instance              instance;
-	vk::DispatchLoaderDynamic dldi;
+	vk::detail::DispatchLoaderDynamic dldi;
 
 	Array<vk::SurfaceKHR> surfaces;
 

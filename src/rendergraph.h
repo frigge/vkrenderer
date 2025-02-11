@@ -191,7 +191,7 @@ struct AssetNode : Node
 	{
 		if (!data.size()) return;
 		size_t size = data.size() * sizeof(T);
-		Buffer stagingBuffer(VmaBufferAllocation{renderer->ctx.vma_allocator},
+		Buffer stagingBuffer(renderer->ctx.vma_allocator,
 		                     size,
 		                     vk::BufferUsageFlagBits::eTransferSrc,
 		                     HostVisible::flags);

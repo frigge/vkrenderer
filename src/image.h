@@ -90,11 +90,30 @@ struct ImageRef
 	bool                cube{false};
 };
 
+struct Image;
+template<typename Allocator>
+struct set_image_allocation_helper
+{
+	static void set(Allocator allocator, VkImageCreateInfo &info, Image &image);
+};
+
+template<typename Allocator>
+struct set_image_allocation_helper<Allocator const &>
+{
+	static void set(Allocator const   &allocator,
+	                VkImageCreateInfo &info,
+	                Image             &image)
+	{
+		static_assert(false, "const Allocator makes no sense");
+	}
+};
+
 struct Image
 {
 	Image() = default;
 
-	Image(VmaAllocator         allocator,
+	template<typename Allocator>
+	Image(Allocator            allocator,
 	      vk::Device           device,
 	      uint32_t             width,
 	      uint32_t             height,
@@ -103,7 +122,34 @@ struct Image
 	      uint32_t             layers,
 	      vk::Format           format,
 	      vk::ImageUsageFlags  usage,
-	      vk::ImageAspectFlags aspect);
+	      vk::ImageAspectFlags aspect) :
+    device(device),
+    format(format),
+    width(width),
+    height(height),
+    depth(depth),
+    levels(levels),
+    layers(layers),
+    usage(usage)
+{
+	assert((VkFlags)format);
+
+	vk::ImageCreateInfo info;
+	info.setImageType(
+	        depth > 1 ? vk::ImageType::e3D
+	                  : (width > 1 ? vk::ImageType::e2D : vk::ImageType::e1D))
+	    .setMipLevels(levels)
+	    .setArrayLayers(layers)
+	    .setFormat(format)
+	    .setInitialLayout(layout)
+	    .setUsage(usage)
+	    .setSharingMode(vk::SharingMode::eExclusive)
+	    .extent.setWidth(width)
+	    .setHeight(height)
+	    .setDepth(depth);
+
+	set_image_allocation_helper<Allocator>::set(allocator, info, *this);
+}
 
 	~Image();
 
@@ -154,10 +200,10 @@ struct Image
 
 	ordered_hashmap<ImageViewDesc, vk::ImageView> views;
 
-	vk::Image     image;
-	vk::Device    device;
-	VmaAllocator  allocator;
-	VmaAllocation allocation;
+	vk::Image                     image;
+	vk::Device                    device;
+	CudaAccessibleImageAllocation cuda_accessible_allocation{nullptr};
+	VmaImageAllocation            vma_allocation;
 
 	vk::Format          format;
 	vk::ImageLayout     layout{vk::ImageLayout::eUndefined};

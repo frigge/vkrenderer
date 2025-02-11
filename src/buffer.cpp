@@ -2,31 +2,18 @@
 #include "buffer.h"
 
 template<>
-void set_buffer_allocation_helper<VmaBufferAllocation&>::set(
-    VmaBufferAllocation &allocator, Buffer &buffer)
+void set_buffer_allocation_helper<VmaAllocator>::set(
+    VmaAllocator allocator, VkFlags memoryProperties, Buffer &buffer)
 {
-	buffer.vma_allocation = std::forward<VmaBufferAllocation>(allocator);
+	buffer.vma_allocation = VmaBufferAllocation{allocator};
+	buffer.vma_allocation.allocate(buffer.info, memoryProperties, &buffer.ref.vkbuffer);
 }
 
 template<>
-void set_buffer_allocation_helper<VmaBufferAllocation>::set(
-    VmaBufferAllocation allocator, Buffer &buffer)
+void set_buffer_allocation_helper<CudaAccessibleAllocator*>::set(
+    CudaAccessibleAllocator *allocator, VkFlags memoryProperties, Buffer &buffer)
 {
-	buffer.vma_allocation = std::forward<VmaBufferAllocation>(allocator);
-}
-
-template<>
-void set_buffer_allocation_helper<CudaAccessibleBufferAllocation &>::set(
-    CudaAccessibleBufferAllocation &allocator, Buffer &buffer)
-{
-	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
-}
-
-template<>
-void set_buffer_allocation_helper<CudaAccessibleBufferAllocation>::set(
-    CudaAccessibleBufferAllocation allocator, Buffer &buffer)
-{
-	buffer.cuda_visible_allocation = std::forward<CudaAccessibleBufferAllocation>(allocator);
+	buffer.cuda_visible_allocation = CudaAccessibleBufferAllocation{allocator};
 }
 
 void BufferRef::memoryBarrier(vk::CommandBuffer      cmd,

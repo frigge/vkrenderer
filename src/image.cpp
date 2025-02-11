@@ -1,55 +1,22 @@
 #include "image.h"
 #include "debug_helper.h"
 
-Image::Image(VmaAllocator         allocator,
-             vk::Device           device,
-             uint32_t             width,
-             uint32_t             height,
-             uint32_t             depth,
-             uint32_t             levels,
-             uint32_t             layers,
-             vk::Format           format,
-             vk::ImageUsageFlags  usage,
-             vk::ImageAspectFlags aspect) :
-    device(device),
-    allocator(allocator),
-    format(format),
-    width(width),
-    height(height),
-    depth(depth),
-    levels(levels),
-    layers(layers),
-    usage(usage)
+template<>
+void set_image_allocation_helper<VmaAllocator>::set(
+    VmaAllocator allocator, VkImageCreateInfo &info, Image &image)
 {
-	assert((VkFlags)format);
+	image.vma_allocation = VmaImageAllocation{allocator};
+	image.vma_allocation.allocate(info, 0, &image.image);
+}
 
-	vk::ImageCreateInfo info;
-	info.setImageType(
-	        depth > 1 ? vk::ImageType::e3D
-	                  : (width > 1 ? vk::ImageType::e2D : vk::ImageType::e1D))
-	    .setMipLevels(levels)
-	    .setArrayLayers(layers)
-	    .setFormat(format)
-	    .setInitialLayout(layout)
-	    .setUsage(usage)
-	    .setSharingMode(vk::SharingMode::eExclusive)
-	    .extent.setWidth(width)
-	    .setHeight(height)
-	    .setDepth(depth);
-
-	VmaAllocationCreateInfo createInfo = {};
-	createInfo.requiredFlags           = GPUVisible::flags;
-
-	VmaAllocationInfo allocInfo = {};
-
-	auto res = vmaCreateImage(allocator,
-	                          reinterpret_cast<VkImageCreateInfo *>(&info),
-	                          &createInfo,
-	                          reinterpret_cast<VkImage *>(&image),
-	                          &allocation,
-	                          &allocInfo);
-
-	if (res != VK_SUCCESS) dbout(vk::to_string(vk::Result(res)).c_str());
+template<>
+void set_image_allocation_helper<CudaAccessibleAllocator*>::set(
+    CudaAccessibleAllocator *allocator, VkImageCreateInfo &info, Image &image)
+{
+	image.cuda_accessible_allocation = CudaAccessibleImageAllocation{allocator};
+	image.cuda_accessible_allocation.allocate(info, GPUVisible::flags, &image.image);
+    assert(image.cuda_accessible_allocation.cudaMemory);
+    assert(image.cuda_accessible_allocation.cudaAccessibleData);
 }
 
 Image::~Image()
@@ -62,8 +29,8 @@ Image::Image(Image &&other) :
     format{other.format},
     image{other.image},
     device{other.device},
-    allocator{other.allocator},
-    allocation{other.allocation},
+    vma_allocation{other.vma_allocation},
+    cuda_accessible_allocation{other.cuda_accessible_allocation},
 
     layout{other.layout},
     usage{other.usage},
@@ -78,12 +45,12 @@ Image::Image(Image &&other) :
 
 Image &Image::operator=(Image &&other)
 {
-	format      = other.format;
-	image       = other.image;
-	other.image = nullptr;
-	device      = other.device;
-	allocator   = other.allocator;
-	allocation  = other.allocation;
+	format                     = other.format;
+	image                      = other.image;
+	other.image                = nullptr;
+	device                     = other.device;
+	vma_allocation             = other.vma_allocation;
+	cuda_accessible_allocation = other.cuda_accessible_allocation;
 
 	layout = other.layout;
 	usage  = other.usage;
@@ -327,7 +294,7 @@ void Image::setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
 
 void Image::destroy()
 {
-	vmaDestroyImage(allocator, image, allocation);
+	vmaDestroyImage(vma_allocation.allocator, image, vma_allocation.allocation);
 	image = nullptr;
 }
 

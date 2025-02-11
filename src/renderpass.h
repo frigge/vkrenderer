@@ -36,7 +36,7 @@ struct Renderer;
 struct Pass
 {
 	Pass() {};
-	void setupCommandBuffers(Device &device);
+	void setupCommandBuffers(VulkanDevice &device);
 
 	CommandBuffer &getCommandBuffer();
 	void invalidate();
@@ -52,7 +52,7 @@ struct RenderPass : Pass
 	RenderPass(std::string name, bool graphics, Renderer *renderer_);
 
 	//methods
-	void init(Device &             device,
+	void init(VulkanDevice &             device,
 	          uint32_t             w,
 	          uint32_t             h,
 	          Array<vk::ImageView> views,
@@ -60,7 +60,7 @@ struct RenderPass : Pass
 
 	void addOutput(vk::Format format, vk::ImageLayout postLayout);
 	void setDepthAttachment(vk::ImageLayout postLayout);
-	void setupFramebuffers(Device &device);
+	void setupFramebuffers(VulkanDevice &device);
 	bool beginRenderPass(vk::CommandBuffer cmd);
 	void endRenderPass(vk::CommandBuffer cmd);
 

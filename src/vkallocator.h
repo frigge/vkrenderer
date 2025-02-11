@@ -64,9 +64,9 @@ struct CudaAccessibleBufferAllocation
 
 struct CudaAccessibleImageAllocation
 {
-	void allocate(vk::ImageCreateInfo &info,
-	              VkFlags              memoryProperties,
-	              vk::Image *          pImageOut);
+	void allocate(VkImageCreateInfo &info,
+	              VkFlags            memoryProperties,
+	              vk::Image         *pImageOut);
 	void destroy(vk::Image img);
 
 	CudaAccessibleAllocator *pAllocator = nullptr;
@@ -78,12 +78,13 @@ struct CudaAccessibleImageAllocation
 
 struct CudaAccessibleAllocator
 {
-	void allocate(vk::MemoryRequirements const &       memoryRequirements,
-	              vk::MemoryPropertyFlags              memoryProperties,
-	              VkFlags															 extMemHandleType,
-	              vk::DeviceMemory &                   vkDeviceMemOut,
-	              void **                              pCudaMemOut);
+	void allocate(vk::MemoryRequirements const &memoryRequirements,
+	              vk::MemoryPropertyFlags       memoryProperties,
+	              VkFlags                       extMemHandleType,
+	              vk::DeviceMemory             &vkDeviceMemOut,
+	              void                        **pCudaMemOut);
 
+	// is either buffer or image allocation, could be solved with inheritance
 	template<typename Allocation>
 	void free(Allocation *pAllocation)
 	{
@@ -105,7 +106,7 @@ struct CudaAccessibleAllocator
 
 	vk::Device                device;
 	vk::PhysicalDevice        physicalDevice;
-	vk::DispatchLoaderDynamic dldi;
+	vk::detail::DispatchLoaderDynamic dldi;
 };
 
 struct VkAllocatorAllocation
@@ -131,7 +132,7 @@ struct SimpleVulkanAllocator
 
 	vk::Device                device;
 	vk::PhysicalDevice        physicalDevice;
-	vk::DispatchLoaderDynamic dldi;
+    vk::detail::DispatchLoaderDynamic dldi;
 };
 
 struct VmaBufferAllocation
@@ -156,9 +157,9 @@ struct VmaBufferAllocation
 
 struct VmaImageAllocation
 {
-	void allocate(vk::ImageCreateInfo &info,
-	              VkFlags              memoryProperties,
-	              vk::Image *          pImageOut);
+	void allocate(VkImageCreateInfo &info,
+	              VkFlags            memoryProperties,
+	              vk::Image         *pImageOut);
 	void destroy(vk::Image image);
 
 	VmaAllocator            allocator       = nullptr;
