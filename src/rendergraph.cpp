@@ -709,11 +709,11 @@ void ImageNode::createArrayElement(uint32_t                width,
 			                         renderer->ctx.queue.queue};
 
 			vk::ImageLayout newLayout = vk::ImageLayout::eGeneral;
-			if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
-			    (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
-				newLayout = vk::ImageLayout::eGeneral;
-			}
-
+			// if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) &&
+			//     (usage & VK_IMAGE_USAGE_STORAGE_BIT)) {
+			// 	newLayout = vk::ImageLayout::eGeneral;
+			// }
+			//
 			if (initialLayout != vk::ImageLayout::eUndefined)
 				newLayout = initialLayout;
 

@@ -17,7 +17,7 @@ struct ImageTransition
 inline ImageTransition defaultTransition()
 {
 	return ImageTransition{
-	    vk::PipelineStageFlagBits::eBottomOfPipe,
+	    vk::PipelineStageFlagBits::eAllCommands,
 	    vk::PipelineStageFlagBits::eAllCommands,
 	    vk::AccessFlagBits::eMemoryWrite,
 	    vk::AccessFlagBits::eMemoryRead | vk::AccessFlagBits::eMemoryWrite,

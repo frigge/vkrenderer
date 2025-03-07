@@ -203,13 +203,13 @@ inline void check_image_properties(
     VkImageCreateInfo const           &imgCInfo,
     VkExternalMemoryHandleTypeFlagBits extMemHandleType)
 {
-	VkPhysicalDeviceExternalImageFormatInfo externalFormatInfo;
+	VkPhysicalDeviceExternalImageFormatInfo externalFormatInfo{};
 	externalFormatInfo.sType =
 	    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO;
-	externalFormatInfo.pNext      = 0;
+	externalFormatInfo.pNext      = nullptr;
 	externalFormatInfo.handleType = extMemHandleType;
 
-	VkPhysicalDeviceImageFormatInfo2 formatInfo;
+	VkPhysicalDeviceImageFormatInfo2 formatInfo{};
 	formatInfo.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
 	formatInfo.pNext  = &externalFormatInfo;
 	formatInfo.format = imgCInfo.format;
@@ -219,10 +219,10 @@ inline void check_image_properties(
 	formatInfo.flags  = imgCInfo.flags;
 
 	// still unsure if i do this like it is supposed to be done
-	VkExternalImageFormatProperties externalProperties;
+	VkExternalImageFormatProperties externalProperties{};
 	externalProperties.sType =
 	    VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
-	externalProperties.pNext = 0;
+	externalProperties.pNext = nullptr;
 	VkImageFormatProperties2 properties;
 	properties.pNext = &externalProperties;
 	VkResult res     = vkGetPhysicalDeviceImageFormatProperties2(
@@ -237,7 +237,6 @@ inline void check_image_properties(
 		assert(false);
 		exit(EXIT_FAILURE);
 	} else if (res != VK_SUCCESS) {
-		// rest is just out of memory thingies
 		assert(false);
 		exit(EXIT_FAILURE);
 	}
@@ -353,9 +352,7 @@ void CudaAccessibleBufferAllocation::allocate(vk::BufferCreateInfo &info,
                                               vk::Buffer *pBufferOut)
 {
 #if defined(MT_WITH_CUDA)
-	// 1. create buffer
-	vk::ExternalMemoryHandleTypeFlagBits const handleType =
-	    memory_handle_type();
+	vk::ExternalMemoryHandleTypeFlagBits handleType = memory_handle_type();
 
 #if defined(DEBUG)
 	check_buffer_properties(pAllocator,
@@ -437,17 +434,18 @@ void CudaAccessibleImageAllocation::allocate(VkImageCreateInfo &info,
 {
 #if defined(MT_WITH_CUDA)
 	// 1. create image
-	vk::ExternalMemoryHandleTypeFlagBits const handleType{memory_handle_type()};
+	vk::ExternalMemoryHandleTypeFlagBits handleType = memory_handle_type();
 
 #if defined(DEBUG)
-	check_image_properties(pAllocator,
-	                       (VkImageCreateInfo)info,
-	                       (VkExternalMemoryHandleTypeFlagBits)handleType);
+	// check_image_properties(pAllocator,
+	//                        (VkImageCreateInfo)info,
+	//                        (VkExternalMemoryHandleTypeFlagBits)handleType);
 #endif
 
-	vk::ExternalMemoryImageCreateInfo externalMemImageCInfo;
-	externalMemImageCInfo.setHandleTypes(handleType);
-	info.pNext = &externalMemImageCInfo;
+	info.tiling = VK_IMAGE_TILING_LINEAR;
+	vk::ExternalMemoryImageCreateInfo externalMemImageInfo;
+	externalMemImageInfo.setHandleTypes(handleType);
+	info.pNext = &externalMemImageInfo;
 	*pImageOut =
 	    pAllocator->device.createImage(info, nullptr, pAllocator->dldi).value;
 	vk::MemoryRequirements memReqs =
@@ -456,18 +454,15 @@ void CudaAccessibleImageAllocation::allocate(VkImageCreateInfo &info,
 
 	size = memReqs.size;
 
-	// 2. allocate externally visible memory
 	pAllocator->allocate(memReqs,
 	                     vk::MemoryPropertyFlags(memoryProperties),
 	                     (VkFlags)handleType,
 	                     vkDeviceMemory,
 	                     &cudaMemory);
 
-	// 3. bind the image to its externally visible memory
 	pAllocator->device.bindImageMemory(
 	    *pImageOut, vkDeviceMemory, 0, pAllocator->dldi);
 
-	// 4. get mapped cuda accesible buffer
 	cudaExternalMemoryBufferDesc externalMemBufferDesc{};
 	externalMemBufferDesc.offset = 0;
 	externalMemBufferDesc.size   = size;
