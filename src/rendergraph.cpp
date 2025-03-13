@@ -360,6 +360,30 @@ ImageNode& DescriptorSetNode::getImageNode(uint32_t descIdx)
 	return graph->imageNodes[imageViewMeta[desc.idx].imageIdx];
 }
 
+void DescriptorSetNode::addTexture(ImageViewMeta        meta,
+                                   vk::ShaderStageFlags shaderStages)
+{
+	graph->imageNodes[meta.imageIdx].usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+	descriptors.add({(uint32_t)imageViewMeta.size(),
+	                 (uint32_t)descriptors.size(),  // Binding idx
+	                 vk::DescriptorType::eCombinedImageSampler,
+	                 shaderStages});
+
+	imageViewMeta.add(meta);
+}
+
+void DescriptorSetNode::addStorageImage(ImageViewMeta        meta,
+                                        vk::ShaderStageFlags shaderStages)
+{
+	graph->imageNodes[meta.imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+	descriptors.add({(uint32_t)imageViewMeta.size(),
+	                 (uint32_t)descriptors.size(),  // Binding idx
+	                 vk::DescriptorType::eStorageImage,
+	                 shaderStages});
+
+	imageViewMeta.add(meta);
+}
+
 void DescriptorSetNode::update()
 {
 	for (uint32_t descIdx = 0; descIdx < descriptors.size(); ++descIdx) {

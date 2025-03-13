@@ -93,11 +93,11 @@ struct DescriptorSetNode : Node
 
 	struct ImageViewMeta
 	{
-		uint32_t imageIdx;
-		uint32_t baseMipLevel;
-		uint32_t mipLevelCount;
-		uint32_t layerRangeStart;
-		uint32_t layerRangeEnd;
+		uint32_t imageIdx        = ~0u;
+		uint32_t baseMipLevel    = 0;
+		uint32_t mipLevelCount   = 1;
+		uint32_t layerRangeStart = 0;
+		uint32_t layerRangeEnd   = 1;
 	};
 
 	void init();
@@ -111,6 +111,12 @@ struct DescriptorSetNode : Node
 	          uint32_t          setIdx);
 
 	ImageNode &getImageNode(uint32_t descIdx);
+	void       addTexture(
+	          ImageViewMeta        meta,
+	          vk::ShaderStageFlags shaderStages = vk::ShaderStageFlagBits::eAll);
+	void addStorageImage(
+	    ImageViewMeta        meta,
+	    vk::ShaderStageFlags shaderStages = vk::ShaderStageFlagBits::eAll);
 
 	vk::Filter                 samplerFilter{vk::Filter::eLinear};
 	uint32_t                   idx{~0u};

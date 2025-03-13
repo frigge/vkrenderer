@@ -471,8 +471,6 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 		auto &descriptorSetNode =
 		    graph.getDescriptorSetNode(node.name.begin());
 		for (auto &kv : node.settings.list) {
-			uint32_t bindingOffset = descriptorSetNode.descriptors.size();
-
 			if (kv.key == "ubos") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
@@ -489,7 +487,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					    parse_shader_stage_flags(kv.value_parser);
 					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
-					     bindingOffset++,
+					     (uint32_t)descriptorSetNode.descriptors.size(),
 					     vk::DescriptorType::eUniformBuffer,
 					     shaderStages});
 				}
@@ -512,7 +510,7 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 
 					descriptorSetNode.descriptors.add(
 					    {bufferNodeIdx,
-					     bindingOffset++,
+					     (uint32_t)descriptorSetNode.descriptors.size(),
 					     vk::DescriptorType::eStorageBuffer,
 					     shaderStages});
 				}
@@ -561,33 +559,25 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 						                  Token::Type::CloseParens);
 						skip_next_token(kv.value_parser);
 					}
-					else {
-						assert_token_type(
-						    kv.value_parser, next_token, Token::Type::Colon);
-					}
-					vk::ShaderStageFlags shaderStages =
-					    parse_shader_stage_flags(kv.value_parser);
 
+					if (peek_next_token(kv.value_parser).type ==
+					    Token::Type::Colon) {
+						fprintf(stderr,
+						        "WARNING: shaderstage specification is "
+						        "deprecated, nobody gives a sh*t\n");
+						skip_next_token(kv.value_parser);  // colon
+						skip_next_token(kv.value_parser);  // stage
+					}
 					auto imageIdx =
 					    get_node_idx(graph.imageNodeMap,
 					                 "ImageNode",
-					                  nameToken.str,
+					                 nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
-					graph.imageNodes[imageIdx].usage |=
-					    VK_IMAGE_USAGE_SAMPLED_BIT;
-
-					descriptorSetNode.descriptors.add(
-					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
-					     bindingOffset++,
-					     vk::DescriptorType::eCombinedImageSampler,
-					     shaderStages});
-
-					descriptorSetNode.imageViewMeta.add(
+					descriptorSetNode.addTexture(
 					    {imageIdx, baseMipLevel, ~0u, layer_start, layer_end});
 				}
-			}
-			else if (kv.key == "storageimages") {
+			} else if (kv.key == "storageimages") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					uint32_t baseMipLevel  = 0;
@@ -621,22 +611,19 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					                  nameToken.str,
 					                 report_parser_error(kv.value_parser, ""));
 
-					vk::ShaderStageFlags shaderStages =
-					    parse_shader_stage_flags(kv.value_parser);
+					if (peek_next_token(kv.value_parser).type ==
+					    Token::Type::Colon) {
+						fprintf(stderr,
+						        "WARNING: shaderstage specification is "
+						        "deprecated, nobody gives a sh*t\n");
+						skip_next_token(kv.value_parser);  // colon
+						skip_next_token(kv.value_parser);  // stage
+					}
 
-					graph.imageNodes[imageIdx].usage |= VK_IMAGE_USAGE_STORAGE_BIT;
-
-					descriptorSetNode.descriptors.add(
-					    {(uint32_t)descriptorSetNode.imageViewMeta.size(),
-					     bindingOffset++,
-					     vk::DescriptorType::eStorageImage,
-					     shaderStages});
-
-					descriptorSetNode.imageViewMeta.add(
+					descriptorSetNode.addStorageImage(
 					    {imageIdx, baseMipLevel, mipLevelCount});
 				}
-			}
-			else if (kv.key == "accelerationstructures") {
+			} else if (kv.key == "accelerationstructures") {
 				for (kv.value_parser.str = kv.value;
 				     kv.value_parser.i < kv.value.size();) {
 					auto name = parse_next_token(kv.value_parser).str;
@@ -647,15 +634,13 @@ void parse_descriptorset_nodes(Graph &graph, Parser &parser)
 					                  "AccelerationStructureNode",
 					                   name,
 					                  report_parser_error(kv.value_parser, "")),
-					     bindingOffset++,
+					     (uint32_t)descriptorSetNode.descriptors.size(),
 					     vk::DescriptorType::eAccelerationStructureKHR,
 					     shaderStages});
 				}
-			}
-			else if (kv.key == "sampler") {
+			} else if (kv.key == "sampler") {
 				descriptorSetNode.samplerFilter = parse_filter_type(kv.value);
-			}
-			else {
+			} else {
 				String msg;
 				msg.format("Unknown key: %s", kv.key.begin());
 				report_error_and_exit(
