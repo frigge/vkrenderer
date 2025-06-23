@@ -41,19 +41,14 @@ set(files
   )
 
 option(WITH_TRACY "with tracy cpu profiler" OFF)
+if (WITH_TRACY)
+    add_compile_definitions("TRACY_ENABLE")
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/libs/tracy/public)
+    set(tracy_files ${CMAKE_CURRENT_SOURCE_DIR}/libs/tracy/public/TracyClient.cpp)
+endif ()
+
 
 # Will this override the definitions added above?
-if (WITH_TRACY)
-  if(UNIX)
-    set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0 -DTRACY_ENABLE")
-  endif()
-  set(tracy_files libs/tracy/TracyClient.cpp)
-else ()
-  if(UNIX)
-    set(CMAKE_CXX_FLAGS_DEBUG  "-g -O0")
-  endif()
-endif()
-
 add_library(vkr STATIC ${files} ${tracy_files})
 # /MP option only makes sense if compiler is msvc
 # Thus https://stackoverflow.com/a/33859728
