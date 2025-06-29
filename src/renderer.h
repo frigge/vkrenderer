@@ -30,7 +30,7 @@ struct Renderer
 	vk::CommandBuffer beginRecordCommandBuffer(uint32_t i);
 
 	uint32_t prepareDraw(uint32_t i);
-	bool     present(uint32_t i);
+	bool     present(uint32_t i, uint32_t width, uint32_t height);
 
 	void waitForLastFrame();
 	void waitIdle() const;

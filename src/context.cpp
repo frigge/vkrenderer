@@ -90,8 +90,11 @@ uint32_t findSuitableQueueFamily(vk::PhysicalDevice physicalDevice)
 vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
                                       uint32_t     preferredDeviceIdx)
 {
-	std::vector<vk::PhysicalDevice> devices =
-	    instance.enumeratePhysicalDevices().value;
+	uint32_t physicalDeviceCount = 0;
+	vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, nullptr);
+	Array<VkPhysicalDevice> devices;
+	devices.resize(physicalDeviceCount);
+	vkEnumeratePhysicalDevices(instance, &physicalDeviceCount, devices.begin());
 
 	if (devices.empty()) {
 		fprintf(stderr, "No GPU with Vulkan support available\n");
@@ -105,8 +108,10 @@ vk::PhysicalDevice findPhysicalDevice(vk::Instance instance,
 
 	for (auto device :
 	     devices) {  // Try to default to discrete GPU if possible.
-		if (device.getProperties().deviceType ==
-		    vk::PhysicalDeviceType::eDiscreteGpu) {
+		VkPhysicalDeviceProperties properties;
+		vkGetPhysicalDeviceProperties(device, &properties);
+		if (properties.deviceType ==
+		    VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
 			physicalDevice = device;
 		}
 	}

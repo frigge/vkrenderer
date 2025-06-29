@@ -6,7 +6,7 @@ struct Swapchain
 	void reset();
 	void destroy();
 
-	void setup(VulkanDevice &ctx, uint32_t surface_idx);
+	void setup(VulkanDevice &ctx, uint32_t surface_idx, uint32_t width, uint32_t height);
 	bool checkSupport(vk::PhysicalDevice physicalDevice,
 	                  vk::SurfaceKHR     surface);
 

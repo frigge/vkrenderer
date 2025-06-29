@@ -169,7 +169,7 @@ void AccelerationStructureNode::createBottomLevel()
 		    vertexBufferNode.getBuffer().address(renderer->ctx.dev),
 		    indexBufferNode.getBuffer().address(renderer->ctx.dev) +
 		        meshData.firstIndex[i] * sizeof(uint32_t),
-		    meshData.vertexCnt[i] - 1);
+		    meshData.firstVertex[i] + meshData.vertexCnt[i] - 1);
 
 		size_t size = bottomLevel.getStructureSize();
 		bottomLevel.info.offset = offset;
@@ -279,7 +279,7 @@ void AccelerationStructureNode::updateTransformations(uint32_t objIdx)
 void AccelerationStructureNode::init()
 {
 	if (asset == ~0u) return;
-	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing"))
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_KHR_acceleration_structure"))
 		return;
 
 	for (uint32_t necessaryIdx : {scratchBufferIdx,
@@ -328,11 +328,12 @@ void AccelerationStructureNode::init()
 		}
 	}
 
-	size_t totalScratchBufferSize = topLevel.getScratchSize();
+	size_t totalScratchBufferSize = std::max(topLevel.getScratchSize(), topLevel.getUpdateScratchSize());
 	for (uint32_t i = 0; i < bottomLevels.size(); ++i) {
 		totalScratchBufferSize =
-		    std::max(totalScratchBufferSize,
-		             bottomLevels[i].getScratchSize());
+		    std::max({totalScratchBufferSize,
+		             bottomLevels[i].getScratchSize(),
+		             bottomLevels[i].getUpdateScratchSize()});
 	}
 
 	auto &scratchBufferNode = graph->bufferNodes[scratchBufferIdx];
@@ -1075,7 +1076,7 @@ void PipelineNode::initAsComputePipeline()
 
 bool PipelineNode::initAsRaytracingPipeline()
 {
-	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_NV_ray_tracing")) {
+	if (!renderer->ctx.supportedDeviceExtensions.contains("VK_KHR_ray_tracing_pipeline")) {
 		fprintf(stderr, "ERROR: This device does not support the Raytracing extension\n");
 		assert(false);
 		exit(EXIT_FAILURE);
@@ -1206,7 +1207,7 @@ void PipelineNode::create()
 	case PipelineType::Raytracing:
 	{
 		if (!renderer->ctx.supportedDeviceExtensions.contains(
-		        "VK_NV_ray_tracing"))
+		        "VK_KHR_ray_tracing_pipeline"))
 			return;
 		auto *p = &renderer->raytracingPipelines[idx];
 		p->init(descriptorSetLayouts);

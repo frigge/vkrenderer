@@ -1,13 +1,12 @@
 #pragma once
-// #include <vulkan/vulkan_handles.hpp>
-#include <vulkan/vulkan_core.h>
+#include "vulkan_include.h"
+
 #include "assimploader.h"
 #include "buffer.h"
 #include "hashset.h"
 #include "queue.h"
 #include "str.h"
 #include "swapchain.h"
-#include "vulkan_include.h"
 
 typedef bool (*get_device_extensions_fn)(
     vk::PhysicalDevice   physicalDevice,

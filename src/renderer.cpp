@@ -66,7 +66,7 @@ void Renderer::nextFrame()
 	currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
-bool Renderer::present(uint32_t i)
+bool Renderer::present(uint32_t i, uint32_t width, uint32_t height)
 {
 	vk::PresentInfoKHR      presentInfo;
 	QueueSubmission &queueElement =
@@ -82,7 +82,7 @@ bool Renderer::present(uint32_t i)
 	                      (const VkPresentInfoKHR *)&presentInfo) !=
 	    VK_SUCCESS) {
 		ctx.swapchains[i].reset();
-		ctx.swapchains[i].setup(ctx, i);
+		ctx.swapchains[i].setup(ctx, i, width, height);
 		return false;
 	}
 	return true;

@@ -103,8 +103,10 @@ vk::PresentModeKHR Swapchain::getPresentMode()
 }
 
 
-void Swapchain::setup(VulkanDevice &ctx, uint32_t surface_idx)
+void Swapchain::setup(VulkanDevice &ctx, uint32_t surface_idx, uint32_t width, uint32_t height)
 {
+	this->width = width;
+	this->height = height;
 	device = ctx.dev;
 	if (!checkSupport(ctx.physicalDevice, ctx.surfaces[surface_idx])) {
 		fprintf(stderr, "no swapchain support\n");
@@ -113,8 +115,8 @@ void Swapchain::setup(VulkanDevice &ctx, uint32_t surface_idx)
 	}
 
 	auto extent = details.capabilities.currentExtent;
-	width       = extent.width;
-	height      = extent.height;
+	extent.width = width;
+	extent.height = height;
 
 	auto format      = getFormat();
 	auto presentMode = getPresentMode();
