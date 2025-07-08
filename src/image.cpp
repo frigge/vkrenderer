@@ -294,7 +294,10 @@ void Image::setDepthLayout(vk::CommandBuffer cmd, vk::ImageLayout newLayout)
 
 void Image::destroy()
 {
-	vmaDestroyImage(vma_allocation.allocator, image, vma_allocation.allocation);
+	if (cuda_accessible_allocation.pAllocator)
+		cuda_accessible_allocation.destroy(image);
+	else
+		vmaDestroyImage(vma_allocation.allocator, image, vma_allocation.allocation);
 	image = nullptr;
 }
 

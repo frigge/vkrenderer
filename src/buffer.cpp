@@ -49,13 +49,12 @@ Buffer::~Buffer()
 
 void Buffer::destroy()
 {
-	if (ref.vkbuffer)
-		{
-			if (cuda_visible_allocation.pAllocator)
+	if (ref.vkbuffer) {
+		if (cuda_visible_allocation.pAllocator)
 			cuda_visible_allocation.destroy(ref.vkbuffer);
-			else
-				vma_allocation.destroy(ref.vkbuffer);
-		}
+		else
+			vma_allocation.destroy(ref.vkbuffer);
+	}
 	ref.vkbuffer = nullptr;
 }
 

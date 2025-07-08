@@ -92,6 +92,9 @@ if (WITH_CUDA)
   target_link_libraries(vkr PUBLIC ${CUDA_LIBRARIES})
   target_include_directories(vkr PUBLIC ${CUDA_INCLUDE_DIRS})
 endif ()
+if (WITH_ROCM)
+    target_link_libraries(vkr PUBLIC hip::host)
+endif ()
 
 target_link_libraries(vkr PUBLIC ${Vulkan_LIBRARIES})
 

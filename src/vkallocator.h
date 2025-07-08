@@ -6,6 +6,8 @@
 
 #if defined(MT_WITH_CUDA)
 #include <cuda_runtime_api.h>
+#elif defined(MT_WITH_ROCM)
+#include <hip/hip_runtime_api.h>
 #endif
 
 inline void cuda_missing() {
@@ -97,6 +99,17 @@ struct CudaAccessibleAllocator
 			// into the memory associated with that handle
 			// cudaError_t err = cudaDestroyExternalMemory(
 			//    (cudaExternalMemory_t)pAllocation->cudaMemory);
+			//(void)err; //TODO just for debugging purposes
+		}
+#elif defined(MT_WITH_ROCM)
+		device.freeMemory(pAllocation->vkDeviceMemory, nullptr, dldi);
+		if (pAllocation->cudaAccessibleData) {
+			hipFree(pAllocation->cudaAccessibleData);
+			pAllocation->cudaAccessibleData = nullptr;
+			// this crash here may be due to a kernel still writing
+			// into the memory associated with that handle
+			// hipError_t err = hipDestroyExternalMemory(
+			//    (hipExternalMemory_t)pAllocation->cudaMemory);
 			//(void)err; //TODO just for debugging purposes
 		}
 #else

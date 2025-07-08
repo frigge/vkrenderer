@@ -341,7 +341,7 @@ void VulkanDevice::setupDevice(const Array<const char *> &wantedDeviceExtensions
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_fragment_shading_rate");
-#if defined(MT_WITH_CUDA)
+#if defined(MT_WITH_CUDA) || defined(MT_WITH_ROCM)
 	enableDeviceExtension(supportedDeviceExtensions,
 	                      enabledDeviceExtensions,
 	                      "VK_KHR_get_physical_device_properties2");
