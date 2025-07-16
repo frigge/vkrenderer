@@ -6,7 +6,7 @@
 	url = https://github.com/nothings/stb
 [submodule "libs/tracy"]
 	path = libs/tracy
-	url = https://bitbucket.org/wolfpld/tracy.git
+	url = https://github.com/wolfpld/tracy.git
 [submodule "libs/VulkanMemoryAllocator"]
 	path = libs/VulkanMemoryAllocator
 	url = https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
