@@ -305,7 +305,8 @@ void GraphicsPipeline::bind(vk::CommandBuffer cmd)
 
 void GraphicsPipeline::initRasterizer()
 {
-	rasterizer.setFrontFace(vk::FrontFace::eCounterClockwise);
+	rasterizer.setFrontFace(vk::FrontFace::eCounterClockwise)
+	    .setRasterizerDiscardEnable(false);
 }
 
 void GraphicsPipeline::initMultisampling()
